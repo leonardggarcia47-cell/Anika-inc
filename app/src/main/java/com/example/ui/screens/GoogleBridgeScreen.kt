@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lock
@@ -29,10 +30,12 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.bridge.AnikaGoogleBindings
 import com.example.bridge.AnikaGoogleBridgeUiState
 import com.example.bridge.BridgeAuditEntry
 import com.example.bridge.BridgeModuleCapability
@@ -78,10 +82,12 @@ fun GoogleBridgeScreen(
     onConfirmExplicitOperation: (operation: ExplicitAuthOperation, reason: String) -> Unit,
     onDismissError: () -> Unit,
     onSignInClick: () -> Unit,
+    onVerifyGoogleAnikaConnection: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
     var bridgeUrlInput by remember(state.bridgeBaseUrl) { mutableStateOf(state.bridgeBaseUrl) }
+    val presets = remember { AnikaGoogleBridgeUiState.endpointPresets() }
     val currencyFmt = remember { NumberFormat.getCurrencyInstance(Locale.US) }
 
     LazyColumn(
@@ -158,11 +164,39 @@ fun GoogleBridgeScreen(
 
                     HorizontalDivider(color = brand.cardBorder)
 
+                    Text(
+                        text = "GCP Project: ${AnikaGoogleBindings.GCP_PROJECT_ID} (#${AnikaGoogleBindings.GCP_PROJECT_NUMBER}) • Firestore: ${AnikaGoogleBindings.FIRESTORE_DATABASE_ID}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        presets.forEach { preset ->
+                            FilterChip(
+                                selected = bridgeUrlInput.trim().trimEnd('/') == preset.url,
+                                onClick = {
+                                    bridgeUrlInput = preset.url
+                                    onSaveBridgeUrl(preset.url)
+                                },
+                                label = { Text(preset.label) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("bridge_preset_${preset.id}"),
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = bridgeUrlInput,
                         onValueChange = { bridgeUrlInput = it },
                         label = { Text("Cloud Run Bridge URL (https://...)") },
-                        placeholder = { Text("https://anika-google-bridge-run.a.run.app") },
+                        placeholder = { Text("https://anika-google-bridge-706410201219.us-west2.run.app") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -210,14 +244,94 @@ fun GoogleBridgeScreen(
 
                     Text(
                         text = if (isSignedIn) {
-                            "Caller: ${userEmail ?: "Authenticated"} • Role: ${state.callerRole} • Keys on device: ${state.keysShippedToAndroid}"
+                            "Caller: ${userEmail ?: "Authenticated"} • Role: ${state.callerRole} • Treasury: ${AnikaGoogleBindings.OWNER_ENS} • Keys on device: ${state.keysShippedToAndroid}"
                         } else {
-                            "Sign in with Google to obtain a short-lived Firebase ID token for the Bridge."
+                            "Sign in with Google (${AnikaGoogleBindings.OPERATOR_EMAIL}) to obtain a Firebase ID token for Cloud Firestore & Bridge."
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+
+        item(key = "verify_connection_card") {
+            OutlinedButton(
+                onClick = onVerifyGoogleAnikaConnection,
+                enabled = !state.isBusy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("verify_google_anika_connection_btn"),
+            ) {
+                Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Verify Google × Anika Inc End-to-End Connection")
+            }
+        }
+
+        if (state.connectionChecks.isNotEmpty()) {
+            item(key = "connection_readiness") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        if (state.connectionOverallReady) brand.emerald.copy(alpha = 0.55f) else brand.amber.copy(alpha = 0.55f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("connection_readiness_card"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Google × Anika Inc Connection Readiness",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "${state.connectionChecks.count { it.ready }}/${state.connectionChecks.size} READY",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (state.connectionOverallReady) brand.emerald else brand.amber,
+                            )
+                        }
+                        state.connectionChecks.forEach { itemCheck ->
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = if (itemCheck.ready) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
+                                    contentDescription = if (itemCheck.ready) "Ready" else "Action needed",
+                                    tint = if (itemCheck.ready) brand.emerald else brand.amber,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = itemCheck.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = itemCheck.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

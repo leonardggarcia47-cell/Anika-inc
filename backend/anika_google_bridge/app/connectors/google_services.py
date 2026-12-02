@@ -97,12 +97,20 @@ class DriveBridge:
 
     MODULE_ID = "drive"
 
-    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport) -> None:
+    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport, oauth_manager: Any = None) -> None:
         self.settings = settings
         self.transport = transport
+        self.oauth_manager = oauth_manager
+
+    def _access_token(self) -> str:
+        if self.oauth_manager is not None:
+            tok = self.oauth_manager.get_access_token()
+            if tok:
+                return tok
+        return self.settings.google_oauth_access_token
 
     def capability(self) -> ConnectorCapability:
-        live = bool(self.settings.google_oauth_access_token)
+        live = bool(self._access_token() or (self.oauth_manager and self.oauth_manager.has_credentials()))
         return ConnectorCapability(
             module_id=self.MODULE_ID,
             title="Drive Bridge",
@@ -113,14 +121,15 @@ class DriveBridge:
         )
 
     def execute(self, action: str, params: dict[str, Any]) -> tuple[PermissionTier, str, dict[str, Any]]:
+        oauth_tok = self._access_token()
         if action == "list_assets":
             query = sanitize_text(str(params.get("query", "name contains 'ANIKA' or name contains 'GUA-IP'")), "query", 300)
-            if self.settings.google_oauth_access_token:
+            if oauth_tok:
                 q_enc = urlparse_qs.quote(query)
                 res = self.transport.request_json(
                     "GET",
                     f"https://www.googleapis.com/drive/v3/files?q={q_enc}&pageSize=10&fields=files(id,name,mimeType,modifiedTime)",
-                    headers={"Authorization": f"Bearer {self.settings.google_oauth_access_token}"},
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
                     allowed_hosts=self.settings.allowed_webhook_hosts,
                 )
                 return PermissionTier.READ, "drive:read", {"mode": "LIVE_DRIVE_API", "files": res.get("files", [])}
@@ -140,11 +149,11 @@ class DriveBridge:
             asset_id = validate_identifier(str(params.get("asset_id", "")), "asset_id")
             summary = sanitize_text(str(params.get("summary", "")), "summary", 1000)
             revision_id = f"drv-rev-{uuid.uuid4().hex[:10]}"
-            if self.settings.google_oauth_access_token:
+            if oauth_tok:
                 res = self.transport.request_json(
                     "POST",
                     "https://www.googleapis.com/drive/v3/files",
-                    headers={"Authorization": f"Bearer {self.settings.google_oauth_access_token}"},
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
                     body={
                         "name": f"ANIKA_BACKUP_{asset_id}_{revision_id}.json",
                         "mimeType": "application/json",
@@ -468,8 +477,9 @@ class FirebaseBridge:
 
     MODULE_ID = "firebase"
 
-    def __init__(self, settings: BridgeSettings) -> None:
+    def __init__(self, settings: BridgeSettings, firestore_adapter: Any = None) -> None:
         self.settings = settings
+        self.firestore_adapter = firestore_adapter
         self._metadata_docs: dict[str, dict[str, Any]] = {}
 
     def capability(self) -> ConnectorCapability:
@@ -499,10 +509,24 @@ class FirebaseBridge:
             payload = params.get("metadata")
             if not isinstance(payload, dict):
                 raise InputValidationError("metadata must be a JSON object.")
+            persisted_cloud = False
+            actor_uid = str(params.get("actor_uid") or "").strip()
+            if self.firestore_adapter is not None and actor_uid:
+                persisted_cloud = self.firestore_adapter.write_sync_record(
+                    user_id=actor_uid,
+                    doc_id=doc_key,
+                    source_platform=str(payload.get("source_platform", "ANIKA_ANDROID")),
+                    sync_kind=str(payload.get("sync_kind", "BRIDGE_METADATA")),
+                    summary=str(payload.get("summary", "Synchronized bridge metadata"))[:500],
+                    payload_hash=str(payload.get("payload_hash", ""))[:64],
+                    status="VERIFIED",
+                )
             record = {
                 "doc_id": doc_key,
+                "database_id": self.settings.firestore_database_id,
                 "metadata": payload,
                 "updated_at_utc": _utc_now(),
+                "persisted_to_firestore": persisted_cloud,
                 "immutable_ledger_untouched": True,
             }
             self._metadata_docs[doc_key] = record

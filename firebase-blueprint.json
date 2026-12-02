@@ -210,6 +210,125 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BridgeSyncRecord": {
+      "title": "BridgeSyncRecord",
+      "description": "Synchronized ANIKA Google Bridge metadata binding IP-LIQUIDATOR, Garcia Sounds, and ANIKA Android without overwriting financial or provenance ledgers.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "sourcePlatform": {
+          "type": "string",
+          "enum": ["IP_LIQUIDATOR", "GARCIA_SOUNDS", "ANIKA_ANDROID", "GOOGLE_BRIDGE"],
+          "description": "Originating Anika Inc subsystem."
+        },
+        "syncKind": {
+          "type": "string",
+          "description": "Category of synchronized bridge record (e.g. BRIDGE_METADATA, ROYALTY_ROW, CONNECTION_CHECK)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Human-readable verification summary."
+        },
+        "payloadHash": {
+          "type": "string",
+          "description": "SHA-256 hex digest of the immutable payload."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["VERIFIED", "STAGED", "CONFLICT_IMMUTABLE"],
+          "description": "Synchronization outcome status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest metadata sync."
+        }
+      },
+      "required": [
+        "userId",
+        "sourcePlatform",
+        "syncKind",
+        "summary",
+        "payloadHash",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BridgeAuditLog": {
+      "title": "BridgeAuditLog",
+      "description": "Append-only hash-chained audit entry recording ANIKA Google Bridge authentication, reads, writes, and explicit authorizations.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Monotonic sequence index."
+        },
+        "module": {
+          "type": "string",
+          "description": "Bridge module ID."
+        },
+        "action": {
+          "type": "string",
+          "description": "Executed operation name."
+        },
+        "permissionTier": {
+          "type": "string",
+          "description": "READ, WRITE, or CRITICAL_FINANCIAL_OWNERSHIP."
+        },
+        "resourceId": {
+          "type": "string",
+          "description": "Target asset, track, or subsystem identifier."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["ALLOWED", "DENIED", "CONFLICT_IMMUTABLE", "ERROR"],
+          "description": "Authorization/execution outcome."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Audit detail message."
+        },
+        "entryHash": {
+          "type": "string",
+          "description": "SHA-256 chain link digest."
+        },
+        "prevHash": {
+          "type": "string",
+          "description": "Previous SHA-256 chain digest."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Append timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "seq",
+        "module",
+        "action",
+        "permissionTier",
+        "resourceId",
+        "outcome",
+        "detail",
+        "entryHash",
+        "prevHash",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -234,6 +353,20 @@
           "$ref": "#/entities/TradingSkill"
         },
         "description": "User-scoped Gen-5 Coinbase trading skills synced in real time across phones."
+      },
+      {
+        "path": "/users/{userId}/bridge_sync_records/{recordId}",
+        "schema": {
+          "$ref": "#/entities/BridgeSyncRecord"
+        },
+        "description": "Synchronized ANIKA Google Bridge verification & metadata state."
+      },
+      {
+        "path": "/users/{userId}/bridge_audit_logs/{entryId}",
+        "schema": {
+          "$ref": "#/entities/BridgeAuditLog"
+        },
+        "description": "Append-only immutable ANIKA Google Bridge audit log entries."
       }
     ]
   }

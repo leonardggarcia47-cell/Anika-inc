@@ -11,20 +11,34 @@ spec:
         autoscaling.knative.dev/minScale: "0"
         autoscaling.knative.dev/maxScale: "10"
     spec:
-      serviceAccountName: anika-bridge-sa@PROJECT_ID.iam.gserviceaccount.com
+      serviceAccountName: anika-bridge-sa@gen-lang-client-0783264732.iam.gserviceaccount.com
       containers:
-        - image: gcr.io/PROJECT_ID/anika-google-bridge:latest
+        - image: us-west2-docker.pkg.dev/gen-lang-client-0783264732/anika-bridge/anika-google-bridge:latest
           ports:
             - containerPort: 8080
           env:
             - name: BRIDGE_ENV
               value: production
-            - name: SECRET_MANAGER_ENABLED
-              value: "true"
+            - name: CLOUD_RUN_REGION
+              value: us-west2
+            - name: GCP_PROJECT_ID
+              value: gen-lang-client-0783264732
+            - name: GCP_PROJECT_NUMBER
+              value: "706410201219"
+            - name: FIREBASE_PROJECT_ID
+              value: gen-lang-client-0783264732
             - name: FIRESTORE_DATABASE_ID
-              value: ai-studio-android
+              value: ai-studio-android-anikainc-7023f7ed-4c77-46a9-b905-cea1d7d483ea
+            - name: GCS_BUCKET_NAME
+              value: gen-lang-client-0783264732.firebasestorage.app
+            - name: ANDROID_PACKAGE_NAME
+              value: com.aistudio.anikainc.vqrmtx
+            - name: ANIKA_OPERATOR_EMAILS
+              value: leonardggarcia47@gmail.com
             - name: PUBSUB_TOPIC_EVENTS
               value: anika-bridge-events
+            - name: SECRET_MANAGER_ENABLED
+              value: "true"
             - name: ALLOW_DEV_TOKENS
               value: "false"
             - name: GEMINI_API_KEY

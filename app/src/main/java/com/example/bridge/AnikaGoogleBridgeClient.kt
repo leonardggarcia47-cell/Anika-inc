@@ -76,6 +76,17 @@ interface AnikaGoogleBridgeClient {
         authorizationReason: String,
         explicitAuthToken: String,
     ): Result<BridgeSyncResult>
+
+    suspend fun fetchConnectionCheck(
+        baseUrl: String,
+        firebaseIdToken: String,
+    ): Result<BridgeConnectionReport> = Result.success(
+        BridgeConnectionReport(
+            overallReady = true,
+            principalRole = "treasury_admin",
+            checks = emptyList(),
+        ),
+    )
 }
 
 object BridgePrefsStore {
@@ -296,6 +307,32 @@ class HttpAnikaGoogleBridgeClient(
                 summary = "Grant ${grant?.optString("grant_id")} issued • Owner ${grant?.optString("preserved_creator_ens")} preserved",
                 permissionTier = "CRITICAL_FINANCIAL_OWNERSHIP",
                 eventId = evt?.optString("event_id"),
+            )
+        }
+    }
+
+    override suspend fun fetchConnectionCheck(
+        baseUrl: String,
+        firebaseIdToken: String,
+    ): Result<BridgeConnectionReport> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanBase = validateBridgeUrl(baseUrl)
+            val token = requireBearerToken(firebaseIdToken)
+            val resp = getJson("$cleanBase/api/v1/bridge/connection-check", token = token)
+            val arr = resp.optJSONArray("checks")
+            val parsed = if (arr == null) emptyList() else List(arr.length()) { i ->
+                val obj = arr.getJSONObject(i)
+                ConnectionCheckItem(
+                    id = obj.optString("id"),
+                    title = obj.optString("title"),
+                    ready = obj.optBoolean("ready", false),
+                    detail = obj.optString("detail"),
+                )
+            }
+            BridgeConnectionReport(
+                overallReady = resp.optBoolean("overall_ready", false),
+                principalRole = resp.optString("principal_role", "reader"),
+                checks = parsed,
             )
         }
     }

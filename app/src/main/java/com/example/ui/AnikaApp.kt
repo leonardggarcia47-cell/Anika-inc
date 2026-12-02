@@ -858,6 +858,17 @@ fun AnikaApp(
                                     }
                                 },
                                 onDismissError = viewModel::dismissGoogleBridgeError,
+                                onVerifyGoogleAnikaConnection = {
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.verifyGoogleAnikaConnection(
+                                            context = context,
+                                            userId = authenticatedUser?.uid,
+                                            userEmail = authenticatedUser?.email,
+                                            firebaseIdToken = tok,
+                                        )
+                                    }
+                                },
                                 onSignInClick = {
                                     val auth = firebaseAuth
                                     if (auth == null) {

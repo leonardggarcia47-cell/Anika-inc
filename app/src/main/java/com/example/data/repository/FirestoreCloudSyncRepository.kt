@@ -3,6 +3,8 @@ package com.example.data.repository
 import android.content.Context
 import com.example.R
 import com.example.data.model.AnikaSeedData
+import com.example.data.model.BridgeAuditLogRecord
+import com.example.data.model.BridgeSyncRecord
 import com.example.data.model.CloudUserProfile
 import com.example.data.model.PartnershipAgreement
 import com.example.data.model.TradingSkill
@@ -17,6 +19,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
@@ -29,6 +32,10 @@ interface CloudSyncRepository {
     suspend fun upsertTradingSkill(userId: String, skill: TradingSkill): Result<Unit>
     suspend fun setSkillConveyedToPhone(userId: String, skillId: String, conveyed: Boolean): Result<Unit>
     suspend fun deleteTradingSkill(userId: String, skillId: String): Result<Unit>
+    fun observeBridgeSyncRecords(userId: String): Flow<List<BridgeSyncRecord>> = flowOf(emptyList())
+    suspend fun upsertBridgeSyncRecord(userId: String, record: BridgeSyncRecord): Result<Unit> = Result.success(Unit)
+    fun observeBridgeAuditLogs(userId: String): Flow<List<BridgeAuditLogRecord>> = flowOf(emptyList())
+    suspend fun appendBridgeAuditLog(userId: String, entry: BridgeAuditLogRecord): Result<Unit> = Result.success(Unit)
 }
 
 class FirestoreCloudSyncRepository(
@@ -284,6 +291,117 @@ class FirestoreCloudSyncRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, FirestoreOperationType.DELETE, path, auth)
+            Result.failure(e)
+        }
+    }
+
+    override fun observeBridgeSyncRecords(userId: String): Flow<List<BridgeSyncRecord>> =
+        db.collection("users").document(userId)
+            .collection("bridge_sync_records")
+            .orderBy("updatedAt", Query.Direction.DESCENDING)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    BridgeSyncRecord::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+                )
+            }
+
+    override suspend fun upsertBridgeSyncRecord(
+        userId: String,
+        record: BridgeSyncRecord,
+    ): Result<Unit> {
+        val docId = record.id.trim().ifEmpty { "bridge-sync-${System.currentTimeMillis()}" }
+        val path = "users/$userId/bridge_sync_records/$docId"
+        return try {
+            val uid = requireAuthenticatedUid(userId)
+            val docRef = db.collection("users").document(uid)
+                .collection("bridge_sync_records").document(docId)
+            val existing = docRef.get().await()
+            val safePlatform = record.sourcePlatform.takeIf {
+                it in setOf("IP_LIQUIDATOR", "GARCIA_SOUNDS", "ANIKA_ANDROID", "GOOGLE_BRIDGE")
+            } ?: "GOOGLE_BRIDGE"
+            val safeStatus = record.status.takeIf {
+                it in setOf("VERIFIED", "STAGED", "CONFLICT_IMMUTABLE")
+            } ?: "VERIFIED"
+            if (!existing.exists()) {
+                val payload = mapOf(
+                    "userId" to uid,
+                    "sourcePlatform" to safePlatform,
+                    "syncKind" to record.syncKind.trim().ifEmpty { "CONNECTION_CHECK" }.take(64),
+                    "summary" to record.summary.trim().ifEmpty { "ANIKA Google Bridge verified" }.take(500),
+                    "payloadHash" to record.payloadHash.trim().take(64),
+                    "status" to safeStatus,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+                docRef.set(payload).await()
+            } else {
+                docRef.update(
+                    mapOf(
+                        "sourcePlatform" to safePlatform,
+                        "syncKind" to record.syncKind.trim().ifEmpty { "CONNECTION_CHECK" }.take(64),
+                        "summary" to record.summary.trim().ifEmpty { "ANIKA Google Bridge verified" }.take(500),
+                        "payloadHash" to record.payloadHash.trim().take(64),
+                        "status" to safeStatus,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, FirestoreOperationType.WRITE, path, auth)
+            Result.failure(e)
+        }
+    }
+
+    override fun observeBridgeAuditLogs(userId: String): Flow<List<BridgeAuditLogRecord>> =
+        db.collection("users").document(userId)
+            .collection("bridge_audit_logs")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    BridgeAuditLogRecord::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+                )
+            }
+
+    override suspend fun appendBridgeAuditLog(
+        userId: String,
+        entry: BridgeAuditLogRecord,
+    ): Result<Unit> {
+        val docId = entry.id.trim().ifEmpty { "audit-${System.currentTimeMillis()}" }
+        val path = "users/$userId/bridge_audit_logs/$docId"
+        return try {
+            val uid = requireAuthenticatedUid(userId)
+            val safeOutcome = entry.outcome.takeIf {
+                it in setOf("ALLOWED", "DENIED", "CONFLICT_IMMUTABLE", "ERROR")
+            } ?: "ALLOWED"
+            val payload = mapOf(
+                "userId" to uid,
+                "seq" to entry.seq.coerceAtLeast(0),
+                "module" to entry.module.trim().ifEmpty { "google_bridge" }.take(64),
+                "action" to entry.action.trim().ifEmpty { "connection_check" }.take(120),
+                "permissionTier" to entry.permissionTier.trim().ifEmpty { "READ" }.take(48),
+                "resourceId" to entry.resourceId.trim().ifEmpty { "gen-lang-client-0783264732" }.take(128),
+                "outcome" to safeOutcome,
+                "detail" to entry.detail.trim().take(500),
+                "entryHash" to entry.entryHash.trim().ifEmpty { "android-sha256-${System.currentTimeMillis()}" }.take(64),
+                "prevHash" to entry.prevHash.trim().take(64),
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+            db.collection("users").document(uid)
+                .collection("bridge_audit_logs").document(docId)
+                .set(payload)
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, FirestoreOperationType.WRITE, path, auth)
             Result.failure(e)
         }
     }

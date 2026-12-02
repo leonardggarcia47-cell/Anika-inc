@@ -61,12 +61,46 @@ enum class ExplicitAuthOperation {
     GARCIA_SOUNDS_LICENSE_GRANT,
 }
 
+object AnikaGoogleBindings {
+    const val GCP_PROJECT_ID = "gen-lang-client-0783264732"
+    const val GCP_PROJECT_NUMBER = "706410201219"
+    const val FIRESTORE_DATABASE_ID = "ai-studio-android-anikainc-7023f7ed-4c77-46a9-b905-cea1d7d483ea"
+    const val GCS_BUCKET_NAME = "gen-lang-client-0783264732.firebasestorage.app"
+    const val ANDROID_PACKAGE_NAME = "com.aistudio.anikainc.vqrmtx"
+    const val OPERATOR_EMAIL = "leonardggarcia47@gmail.com"
+    const val OWNER_ENS = "leonardg.base.eth"
+    const val TREASURY_WALLET = "0x2E85106E70B556bc88dd36131A2650b1bd81dF16"
+}
+
+data class BridgeEndpointPreset(
+    val id: String,
+    val label: String,
+    val url: String,
+)
+
+data class ConnectionCheckItem(
+    val id: String,
+    val title: String,
+    val ready: Boolean,
+    val detail: String,
+)
+
+data class BridgeConnectionReport(
+    val overallReady: Boolean,
+    val principalRole: String,
+    val checks: List<ConnectionCheckItem>,
+)
+
 data class AnikaGoogleBridgeUiState(
     val bridgeBaseUrl: String = "",
     val isBusy: Boolean = false,
     val healthStatus: String = "NOT_CONNECTED",
     val keysShippedToAndroid: Boolean = false,
     val callerRole: String = "unauthenticated",
+    val firestoreSyncVerified: Boolean = false,
+    val connectionChecks: List<ConnectionCheckItem> = emptyList(),
+    val connectionOverallReady: Boolean = false,
+    val lastConnectionCheckedAt: String = "",
     val modules: List<BridgeModuleCapability> = defaultModuleDirectory(),
     val ipAssets: List<BridgeIpAssetView> = emptyList(),
     val ipLedgerCount: Int = 0,
@@ -79,6 +113,19 @@ data class AnikaGoogleBridgeUiState(
     val pendingExplicitOp: ExplicitAuthOperation? = null,
 ) {
     companion object {
+        fun endpointPresets(): List<BridgeEndpointPreset> = listOf(
+            BridgeEndpointPreset(
+                id = "cloud_run_prod",
+                label = "Cloud Run (us-west2)",
+                url = "https://anika-google-bridge-706410201219.us-west2.run.app",
+            ),
+            BridgeEndpointPreset(
+                id = "emulator_local",
+                label = "Android Emulator (8080)",
+                url = "http://10.0.2.2:8080",
+            ),
+        )
+
         fun defaultModuleDirectory(): List<BridgeModuleCapability> = listOf(
             BridgeModuleCapability(
                 moduleId = "google_identity",

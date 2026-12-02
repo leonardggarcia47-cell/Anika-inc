@@ -59,6 +59,37 @@ data class TradingSkill(
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
 
+@Keep
+@IgnoreExtraProperties
+data class BridgeSyncRecord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val sourcePlatform: String = "GOOGLE_BRIDGE", // IP_LIQUIDATOR, GARCIA_SOUNDS, ANIKA_ANDROID, GOOGLE_BRIDGE
+    val syncKind: String = "CONNECTION_CHECK",
+    val summary: String = "",
+    val payloadHash: String = "",
+    val status: String = "VERIFIED", // VERIFIED, STAGED, CONFLICT_IMMUTABLE
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class BridgeAuditLogRecord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val seq: Int = 0,
+    val module: String = "google_bridge",
+    val action: String = "connection_check",
+    val permissionTier: String = "READ",
+    val resourceId: String = "gen-lang-client-0783264732",
+    val outcome: String = "ALLOWED", // ALLOWED, DENIED, CONFLICT_IMMUTABLE, ERROR
+    val detail: String = "",
+    val entryHash: String = "",
+    val prevHash: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
 object AnikaPartnershipTemplates {
     fun defaultDrafts(userId: String): List<PartnershipAgreement> = listOf(
         PartnershipAgreement(

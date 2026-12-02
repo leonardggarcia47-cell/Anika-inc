@@ -322,6 +322,98 @@ class AnikaGoogleBridgeTest(unittest.TestCase):
             self.assertEqual(code, 200, f"{mod}.{action} failed: {res}")
             self.assertEqual(res["module_id"], mod)
 
+    def test_allowlisted_operator_email_and_connection_check_matrix(self) -> None:
+        from app.config import (
+            DEFAULT_FIRESTORE_DATABASE_ID,
+            DEFAULT_GCP_PROJECT_ID,
+        )
+
+        # Default settings should bind directly to provisioned Google Cloud / Anika Inc identifiers
+        default_settings = BridgeSettings.from_env(secret_fetcher=lambda _k, d="": d)
+        self.assertEqual(default_settings.gcp_project_id, DEFAULT_GCP_PROJECT_ID)
+        self.assertEqual(default_settings.firestore_database_id, DEFAULT_FIRESTORE_DATABASE_ID)
+
+        # Token with verified allowlisted email and no explicit role claim elevates to treasury_admin
+        now = int(time.time())
+        verified_operator_tok = create_signed_hs256_token(
+            {
+                "sub": "firebase-uid-leonard",
+                "email": "leonardggarcia47@gmail.com",
+                "email_verified": True,
+                "iat": now,
+                "exp": now + 3600,
+            },
+            self.DEV_HMAC_SECRET,
+        )
+        code, matrix = self.service.handle_request(
+            "GET",
+            "/api/v1/bridge/connection-check",
+            headers={"Authorization": f"Bearer {verified_operator_tok}"},
+        )
+        self.assertEqual(code, 200)
+        self.assertTrue(matrix["overall_ready"])
+        self.assertEqual(matrix["principal_role"], "treasury_admin")
+        self.assertEqual(len(matrix["checks"]), 5)
+
+    def test_gcp_firestore_and_oauth_adapters_with_fake_clients(self) -> None:
+        from app.connectors.gcp_adapters import FirestorePersistenceAdapter, GoogleWorkspaceOAuthManager
+
+        written_paths: list[tuple[str, dict]] = []
+
+        class _FakeDoc:
+            def __init__(self, path: str) -> None:
+                self.path = path
+
+            def set(self, payload: dict) -> None:
+                written_paths.append((self.path, payload))
+
+        class _FakeCollection:
+            def __init__(self, path: str) -> None:
+                self.path = path
+
+            def document(self, doc_id: str) -> "_FakeDocRef":
+                return _FakeDocRef(f"{self.path}/{doc_id}")
+
+        class _FakeDocRef(_FakeDoc):
+            def collection(self, name: str) -> _FakeCollection:
+                return _FakeCollection(f"{self.path}/{name}")
+
+        class _FakeFirestoreClient:
+            def collection(self, name: str) -> _FakeCollection:
+                return _FakeCollection(name)
+
+        adapter = FirestorePersistenceAdapter(self.settings, firestore_client=_FakeFirestoreClient())
+        ok_sync = adapter.write_sync_record(
+            user_id="uid-leonard",
+            doc_id="sync-001",
+            source_platform="ANIKA_ANDROID",
+            sync_kind="BRIDGE_METADATA",
+            summary="Synced IP-LIQUIDATOR & Garcia Sounds",
+            payload_hash="abc123",
+        )
+        self.assertTrue(ok_sync)
+        self.assertEqual(written_paths[0][0], "users/uid-leonard/bridge_sync_records/sync-001")
+        self.assertEqual(written_paths[0][1]["status"], "VERIFIED")
+
+        # Test OAuth2 refresh exchange caching
+        refresh_settings = BridgeSettings(
+            google_workspace_client_id="client-id",
+            google_workspace_client_secret="client-secret",
+            google_workspace_refresh_token="refresh-tok",
+        )
+        exchange_calls = 0
+
+        def _fake_exchange(_url: str, _form: bytes) -> dict:
+            nonlocal exchange_calls
+            exchange_calls += 1
+            return {"access_token": "ya29.refreshed", "expires_in": 3600}
+
+        oauth_mgr = GoogleWorkspaceOAuthManager(refresh_settings, clock=lambda: 1000.0, requester=_fake_exchange)
+        self.assertTrue(oauth_mgr.has_credentials())
+        self.assertEqual(oauth_mgr.get_access_token(), "ya29.refreshed")
+        self.assertEqual(oauth_mgr.get_access_token(), "ya29.refreshed")
+        self.assertEqual(exchange_calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

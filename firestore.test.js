@@ -264,3 +264,68 @@ test('owner can create, convey, and delete Coinbase TradingSkills with future-ti
 
   await assertSucceeds(skillRef.delete());
 });
+
+test('owner can sync bridge_sync_records and append-only bridge_audit_logs block update/delete', async () => {
+  const ownerDb = dbForUser(ALICE_UID);
+  const otherDb = dbForUser(BOB_UID, 'other@example.com');
+  const anon = unauthDb();
+  const createdAt = new Date(Date.now() - 3000);
+
+  const syncRef = ownerDb
+    .collection('users')
+    .doc(ALICE_UID)
+    .collection('bridge_sync_records')
+    .doc('google-anika-handshake');
+
+  await assertSucceeds(
+    syncRef.set({
+      userId: ALICE_UID,
+      sourcePlatform: 'GOOGLE_BRIDGE',
+      syncKind: 'CONNECTION_CHECK',
+      summary: 'Verified Google Identity, Firestore DB, Cloud Run Bridge, IP-LIQUIDATOR & Garcia Sounds',
+      payloadHash: 'a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d6e7f80912',
+      status: 'VERIFIED',
+      createdAt,
+      updatedAt: createdAt,
+    })
+  );
+
+  await assertFails(
+    anon.collection('users').doc(ALICE_UID).collection('bridge_sync_records').get()
+  );
+  await assertFails(
+    otherDb.collection('users').doc(ALICE_UID).collection('bridge_sync_records').doc('google-anika-handshake').get()
+  );
+
+  const auditRef = ownerDb
+    .collection('users')
+    .doc(ALICE_UID)
+    .collection('bridge_audit_logs')
+    .doc('audit-000001');
+
+  await assertSucceeds(
+    auditRef.set({
+      userId: ALICE_UID,
+      seq: 1,
+      module: 'google_bridge',
+      action: 'connection_check',
+      permissionTier: 'READ',
+      resourceId: 'gen-lang-client-0783264732',
+      outcome: 'ALLOWED',
+      detail: 'Verified Google x Anika Inc connection matrix',
+      entryHash: '11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff',
+      prevHash: '0000000000000000000000000000000000000000000000000000000000000000',
+      createdAt,
+    })
+  );
+
+  await assertSucceeds(auditRef.get());
+
+  // Append-only enforcement: even the owner cannot update or delete an immutable audit log entry
+  await assertFails(
+    auditRef.update({
+      outcome: 'DENIED',
+    })
+  );
+  await assertFails(auditRef.delete());
+});

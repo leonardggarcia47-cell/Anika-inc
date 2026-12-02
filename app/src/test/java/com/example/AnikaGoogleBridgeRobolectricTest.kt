@@ -13,22 +13,33 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.bridge.AnikaGoogleBindings
 import com.example.bridge.AnikaGoogleBridgeClient
 import com.example.bridge.AnikaGoogleBridgeUiState
 import com.example.bridge.BridgeAuditEntry
 import com.example.bridge.BridgeAuditIntegrity
+import com.example.bridge.BridgeConnectionReport
 import com.example.bridge.BridgeIpAssetView
 import com.example.bridge.BridgeRegistrySnapshot
 import com.example.bridge.BridgeSyncResult
 import com.example.bridge.BridgeTrackView
+import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.ExplicitAuthOperation
 import com.example.bridge.HttpAnikaGoogleBridgeClient
 import com.example.data.local.AnikaDatabase
 import com.example.data.model.AnikaSeedData
+import com.example.data.model.BridgeAuditLogRecord
+import com.example.data.model.BridgeSyncRecord
+import com.example.data.model.PartnershipAgreement
+import com.example.data.model.TradingSkill
 import com.example.data.repository.AnikaRepository
+import com.example.data.repository.CloudSyncRepository
 import com.example.ui.AnikaViewModel
 import com.example.ui.screens.GoogleBridgeScreen
 import com.example.ui.theme.AnikaTheme
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -237,5 +248,102 @@ class AnikaGoogleBridgeRobolectricTest {
         composeRule.onNodeWithTag("google_bridge_screen")
             .performScrollToNode(hasTestTag("bridge_last_sync_banner"))
         composeRule.onNodeWithTag("bridge_last_sync_banner").assertIsDisplayed()
+    }
+
+    @Test
+    fun googleAnikaConnectionVerifier_writesFirestoreSyncAndAuditAndRendersChecklist() {
+        val syncedRecords = mutableListOf<BridgeSyncRecord>()
+        val auditLogs = mutableListOf<BridgeAuditLogRecord>()
+        val fakeCloudRepo = object : CloudSyncRepository {
+            override suspend fun ensureUserProfile(user: FirebaseUser) = Result.success(Unit)
+            override fun observePartnershipAgreements(userId: String): Flow<List<PartnershipAgreement>> = flowOf(emptyList())
+            override suspend fun upsertPartnershipAgreement(userId: String, agreement: PartnershipAgreement) = Result.success(Unit)
+            override suspend fun deletePartnershipAgreement(userId: String, agreementId: String) = Result.success(Unit)
+            override fun observeTradingSkills(userId: String): Flow<List<TradingSkill>> = flowOf(emptyList())
+            override suspend fun upsertTradingSkill(userId: String, skill: TradingSkill) = Result.success(Unit)
+            override suspend fun setSkillConveyedToPhone(userId: String, skillId: String, conveyed: Boolean) = Result.success(Unit)
+            override suspend fun deleteTradingSkill(userId: String, skillId: String) = Result.success(Unit)
+            override suspend fun upsertBridgeSyncRecord(userId: String, record: BridgeSyncRecord): Result<Unit> {
+                syncedRecords += record
+                return Result.success(Unit)
+            }
+
+            override suspend fun appendBridgeAuditLog(userId: String, entry: BridgeAuditLogRecord): Result<Unit> {
+                auditLogs += entry
+                return Result.success(Unit)
+            }
+        }
+
+        val fakeBridgeClient = object : AnikaGoogleBridgeClient {
+            override suspend fun fetchFullSnapshot(baseUrl: String, firebaseIdToken: String) = Result.failure<BridgeRegistrySnapshot>(IllegalStateException("unused"))
+            override suspend fun executeConnectorAction(baseUrl: String, firebaseIdToken: String, moduleId: String, action: String, params: Map<String, Any>) = Result.failure<BridgeSyncResult>(IllegalStateException("unused"))
+            override suspend fun syncIpLiquidatorMetadata(baseUrl: String, firebaseIdToken: String, assetId: String, driveDocRef: String, sheetExportId: String) = Result.failure<BridgeSyncResult>(IllegalStateException("unused"))
+            override suspend fun executeAuthorizedDrawdown(baseUrl: String, firebaseIdToken: String, assetId: String, requestedAmountUsd: Double, destinationAccount: String, destinationWallet: String, authorizationReason: String, explicitAuthToken: String) = Result.failure<BridgeSyncResult>(IllegalStateException("unused"))
+            override suspend fun syncGarciaRoyaltyRow(baseUrl: String, firebaseIdToken: String, trackId: String, partnerName: String, grossPaidUsd: Double, royaltyPercent: Double) = Result.failure<BridgeSyncResult>(IllegalStateException("unused"))
+            override suspend fun executeAuthorizedGarciaLicense(baseUrl: String, firebaseIdToken: String, trackId: String, licensee: String, licenseScope: String, authorizationReason: String, explicitAuthToken: String) = Result.failure<BridgeSyncResult>(IllegalStateException("unused"))
+            override suspend fun fetchConnectionCheck(baseUrl: String, firebaseIdToken: String) = Result.success(
+                BridgeConnectionReport(
+                    overallReady = true,
+                    principalRole = "treasury_admin",
+                    checks = listOf(
+                        ConnectionCheckItem("bridge", "Bridge", true, "Connected to ${AnikaGoogleBindings.GCP_PROJECT_ID}"),
+                    ),
+                ),
+            )
+        }
+
+        val vm = AnikaViewModel(repository = repository, googleBridgeClient = fakeBridgeClient)
+        composeRule.setContent {
+            val state by vm.googleBridgeState.collectAsStateWithLifecycle()
+            AnikaTheme(darkTheme = true) {
+                GoogleBridgeScreen(
+                    state = state,
+                    isSignedIn = true,
+                    userEmail = AnikaGoogleBindings.OPERATOR_EMAIL,
+                    onSaveBridgeUrl = { vm.saveGoogleBridgeUrl(it) },
+                    onRefreshBridge = {},
+                    onRunConnectorAction = { _, _ -> },
+                    onSyncIpMetadata = {},
+                    onSyncGarciaRoyalty = {},
+                    onRequestExplicitOperation = {},
+                    onDismissExplicitDialog = {},
+                    onConfirmExplicitOperation = { _, _ -> },
+                    onDismissError = {},
+                    onVerifyGoogleAnikaConnection = {
+                        vm.verifyGoogleAnikaConnection(
+                            context = context,
+                            userId = "uid-leonard",
+                            userEmail = AnikaGoogleBindings.OPERATOR_EMAIL,
+                            firebaseIdToken = "valid-firebase-id-token",
+                            cloudSyncOverride = fakeCloudRepo,
+                        )
+                    },
+                    onSignInClick = {},
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("google_bridge_screen")
+            .performScrollToNode(hasTestTag("bridge_preset_cloud_run_prod"))
+        composeRule.onNodeWithTag("bridge_preset_cloud_run_prod").performClick()
+        composeRule.onNodeWithTag("google_bridge_screen")
+            .performScrollToNode(hasTestTag("verify_google_anika_connection_btn"))
+        composeRule.onNodeWithTag("verify_google_anika_connection_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            vm.googleBridgeState.value.connectionChecks.isNotEmpty() &&
+                !vm.googleBridgeState.value.isBusy
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, syncedRecords.size)
+        assertEquals("GOOGLE_BRIDGE", syncedRecords[0].sourcePlatform)
+        assertEquals(1, auditLogs.size)
+        assertEquals("ALLOWED", auditLogs[0].outcome)
+        assertTrue(vm.googleBridgeState.value.firestoreSyncVerified)
+        assertEquals(5, vm.googleBridgeState.value.connectionChecks.size)
+        composeRule.onNodeWithTag("google_bridge_screen")
+            .performScrollToNode(hasTestTag("connection_readiness_card"))
+        composeRule.onNodeWithTag("connection_readiness_card").assertIsDisplayed()
     }
 }

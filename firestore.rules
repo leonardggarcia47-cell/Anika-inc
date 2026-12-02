@@ -163,6 +163,80 @@ service cloud.firestore {
         data.updatedAt <= request.time;
     }
 
+    function isValidBridgeSyncRecord(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'sourcePlatform',
+          'syncKind',
+          'summary',
+          'payloadHash',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'sourcePlatform',
+          'syncKind',
+          'summary',
+          'payloadHash',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.sourcePlatform in ['IP_LIQUIDATOR', 'GARCIA_SOUNDS', 'ANIKA_ANDROID', 'GOOGLE_BRIDGE'] &&
+        isNonEmptyString(data.syncKind, 64) &&
+        isNonEmptyString(data.summary, 500) &&
+        isBoundedString(data.payloadHash, 64) &&
+        data.status in ['VERIFIED', 'STAGED', 'CONFLICT_IMMUTABLE'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidBridgeAuditLog(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'seq',
+          'module',
+          'action',
+          'permissionTier',
+          'resourceId',
+          'outcome',
+          'detail',
+          'entryHash',
+          'prevHash',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'seq',
+          'module',
+          'action',
+          'permissionTier',
+          'resourceId',
+          'outcome',
+          'detail',
+          'entryHash',
+          'prevHash',
+          'createdAt'
+        ]) &&
+        data.userId == userId &&
+        data.seq is int &&
+        data.seq >= 0 &&
+        isNonEmptyString(data.module, 64) &&
+        isNonEmptyString(data.action, 120) &&
+        isNonEmptyString(data.permissionTier, 48) &&
+        isNonEmptyString(data.resourceId, 128) &&
+        data.outcome in ['ALLOWED', 'DENIED', 'CONFLICT_IMMUTABLE', 'ERROR'] &&
+        isBoundedString(data.detail, 500) &&
+        isNonEmptyString(data.entryHash, 64) &&
+        isBoundedString(data.prevHash, 64) &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list: if false;
@@ -199,6 +273,28 @@ service cloud.firestore {
           incoming().userId == existing().userId &&
           incoming().createdAt == existing().createdAt;
         allow delete: if isOwner(userId);
+      }
+
+      match /bridge_sync_records/{recordId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isNonEmptyString(recordId, 128) &&
+          isValidBridgeSyncRecord(incoming(), userId) &&
+          incoming().createdAt <= request.time;
+        allow update: if isOwner(userId) &&
+          isValidBridgeSyncRecord(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /bridge_audit_logs/{entryId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isNonEmptyString(entryId, 128) &&
+          isValidBridgeAuditLog(incoming(), userId);
+        // Append-only immutability boundary enforced at database level:
+        allow update, delete: if false;
       }
     }
 

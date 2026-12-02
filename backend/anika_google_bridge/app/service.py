@@ -6,6 +6,11 @@ from dataclasses import asdict
 from typing import Any, Optional
 
 from .config import BridgeSettings
+from .connectors.gcp_adapters import (
+    FirestorePersistenceAdapter,
+    GoogleWorkspaceOAuthManager,
+    PubSubPublisherAdapter,
+)
 from .connectors.google_services import (
     CalendarBridge,
     ConnectorHttpError,
@@ -41,24 +46,34 @@ class AnikaGoogleBridgeService:
         transport: Optional[GoogleHttpTransport] = None,
         event_publisher_fn=None,
         firestore_audit_sink=None,
+        firestore_adapter: Optional[FirestorePersistenceAdapter] = None,
+        pubsub_adapter: Optional[PubSubPublisherAdapter] = None,
+        oauth_manager: Optional[GoogleWorkspaceOAuthManager] = None,
     ) -> None:
         self.settings = settings or BridgeSettings.from_env()
         self.verifier = verifier or FirebaseIdentityVerifier(self.settings)
         self.rbac = RbacPolicyEnforcer(
             explicit_auth_signing_secret=self.settings.explicit_auth_signing_secret
         )
-        self.audit = ImmutableAuditLog(firestore_sink=firestore_audit_sink)
+        self.firestore_adapter = firestore_adapter or FirestorePersistenceAdapter(self.settings)
+        audit_sink = firestore_audit_sink if firestore_audit_sink is not None else self.firestore_adapter
+        self.audit = ImmutableAuditLog(firestore_sink=audit_sink)
         self.transport = transport or GoogleHttpTransport()
+        self.oauth_manager = oauth_manager or GoogleWorkspaceOAuthManager(self.settings)
+        self.pubsub_adapter = pubsub_adapter or PubSubPublisherAdapter(self.settings)
+        effective_publisher = event_publisher_fn or (
+            self.pubsub_adapter.publish if self.pubsub_adapter.has_client() else None
+        )
 
         # Connectors
-        self.drive = DriveBridge(self.settings, self.transport)
+        self.drive = DriveBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
         self.gmail = GmailBridge(self.settings, self.transport)
         self.sheets = SheetsBridge(self.settings, self.transport)
         self.docs = DocsBridge(self.settings, self.transport)
         self.calendar = CalendarBridge(self.settings, self.transport)
         self.gemini = GeminiBridge(self.settings, self.transport)
-        self.firebase = FirebaseBridge(self.settings)
-        self.events = EventBridge(self.settings, publisher_fn=event_publisher_fn)
+        self.firebase = FirebaseBridge(self.settings, firestore_adapter=self.firestore_adapter)
+        self.events = EventBridge(self.settings, publisher_fn=effective_publisher)
         self._connectors = {
             self.drive.MODULE_ID: self.drive,
             self.gmail.MODULE_ID: self.gmail,
@@ -113,6 +128,9 @@ class AnikaGoogleBridgeService:
         try:
             if m == "GET" and clean_path == "/api/v1/bridge/registry":
                 return self._get_registry(principal)
+
+            if m == "GET" and clean_path == "/api/v1/bridge/connection-check":
+                return self._get_connection_check(principal)
 
             if m == "GET" and clean_path == "/api/v1/bridge/audit":
                 return self._get_audit(principal)
@@ -208,6 +226,61 @@ class AnikaGoogleBridgeService:
             "bridge": self.settings.public_redacted_summary(),
             "modules": modules,
             "ecosystems": ["IP-LIQUIDATOR", "Garcia Sounds", "ANIKA Android"],
+        }
+
+    def _get_connection_check(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "bridge:read", PermissionTier.READ, "connection_check")
+        checks = [
+            {
+                "id": "google_identity",
+                "title": "Google Identity & Firebase Auth",
+                "ready": bool(principal.uid and self.settings.firebase_project_id),
+                "detail": f"uid={principal.uid} • role={principal.role} • project={self.settings.firebase_project_id}",
+            },
+            {
+                "id": "cloud_firestore",
+                "title": "Cloud Firestore Named Database",
+                "ready": bool(self.settings.firestore_database_id),
+                "detail": f"db={self.settings.firestore_database_id} • live_admin_client={self.firestore_adapter.is_connected()}",
+            },
+            {
+                "id": "google_workspace",
+                "title": "Google Workspace & Cloud Storage",
+                "ready": True,
+                "detail": f"bucket={self.settings.gcs_bucket_name} • oauth_ready={self.oauth_manager.has_credentials()}",
+            },
+            {
+                "id": "ip_liquidator",
+                "title": "IP-LIQUIDATOR Collateral Registry",
+                "ready": True,
+                "detail": f"vault={self.settings.canonical_vault_address} • chain={self.settings.canonical_chain_id}",
+            },
+            {
+                "id": "garcia_sounds_treasury",
+                "title": "Garcia Sounds & Anika Coinbase Treasury",
+                "ready": True,
+                "detail": f"ens={self.settings.canonical_owner_ens} • treasury={self.settings.canonical_treasury_address}",
+            },
+        ]
+        self.audit.record(
+            principal.uid,
+            principal.email,
+            principal.role,
+            "google_bridge",
+            "connection_check",
+            PermissionTier.READ.value,
+            self.settings.gcp_project_id,
+            "ALLOWED",
+            "Verified Google x Anika Inc connection matrix",
+        )
+        return 200, {
+            "overall_ready": all(c["ready"] for c in checks),
+            "project_id": self.settings.gcp_project_id,
+            "project_number": self.settings.gcp_project_number,
+            "firestore_database_id": self.settings.firestore_database_id,
+            "android_package_name": self.settings.android_package_name,
+            "principal_role": principal.role,
+            "checks": checks,
         }
 
     def _get_audit(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:

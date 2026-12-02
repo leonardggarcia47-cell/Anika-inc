@@ -227,8 +227,13 @@ class FirebaseIdentityVerifier:
             raise AuthenticationError("Firebase ID token has expired.", status_code=401)
 
         email = str(claims.get("email") or "").strip()
-        role = str(claims.get("anika_role") or claims.get("role") or "reader").strip()
-        if role not in ROLE_DEFAULT_SCOPES:
+        email_verified = bool(claims.get("email_verified", False))
+        explicit_role = str(claims.get("anika_role") or claims.get("role") or "").strip()
+        if explicit_role in ROLE_DEFAULT_SCOPES:
+            role = explicit_role
+        elif email_verified and email.lower() in self.settings.operator_email_allowlist:
+            role = "treasury_admin"
+        else:
             role = "reader"
 
         explicit_scopes = claims.get("scopes")
