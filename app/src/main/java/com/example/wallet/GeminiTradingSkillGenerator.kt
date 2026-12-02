@@ -35,18 +35,18 @@ class FirebaseTradingSkillGenerator : TradingSkillGeneratorClient {
         properties = mapOf(
             "title" to Schema.string("Short tactical title for the Coinbase + Base trading skill."),
             "pair" to Schema.enumeration(
-                values = listOf("ETH-USD", "USDC/ETH", "USDC/WETH", "USDC/cbETH", "ETH/USDC"),
-                description = "Primary trading pair on Base Mainnet.",
+                values = listOf("ETH-USD", "USDC/ETH", "USDC/WETH", "USDC/cbETH", "ETH/USDC", "BASE/DEPLOY"),
+                description = "Primary trading pair or BASE/DEPLOY for smart contract deployment skills on Base Mainnet.",
             ),
-            "strategySummary" to Schema.string("Concise 1-2 sentence strategy explanation grounded in live Coinbase and Base telemetry."),
-            "coinbaseTriggerRule" to Schema.string("Explicit trigger condition referencing Coinbase spot price, 24h range, or volume."),
-            "baseChainCondition" to Schema.string("Explicit Base L2 execution check such as gas <= 0.05 gwei and 0x Settler router check."),
-            "suggestedInstruction" to Schema.string("Exact single-sentence prompt to execute via AgentWallet propose_trade (must use allowed tokens ETH, WETH, USDC, USDbC, cbETH, \$ANIKA and <= maxTradeUsd)."),
+            "strategySummary" to Schema.string("Concise 1-2 sentence strategy or contract blueprint explanation grounded in live Coinbase and Base telemetry."),
+            "coinbaseTriggerRule" to Schema.string("Explicit trigger condition referencing Coinbase spot price, 24h range, or Base L2 gas ceiling."),
+            "baseChainCondition" to Schema.string("Explicit Base L2 execution check such as gas <= 0.05 gwei and 0x Settler or CREATE check."),
+            "suggestedInstruction" to Schema.string("Exact single-sentence prompt for AgentWallet propose_trade, OR 'DEPLOY_CONTRACT|<TEMPLATE_KEY>|<ContractName>|<TAG>' when deploying a smart contract."),
             "riskLevel" to Schema.enumeration(
                 values = listOf("CONSERVATIVE", "BALANCED", "TACTICAL"),
                 description = "Risk classification tier.",
             ),
-            "maxTradeUsd" to Schema.double("Recommended per-trade USD cap between 25.0 and 250.0."),
+            "maxTradeUsd" to Schema.double("Recommended per-trade or gas budget USD cap between 25.0 and 250.0."),
             "maxSlippageBps" to Schema.integer("Recommended max slippage in basis points between 25 and 100."),
         ),
     )
@@ -60,9 +60,10 @@ class FirebaseTradingSkillGenerator : TradingSkillGeneratorClient {
             },
             systemInstruction = content("system") {
                 text(
-                    "You are the Anika Gen-5 Coinbase Skill Engine running on zero-key Firebase AI Logic ($MODEL_ID). " +
-                        "Synthesize a practical, policy-compliant Base Mainnet (Chain ID 8453) trading skill from live Coinbase market infrastructure telemetry. " +
-                        "Every suggestedInstruction must respect AgentWallet guardrails: allowed tokens [ETH, WETH, USDC, USDbC, cbETH, \$ANIKA], max trade <= $250 USD, max slippage <= 100 bps, via Base 0x Settler."
+                    "You are the Anika Gen-5 Coinbase & Smart Contract Skill Engine running on zero-key Firebase AI Logic ($MODEL_ID). " +
+                        "Synthesize a practical, policy-compliant Base Mainnet (Chain ID 8453) trading or smart-contract deployment skill from live telemetry. " +
+                        "For swaps/trades, every suggestedInstruction must respect AgentWallet guardrails: allowed tokens [ETH, WETH, USDC, USDbC, cbETH, \$ANIKA], max trade <= $250 USD, max slippage <= 100 bps, via Base 0x Settler. " +
+                        "When the operator asks to deploy a smart contract, set pair='BASE/DEPLOY', riskLevel='CONSERVATIVE', and suggestedInstruction='DEPLOY_CONTRACT|<TEMPLATE_KEY>|<ContractName>|<TAG>' where TEMPLATE_KEY is one of ANIKA_ERC20_TOKEN, GARCIA_AUDIO_IP_NFT, ANIKA_ROYALTY_SPLITTER, COORDINATE_REGISTRY, or ELECTRIC_LAMBORGHINI_RWA."
                 )
             },
         )

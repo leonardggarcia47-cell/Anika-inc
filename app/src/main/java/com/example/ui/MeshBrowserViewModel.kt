@@ -5,14 +5,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.OnchainDeploymentRecord
+import com.example.data.model.TradingSkill
 import com.example.data.repository.AnikaRepository
 import com.example.wallet.BaseMeshTelemetry
 import com.example.wallet.BaseRpcClient
 import com.example.wallet.BellevueLamborghiniVehicle
+import com.example.wallet.ContractPreflightReport
+import com.example.wallet.ContractTemplateType
 import com.example.wallet.ContractVerificationSnapshot
 import com.example.wallet.EtherscanAndMeshClient
 import com.example.wallet.EtherscanTxSummary
 import com.example.wallet.FirebaseMeshAiConciergeClient
+import com.example.wallet.FirebaseSmartContractSkillGenerator
 import com.example.wallet.HttpBaseRpcClient
 import com.example.wallet.HttpEtherscanAndMeshClient
 import com.example.wallet.IntegratedTokenSpec
@@ -23,6 +27,9 @@ import com.example.wallet.MeshAiConciergeClient
 import com.example.wallet.MeshKeyPrefsStore
 import com.example.wallet.MeshNodeConfig
 import com.example.wallet.SidebarAiMessage
+import com.example.wallet.SmartContractDeploySkill
+import com.example.wallet.SmartContractDeploySkillEngine
+import com.example.wallet.SmartContractSkillGeneratorClient
 import com.example.wallet.TokenBalanceSnapshot
 import com.example.wallet.WalletVerificationClient
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -80,12 +87,45 @@ data class SidebarAiUiState(
     val errorMessage: String? = null,
 )
 
+data class SmartContractSkillUiState(
+    val selectedTemplate: ContractTemplateType = ContractTemplateType.ANIKA_ERC20_TOKEN,
+    val contractNameInput: String = ContractTemplateType.ANIKA_ERC20_TOKEN.defaultContractName,
+    val symbolOrTagInput: String = ContractTemplateType.ANIKA_ERC20_TOKEN.defaultSymbolOrTag,
+    val customBytecodeInput: String = ContractTemplateType.ANIKA_ERC20_TOKEN.defaultBytecodeHex,
+    val maxGasGweiInput: String = "0.05",
+    val goalInput: String = "",
+    val activeSkill: SmartContractDeploySkill = SmartContractDeploySkillEngine.fromTemplate(
+        template = ContractTemplateType.ANIKA_ERC20_TOKEN,
+        ownerAddress = LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+    ),
+    val savedSkills: List<SmartContractDeploySkill> = SmartContractDeploySkillEngine.builtInPresets(
+        ownerAddress = LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+    ),
+    val preflightReport: ContractPreflightReport = SmartContractDeploySkillEngine.runPreflight(
+        skill = SmartContractDeploySkillEngine.fromTemplate(
+            template = ContractTemplateType.ANIKA_ERC20_TOKEN,
+            ownerAddress = LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+        ),
+        deployerAddress = LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+        deployerNonce = 0L,
+        currentGasGwei = 0.02,
+        ethUsdPrice = 2500.0,
+    ),
+    val deployerNonce: Long = 0L,
+    val isRunningPreflight: Boolean = false,
+    val isSynthesizing: Boolean = false,
+    val isDeploying: Boolean = false,
+    val lastActionMessage: String? = null,
+    val errorMessage: String? = null,
+)
+
 class MeshBrowserViewModel(
     private val repository: AnikaRepository,
     private val walletClient: WalletVerificationClient? = null,
     private val etherscanClient: EtherscanAndMeshClient = HttpEtherscanAndMeshClient(),
     private val aiConciergeClient: MeshAiConciergeClient = FirebaseMeshAiConciergeClient(),
     private val baseRpcClient: BaseRpcClient = HttpBaseRpcClient(),
+    private val contractSkillGenerator: SmartContractSkillGeneratorClient = FirebaseSmartContractSkillGenerator(),
 ) : ViewModel() {
 
     private var activeEtherscanApiKey: String = MeshKeyPrefsStore.readBuildConfigEtherscanKey()
@@ -114,6 +154,12 @@ class MeshBrowserViewModel(
 
     private val _sidebarAiState = MutableStateFlow(SidebarAiUiState())
     val sidebarAiState: StateFlow<SidebarAiUiState> = _sidebarAiState.asStateFlow()
+
+    private val _contractSkillState = MutableStateFlow(SmartContractSkillUiState())
+    val contractSkillState: StateFlow<SmartContractSkillUiState> = _contractSkillState.asStateFlow()
+
+    private val _openContractsDeployNonce = MutableStateFlow(0)
+    val openContractsDeployNonce: StateFlow<Int> = _openContractsDeployNonce.asStateFlow()
 
     val onchainDeployments: StateFlow<List<OnchainDeploymentRecord>> =
         repository.onchainDeploymentsFlow.stateIn(
@@ -393,8 +439,26 @@ class MeshBrowserViewModel(
         }
         val client = walletClient
         if (client == null || !client.isCoinbaseWalletInstalled()) {
+            val predictedAddr = runCatching {
+                SmartContractDeploySkillEngine.predictCreateAddress(sender, _contractSkillState.value.deployerNonce)
+            }.getOrDefault(sender)
+            viewModelScope.launch {
+                repository.saveOnchainDeploymentRecord(
+                    OnchainDeploymentRecord(
+                        id = "STAGE-${UUID.randomUUID().toString().take(8)}",
+                        recordType = "CONTRACT_DEPLOY",
+                        title = "Staged $contractName for Base Mainnet",
+                        contractOrTokenAddress = predictedAddr,
+                        txHashOrSignature = "AWAITING_COINBASE_WALLET_SIGNATURE",
+                        amountLabel = "0 ETH (Contract Creation)",
+                        status = "STAGED_CONTRACT_DEPLOY",
+                        timestampUtc = LeonardGarciaRegistry.currentUtcTimestampIso(),
+                        createdAtEpochMs = System.currentTimeMillis(),
+                    )
+                )
+            }
             _browserWalletState.value = _browserWalletState.value.copy(
-                errorMessage = "Coinbase Wallet (org.toshi) is not installed on this device.",
+                errorMessage = "Coinbase Wallet (org.toshi) not installed; staged $contractName (predicted $predictedAddr) in Room Vault.",
             )
             return
         }
@@ -437,6 +501,326 @@ class MeshBrowserViewModel(
                 },
             )
         }
+    }
+
+    // --- Smart Contract Deployment Skill Engine ---
+
+    fun selectContractTemplate(
+        template: ContractTemplateType,
+        ownerAddress: String?,
+    ) {
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val cur = _contractSkillState.value
+        val maxGas = cur.maxGasGweiInput.toDoubleOrNull()?.coerceIn(0.01, 0.25) ?: 0.05
+        val skill = SmartContractDeploySkillEngine.fromTemplate(
+            template = template,
+            ownerAddress = owner,
+            maxGasGwei = maxGas,
+        )
+        val report = SmartContractDeploySkillEngine.runPreflight(
+            skill = skill,
+            deployerAddress = owner,
+            deployerNonce = cur.deployerNonce,
+            currentGasGwei = _baseMeshTelemetry.value.gasGwei,
+            ethUsdPrice = _baseMeshTelemetry.value.ethUsdPrice,
+        )
+        _contractSkillState.value = cur.copy(
+            selectedTemplate = template,
+            contractNameInput = skill.contractName,
+            symbolOrTagInput = skill.symbolOrTag,
+            customBytecodeInput = skill.bytecodeHex,
+            activeSkill = skill,
+            preflightReport = report,
+            errorMessage = null,
+            lastActionMessage = "Loaded ${template.displayLabel} deployment blueprint",
+        )
+    }
+
+    fun updateContractSkillDraft(
+        contractName: String? = null,
+        symbolOrTag: String? = null,
+        bytecodeHex: String? = null,
+        goalInput: String? = null,
+        maxGasGweiInput: String? = null,
+        ownerAddress: String? = null,
+    ) {
+        val cur = _contractSkillState.value
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val nextName = contractName ?: cur.contractNameInput
+        val nextSymbol = symbolOrTag ?: cur.symbolOrTagInput
+        val nextBytecode = bytecodeHex ?: cur.customBytecodeInput
+        val nextGoal = goalInput ?: cur.goalInput
+        val nextGasStr = maxGasGweiInput ?: cur.maxGasGweiInput
+        val parsedGas = nextGasStr.toDoubleOrNull()?.coerceIn(0.01, 0.25) ?: cur.activeSkill.maxGasGwei
+        val updatedSkill = SmartContractDeploySkillEngine.fromTemplate(
+            template = cur.selectedTemplate,
+            ownerAddress = owner,
+            contractName = nextName,
+            symbolOrTag = nextSymbol,
+            customBytecodeHex = nextBytecode,
+            maxGasGwei = parsedGas,
+            userId = cur.activeSkill.userId,
+        ).copy(
+            id = cur.activeSkill.id,
+            title = "Deploy ${nextName.ifBlank { cur.selectedTemplate.defaultContractName }} (${cur.selectedTemplate.shortCode})",
+        )
+        val report = SmartContractDeploySkillEngine.runPreflight(
+            skill = updatedSkill,
+            deployerAddress = owner,
+            deployerNonce = cur.deployerNonce,
+            currentGasGwei = _baseMeshTelemetry.value.gasGwei,
+            ethUsdPrice = _baseMeshTelemetry.value.ethUsdPrice,
+        )
+        _contractSkillState.value = cur.copy(
+            contractNameInput = nextName,
+            symbolOrTagInput = nextSymbol,
+            customBytecodeInput = nextBytecode,
+            goalInput = nextGoal,
+            maxGasGweiInput = nextGasStr,
+            activeSkill = updatedSkill,
+            preflightReport = report,
+            errorMessage = null,
+        )
+    }
+
+    fun synthesizeContractDeploySkill(
+        goal: String,
+        ownerAddress: String?,
+        userId: String = "",
+    ) {
+        if (_contractSkillState.value.isSynthesizing) return
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val cur = _contractSkillState.value
+        _contractSkillState.value = cur.copy(
+            goalInput = goal,
+            isSynthesizing = true,
+            errorMessage = null,
+        )
+        viewModelScope.launch {
+            contractSkillGenerator.generateDeploySkill(
+                operatorGoal = goal,
+                templateHint = if (cur.selectedTemplate == ContractTemplateType.CUSTOM_EVM_BYTECODE) null else cur.selectedTemplate,
+                deployerAddress = owner,
+                telemetry = _baseMeshTelemetry.value,
+                userId = userId,
+            ).fold(
+                onSuccess = { generated ->
+                    val report = SmartContractDeploySkillEngine.runPreflight(
+                        skill = generated,
+                        deployerAddress = owner,
+                        deployerNonce = _contractSkillState.value.deployerNonce,
+                        currentGasGwei = _baseMeshTelemetry.value.gasGwei,
+                        ethUsdPrice = _baseMeshTelemetry.value.ethUsdPrice,
+                    )
+                    val updatedList = (listOf(generated) + _contractSkillState.value.savedSkills.filterNot { it.id == generated.id }).take(12)
+                    _contractSkillState.value = _contractSkillState.value.copy(
+                        selectedTemplate = generated.templateType,
+                        contractNameInput = generated.contractName,
+                        symbolOrTagInput = generated.symbolOrTag,
+                        customBytecodeInput = generated.bytecodeHex,
+                        maxGasGweiInput = String.format(Locale.US, "%.2f", generated.maxGasGwei),
+                        activeSkill = generated,
+                        savedSkills = updatedList,
+                        preflightReport = report,
+                        isSynthesizing = false,
+                        lastActionMessage = "Synthesized '${generated.title}' via ${generated.modelId}",
+                    )
+                    _messages.tryEmit("Contract skill ready: ${generated.title}")
+                },
+                onFailure = { err ->
+                    _contractSkillState.value = _contractSkillState.value.copy(
+                        isSynthesizing = false,
+                        errorMessage = err.localizedMessage ?: "Failed to synthesize smart contract deploy skill.",
+                    )
+                },
+            )
+        }
+    }
+
+    fun runContractSkillPreflight(ownerAddress: String?) {
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val cur = _contractSkillState.value
+        val cfg = _meshNodeConfig.value
+        _contractSkillState.value = cur.copy(isRunningPreflight = true, errorMessage = null)
+        viewModelScope.launch {
+            val fetchedNonce = baseRpcClient.fetchAddressTelemetry(
+                address = owner,
+                customRpcUrl = cfg.customRpcUrl.takeIf { it.isNotBlank() },
+            ).getOrNull()?.txCount?.toLong() ?: _contractSkillState.value.deployerNonce
+
+            val telemetry = etherscanClient.fetchMeshTelemetry(
+                nodeId = cfg.nodeId,
+                customRpcUrl = cfg.customRpcUrl,
+                etherscanApiKey = activeEtherscanApiKey,
+            ).getOrNull()?.also { _baseMeshTelemetry.value = it } ?: _baseMeshTelemetry.value
+
+            val skill = _contractSkillState.value.activeSkill
+            val report = SmartContractDeploySkillEngine.runPreflight(
+                skill = skill,
+                deployerAddress = owner,
+                deployerNonce = fetchedNonce,
+                currentGasGwei = telemetry.gasGwei,
+                ethUsdPrice = telemetry.ethUsdPrice,
+            )
+            _contractSkillState.value = _contractSkillState.value.copy(
+                deployerNonce = fetchedNonce,
+                preflightReport = report,
+                isRunningPreflight = false,
+                lastActionMessage = "${report.statusLabel} • Predicted ${report.predictedContractAddress.take(12)}...",
+            )
+        }
+    }
+
+    fun selectSavedContractSkill(
+        skill: SmartContractDeploySkill,
+        ownerAddress: String?,
+    ) {
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val cur = _contractSkillState.value
+        val report = SmartContractDeploySkillEngine.runPreflight(
+            skill = skill,
+            deployerAddress = owner,
+            deployerNonce = cur.deployerNonce,
+            currentGasGwei = _baseMeshTelemetry.value.gasGwei,
+            ethUsdPrice = _baseMeshTelemetry.value.ethUsdPrice,
+        )
+        _contractSkillState.value = cur.copy(
+            selectedTemplate = skill.templateType,
+            contractNameInput = skill.contractName,
+            symbolOrTagInput = skill.symbolOrTag,
+            customBytecodeInput = skill.bytecodeHex,
+            maxGasGweiInput = String.format(Locale.US, "%.2f", skill.maxGasGwei),
+            activeSkill = skill,
+            preflightReport = report,
+            errorMessage = null,
+            lastActionMessage = "Activated skill '${skill.title}'",
+        )
+    }
+
+    fun loadContractSkillFromCloud(
+        cloudSkill: TradingSkill,
+        ownerAddress: String?,
+    ) {
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val parsed = SmartContractDeploySkillEngine.fromCloudTradingSkill(cloudSkill, owner)
+        val cur = _contractSkillState.value
+        val updatedList = (listOf(parsed) + cur.savedSkills.filterNot { it.id == parsed.id }).take(12)
+        val report = SmartContractDeploySkillEngine.runPreflight(
+            skill = parsed,
+            deployerAddress = owner,
+            deployerNonce = cur.deployerNonce,
+            currentGasGwei = _baseMeshTelemetry.value.gasGwei,
+            ethUsdPrice = _baseMeshTelemetry.value.ethUsdPrice,
+        )
+        _contractSkillState.value = cur.copy(
+            selectedTemplate = parsed.templateType,
+            contractNameInput = parsed.contractName,
+            symbolOrTagInput = parsed.symbolOrTag,
+            customBytecodeInput = parsed.bytecodeHex,
+            maxGasGweiInput = String.format(Locale.US, "%.2f", parsed.maxGasGwei),
+            activeSkill = parsed,
+            savedSkills = updatedList,
+            preflightReport = report,
+            errorMessage = null,
+            lastActionMessage = "Loaded cloud contract skill '${parsed.title}'",
+        )
+        _openContractsDeployNonce.value += 1
+    }
+
+    fun executeContractDeploySkill(ownerAddress: String?) {
+        val cur = _contractSkillState.value
+        val owner = SmartContractDeploySkillEngine.normalizeAddressOrDefault(ownerAddress ?: _browserWalletState.value.activeAddress)
+        val skill = cur.activeSkill
+        val report = SmartContractDeploySkillEngine.runPreflight(
+            skill = skill,
+            deployerAddress = owner,
+            deployerNonce = cur.deployerNonce,
+            currentGasGwei = _baseMeshTelemetry.value.gasGwei,
+            ethUsdPrice = _baseMeshTelemetry.value.ethUsdPrice,
+        )
+        if (!report.isReadyToDeploy) {
+            _contractSkillState.value = cur.copy(
+                preflightReport = report,
+                errorMessage = report.blockingIssues.joinToString(" "),
+            )
+            return
+        }
+
+        val client = walletClient
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            viewModelScope.launch {
+                repository.saveOnchainDeploymentRecord(
+                    OnchainDeploymentRecord(
+                        id = "CSKILL-${UUID.randomUUID().toString().take(8)}",
+                        recordType = "CONTRACT_DEPLOY_SKILL",
+                        title = "Skill Staged: ${skill.contractName} (${skill.symbolOrTag})",
+                        contractOrTokenAddress = report.predictedContractAddress,
+                        txHashOrSignature = "AWAITING_COINBASE_WALLET_SIGNATURE",
+                        amountLabel = "${report.estimatedDeployCostEth.toPlainString()} ETH est.",
+                        payloadJson = skill.abiSummaryJson,
+                        status = "STAGED_SKILL_DEPLOY",
+                        timestampUtc = LeonardGarciaRegistry.currentUtcTimestampIso(),
+                        createdAtEpochMs = System.currentTimeMillis(),
+                    )
+                )
+            }
+            _contractSkillState.value = cur.copy(
+                preflightReport = report,
+                lastActionMessage = "Staged ${skill.contractName} in Room Vault • Predicted ${report.predictedContractAddress}",
+                errorMessage = "Coinbase Wallet (org.toshi) not installed; staged deployment payload & predicted address in Room Vault.",
+            )
+            _messages.tryEmit("Staged ${skill.contractName} in Room Vault")
+            return
+        }
+
+        _contractSkillState.value = cur.copy(isDeploying = true, preflightReport = report, errorMessage = null)
+        client.sendTransaction(
+            fromAddress = owner,
+            toAddress = null,
+            valueWeiHex = "0x0",
+            dataHex = skill.bytecodeHex,
+            chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+        ) { result ->
+            result.fold(
+                onSuccess = { txHash ->
+                    viewModelScope.launch {
+                        repository.saveOnchainDeploymentRecord(
+                            OnchainDeploymentRecord(
+                                id = "CSKILL-${UUID.randomUUID().toString().take(8)}",
+                                recordType = "CONTRACT_DEPLOY_SKILL",
+                                title = "Skill Deploy: ${skill.contractName} (${skill.symbolOrTag})",
+                                contractOrTokenAddress = report.predictedContractAddress,
+                                txHashOrSignature = txHash,
+                                amountLabel = "${report.estimatedDeployCostEth.toPlainString()} ETH est.",
+                                payloadJson = skill.abiSummaryJson,
+                                status = "DISPATCHED_TO_COINBASE_WALLET",
+                                timestampUtc = LeonardGarciaRegistry.currentUtcTimestampIso(),
+                                createdAtEpochMs = System.currentTimeMillis(),
+                            )
+                        )
+                    }
+                    _contractSkillState.value = _contractSkillState.value.copy(
+                        isDeploying = false,
+                        deployerNonce = cur.deployerNonce + 1L,
+                        lastActionMessage = "Dispatched ${skill.contractName} -> ${report.predictedContractAddress} • Tx: $txHash",
+                    )
+                    _messages.tryEmit("Deployed ${skill.contractName} via Coinbase Wallet")
+                },
+                onFailure = { err ->
+                    _contractSkillState.value = _contractSkillState.value.copy(
+                        isDeploying = false,
+                        errorMessage = err.message ?: "Contract deployment skill rejected by Coinbase Wallet.",
+                    )
+                },
+            )
+        }
+    }
+
+    fun dismissContractSkillFeedback() {
+        _contractSkillState.value = _contractSkillState.value.copy(
+            errorMessage = null,
+            lastActionMessage = null,
+        )
     }
 
     fun sendNativeOrContractTxViaCoinbaseWallet(
@@ -735,6 +1119,7 @@ class MeshBrowserViewModel(
         _browserWalletState.value = _browserWalletState.value.copy(errorMessage = null)
         _automotiveRwaState.value = _automotiveRwaState.value.copy(errorMessage = null)
         _sidebarAiState.value = _sidebarAiState.value.copy(errorMessage = null)
+        _contractSkillState.value = _contractSkillState.value.copy(errorMessage = null)
     }
 
     class Factory(
@@ -743,6 +1128,7 @@ class MeshBrowserViewModel(
         private val etherscanClient: EtherscanAndMeshClient = HttpEtherscanAndMeshClient(),
         private val aiConciergeClient: MeshAiConciergeClient = FirebaseMeshAiConciergeClient(),
         private val baseRpcClient: BaseRpcClient = HttpBaseRpcClient(),
+        private val contractSkillGenerator: SmartContractSkillGeneratorClient = FirebaseSmartContractSkillGenerator(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -752,6 +1138,7 @@ class MeshBrowserViewModel(
                 etherscanClient = etherscanClient,
                 aiConciergeClient = aiConciergeClient,
                 baseRpcClient = baseRpcClient,
+                contractSkillGenerator = contractSkillGenerator,
             ) as T
         }
     }

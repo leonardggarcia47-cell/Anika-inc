@@ -328,6 +328,15 @@ fun Gen5TradingSkillsCard(
                         .minimumInteractiveComponentSize()
                         .testTag("skill_preset_lowgas"),
                 )
+                AssistChip(
+                    onClick = {
+                        goalInput = "Deploy a smart contract on Base 8453 (GarciaAudioIPNft or AnikaEcosystemToken) with gas <= 0.05 gwei."
+                    },
+                    label = { Text("Deploy Smart Contract") },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("skill_preset_deploy_contract"),
+                )
             }
 
             OutlinedTextField(

@@ -85,9 +85,9 @@ object LeonardGarciaRegistry {
     const val DEALERSHIP_PHONE = "425-646-3111"
     const val DEALERSHIP_HOURS = "Tue-Fri 9:00 AM - 6:00 PM | Sat 10:00 AM - 5:00 PM"
 
-    // Minimal valid EVM contract deployment bytecode for Base L2 intent & RWA anchor deployment via Coinbase Wallet
+    // Valid 92-byte (29 init + 63 runtime) EVM contract deployment bytecode for Base L2 intent & RWA anchor deployment
     const val ANIKA_RWA_DEPLOY_BYTECODE =
-        "0x6080604052348015600f57600080fd5b50603f80601d6000396000f3fe6080604052600080fdfea2646970667358221220c5f4a8f8c1b7b5b8a9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f64736f6c63430008110033"
+        "0x6080604052348015600f57600080fd5b50603f80601d6000396000f3fe6080604052600080fdfea2646970667358221220c5f4a8f8c1b7b5b8a9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f9e8f00064736f6c63430008110033"
 
     val integratedTokens: List<IntegratedTokenSpec> = listOf(
         IntegratedTokenSpec(

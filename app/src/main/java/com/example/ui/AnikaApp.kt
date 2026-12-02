@@ -63,6 +63,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.model.AnikaSeedData
 import com.example.data.repository.CloudSyncRepository
+import com.example.data.repository.FirestoreCloudSyncRepository
 import com.example.ui.components.AnikaSidebarDrawerSheet
 import com.example.ui.components.AnikaTopMeshBar
 import com.example.ui.components.ConfigureMeshKeysDialog
@@ -92,6 +93,7 @@ import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
 import com.example.wallet.GoogleAuthManager
 import com.example.wallet.AgentTradingServiceState
+import com.example.wallet.SmartContractDeploySkillEngine
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.flow.flowOf
@@ -210,6 +212,8 @@ fun AnikaApp(
     val browserWalletState by activeMeshViewModel.browserWalletState.collectAsStateWithLifecycle()
     val automotiveRwaState by activeMeshViewModel.automotiveRwaState.collectAsStateWithLifecycle()
     val sidebarAiState by activeMeshViewModel.sidebarAiState.collectAsStateWithLifecycle()
+    val contractSkillState by activeMeshViewModel.contractSkillState.collectAsStateWithLifecycle()
+    val requestedContractsTabNonce by activeMeshViewModel.openContractsDeployNonce.collectAsStateWithLifecycle()
     val onchainDeployments by activeMeshViewModel.onchainDeployments.collectAsStateWithLifecycle()
     val agentTradingState by viewModel.agentTradingState.collectAsStateWithLifecycle(initialValue = AgentTradingServiceState())
     val gasEstimateState by viewModel.gasEstimateState.collectAsStateWithLifecycle()
@@ -681,8 +685,13 @@ fun AnikaApp(
                                 onCloudSkillsObserved = viewModel::syncConveyedSkillFromCloud,
                                 onRunSkillInAgent = { skill ->
                                     viewModel.applyConveyedSkillToPhone(skill, notifyPhone = true)
-                                    viewModel.runTradeAgent(skill.suggestedInstruction)
-                                    navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP)
+                                    if (SmartContractDeploySkillEngine.isContractDeploySkill(skill)) {
+                                        activeMeshViewModel.loadContractSkillFromCloud(skill, walletState.linkedAddress)
+                                        navigateToRoute(AnikaRoutes.ROUTE_BROWSER_WALLET)
+                                    } else {
+                                        viewModel.runTradeAgent(skill.suggestedInstruction)
+                                        navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP)
+                                    }
                                 },
                                 onDismissSkillGenError = viewModel::dismissSkillGenError,
                                 onSignInClick = {
@@ -779,6 +788,62 @@ fun AnikaApp(
                                 onOpenExternalUrl = { url ->
                                     openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
                                 },
+                                contractSkillState = contractSkillState,
+                                requestedContractsTabNonce = requestedContractsTabNonce,
+                                isCloudSignedIn = authenticatedUser != null,
+                                onSelectContractTemplate = { template ->
+                                    activeMeshViewModel.selectContractTemplate(template, walletState.linkedAddress)
+                                },
+                                onUpdateContractSkillDraft = { name, symbol, bytecode, goal, maxGas ->
+                                    activeMeshViewModel.updateContractSkillDraft(
+                                        contractName = name,
+                                        symbolOrTag = symbol,
+                                        bytecodeHex = bytecode,
+                                        goalInput = goal,
+                                        maxGasGweiInput = maxGas,
+                                        ownerAddress = walletState.linkedAddress,
+                                    )
+                                },
+                                onSynthesizeContractSkill = { goal ->
+                                    activeMeshViewModel.synthesizeContractDeploySkill(
+                                        goal = goal,
+                                        ownerAddress = walletState.linkedAddress,
+                                        userId = authenticatedUser?.uid.orEmpty(),
+                                    )
+                                },
+                                onRunContractPreflight = {
+                                    activeMeshViewModel.runContractSkillPreflight(walletState.linkedAddress)
+                                },
+                                onExecuteContractSkillDeploy = {
+                                    activeMeshViewModel.executeContractDeploySkill(walletState.linkedAddress)
+                                },
+                                onSyncContractSkillToCloud = { skill ->
+                                    val user = authenticatedUser
+                                    if (user == null) {
+                                        viewModel.notifyMessage("Sign in with Google on Gen-5 Cloud to sync skills.")
+                                    } else {
+                                        scope.launch {
+                                            val repo = cloudRepositoryFactory?.invoke()
+                                                ?: FirestoreCloudSyncRepository(context.applicationContext)
+                                            val ethSpot = ethPriceState.currentPriceUsd ?: baseMeshTelemetry.ethUsdPrice
+                                            val cloudSkill = SmartContractDeploySkillEngine.toCloudTradingSkill(
+                                                skill = skill.copy(conveyedToPhone = true),
+                                                userId = user.uid,
+                                                ethSpotUsd = ethSpot,
+                                            )
+                                            repo.upsertTradingSkill(user.uid, cloudSkill).fold(
+                                                onSuccess = {
+                                                    viewModel.applyConveyedSkillToPhone(cloudSkill, notifyPhone = true)
+                                                    viewModel.notifyMessage("Synced '${skill.contractName}' deploy skill to Firestore cloud.")
+                                                },
+                                                onFailure = { err ->
+                                                    viewModel.notifyMessage(err.localizedMessage ?: "Failed to sync contract skill to cloud.")
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
+                                onDismissContractSkillFeedback = activeMeshViewModel::dismissContractSkillFeedback,
                             )
                         }
 

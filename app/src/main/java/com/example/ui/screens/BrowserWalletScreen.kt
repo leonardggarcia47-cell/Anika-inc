@@ -69,12 +69,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import com.example.data.model.OnchainDeploymentRecord
 import com.example.ui.BrowserWalletUiState
+import com.example.ui.SmartContractSkillUiState
 import com.example.ui.WalletVerificationUiState
+import com.example.ui.components.SmartContractDeploySkillCard
 import com.example.ui.theme.LocalAnikaBrandColors
+import com.example.wallet.ContractTemplateType
 import com.example.wallet.IntegratedTokenSpec
 import com.example.wallet.LeonardContractSpec
 import com.example.wallet.LeonardGarciaRegistry
 import com.example.wallet.MeshNodeConfig
+import com.example.wallet.SmartContractDeploySkill
 import java.util.Locale
 
 private enum class BrowserWalletTab(val label: String, val tag: String) {
@@ -105,6 +109,16 @@ fun BrowserWalletScreen(
     onOpenInCoinbaseDappBrowser: (String) -> Unit,
     onCopyText: (label: String, value: String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
+    contractSkillState: SmartContractSkillUiState = SmartContractSkillUiState(),
+    requestedContractsTabNonce: Int = 0,
+    isCloudSignedIn: Boolean = false,
+    onSelectContractTemplate: (ContractTemplateType) -> Unit = {},
+    onUpdateContractSkillDraft: (String?, String?, String?, String?, String?) -> Unit = { _, _, _, _, _ -> },
+    onSynthesizeContractSkill: (String) -> Unit = {},
+    onRunContractPreflight: () -> Unit = {},
+    onExecuteContractSkillDeploy: () -> Unit = {},
+    onSyncContractSkillToCloud: (SmartContractDeploySkill) -> Unit = {},
+    onDismissContractSkillFeedback: () -> Unit = {},
 ) {
     val brand = LocalAnikaBrandColors.current
     var selectedTab by rememberSaveable { mutableStateOf(BrowserWalletTab.WALLET_TOKENS) }
@@ -119,6 +133,12 @@ fun BrowserWalletScreen(
     var customContractName by rememberSaveable { mutableStateOf("AnikaCustomBaseContract") }
     var solidityPreviewTitle by remember { mutableStateOf<String?>(null) }
     var solidityPreviewBody by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(requestedContractsTabNonce) {
+        if (requestedContractsTabNonce > 0) {
+            selectedTab = BrowserWalletTab.CONTRACTS_DEPLOY
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (browserState.tokenBalances.isEmpty()) {
@@ -475,6 +495,29 @@ fun BrowserWalletScreen(
             }
 
             BrowserWalletTab.CONTRACTS_DEPLOY -> {
+                item(key = "smart_contract_deploy_skill_card") {
+                    SmartContractDeploySkillCard(
+                        skillState = contractSkillState,
+                        isCloudSignedIn = isCloudSignedIn,
+                        onSelectTemplate = onSelectContractTemplate,
+                        onUpdateDraft = onUpdateContractSkillDraft,
+                        onSynthesizeSkill = onSynthesizeContractSkill,
+                        onRunPreflight = onRunContractPreflight,
+                        onExecuteDeploy = onExecuteContractSkillDeploy,
+                        onSyncToCloud = onSyncContractSkillToCloud,
+                        onPreviewSolidity = { title, body ->
+                            solidityPreviewTitle = title
+                            solidityPreviewBody = body
+                        },
+                        onPreviewAbi = { title, abiJson ->
+                            solidityPreviewTitle = title
+                            solidityPreviewBody = abiJson
+                        },
+                        onCopyText = onCopyText,
+                        onDismissFeedback = onDismissContractSkillFeedback,
+                    )
+                }
+
                 item {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
