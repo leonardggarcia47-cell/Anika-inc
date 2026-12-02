@@ -1,0 +1,948 @@
+package com.example.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.R
+import com.example.data.model.AnikaSeedData
+import com.example.data.repository.CloudSyncRepository
+import com.example.ui.components.AnikaSidebarDrawerSheet
+import com.example.ui.components.AnikaTopMeshBar
+import com.example.ui.components.ConfigureMeshKeysDialog
+import com.example.ui.components.LinkDetailBottomSheet
+import com.example.ui.components.LinkEditorDialog
+import com.example.ui.components.QrCodeCardSheet
+import com.example.ui.components.copyToClipboard
+import com.example.ui.components.openExternalUrl
+import com.example.ui.components.shareText
+import com.example.ui.screens.AdminDiagnosticScreen
+import com.example.ui.screens.AdvancedPredictiveAiScreen
+import com.example.ui.screens.AgentTradingScreen
+import com.example.ui.screens.AppLauncherHubScreen
+import com.example.ui.screens.AutomotiveRwaScreen
+import com.example.ui.screens.BrowserWalletScreen
+import com.example.ui.screens.GasOptimizerScreen
+import com.example.ui.screens.MevScannerScreen
+import com.example.ui.screens.OnlineCheckoutScreen
+import com.example.ui.screens.CloudAuthUserInfo
+import com.example.ui.screens.Gen5CloudPortalScreen
+import com.example.ui.screens.GoogleBridgeScreen
+import com.example.ui.screens.HubScreen
+import com.example.ui.screens.SidebarAiScreen
+import com.example.ui.screens.SoundLabScreen
+import com.example.ui.screens.WorldsAndIpScreen
+import com.example.ui.screens.toCloudAuthUserInfo
+import com.example.ui.theme.AnikaTheme
+import com.example.wallet.GoogleAuthManager
+import com.example.wallet.AgentTradingServiceState
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+
+object AnikaRoutes {
+    const val ROUTE_HUB = "hub"
+    const val ROUTE_SOUND_LAB = "sound_lab"
+    const val ROUTE_WORLDS_IP = "worlds_ip"
+    const val ROUTE_GEN5_CLOUD = "gen5_cloud"
+    const val ROUTE_BROWSER_WALLET = "browser_wallet"
+    const val ROUTE_AGENT_TRADING = "agent_trading"
+    const val ROUTE_GAS_OPTIMIZER = "gas_optimizer"
+    const val ROUTE_MEV_SCANNER = "mev_scanner"
+    const val ROUTE_PREDICTIVE_AI = "predictive_ai"
+    const val ROUTE_ONLINE_CHECKOUT = "online_checkout"
+    const val ROUTE_APP_LAUNCHER = "app_launcher"
+    const val ROUTE_AUTOMOTIVE_RWA = "automotive_rwa"
+    const val ROUTE_SIDEBAR_AI = "sidebar_ai"
+    const val ROUTE_GOOGLE_BRIDGE = "google_bridge"
+    const val ROUTE_ADMIN_DIAGNOSTICS = "admin_diagnostics"
+}
+
+private data class NavDestinationItem(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String,
+)
+
+private val TopDestinations = listOf(
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_APP_LAUNCHER,
+        labelRes = R.string.nav_app_launcher,
+        selectedIcon = Icons.Filled.Apps,
+        unselectedIcon = Icons.Filled.Apps,
+        testTag = "nav_tab_app_launcher",
+    ),
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_HUB,
+        labelRes = R.string.nav_hub,
+        selectedIcon = Icons.Filled.Dashboard,
+        unselectedIcon = Icons.Outlined.Dashboard,
+        testTag = "nav_tab_hub",
+    ),
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_BROWSER_WALLET,
+        labelRes = R.string.nav_browser_wallet,
+        selectedIcon = Icons.Filled.AccountBalanceWallet,
+        unselectedIcon = Icons.Outlined.AccountBalanceWallet,
+        testTag = "nav_tab_browser_wallet",
+    ),
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_PREDICTIVE_AI,
+        labelRes = R.string.nav_predictive_ai,
+        selectedIcon = Icons.Filled.QueryStats,
+        unselectedIcon = Icons.Filled.QueryStats,
+        testTag = "nav_tab_predictive_ai",
+    ),
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_ONLINE_CHECKOUT,
+        labelRes = R.string.nav_online_checkout,
+        selectedIcon = Icons.Filled.ShoppingCart,
+        unselectedIcon = Icons.Filled.ShoppingCart,
+        testTag = "nav_tab_online_checkout",
+    ),
+)
+
+@Composable
+fun AnikaApp(
+    viewModel: AnikaViewModel,
+    meshViewModel: MeshBrowserViewModel? = null,
+    authUserOverride: CloudAuthUserInfo? = null,
+    useAuthOverride: Boolean = false,
+    cloudRepositoryFactory: (() -> CloudSyncRepository)? = null,
+) {
+    val activeMeshViewModel = meshViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(
+        factory = MeshBrowserViewModel.Factory(
+            repository = viewModel.anikaRepository,
+            walletClient = viewModel.walletClientOrNull,
+        ),
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val ledgerEntries by viewModel.ledgerEntries.collectAsStateWithLifecycle()
+    val verifiedAssets by viewModel.verifiedAssets.collectAsStateWithLifecycle()
+    val recipeDeeds by viewModel.recipeDeeds.collectAsStateWithLifecycle()
+    val ownershipAttestations by viewModel.ownershipAttestations.collectAsStateWithLifecycle()
+    val walletState by viewModel.walletState.collectAsStateWithLifecycle()
+    val selectedAuditRail by viewModel.selectedAuditRail.collectAsStateWithLifecycle()
+    val selectedAuditCategory by viewModel.selectedAuditCategory.collectAsStateWithLifecycle()
+    val selectedRecipeCategory by viewModel.selectedRecipeCategory.collectAsStateWithLifecycle()
+    val baseScanOverview by viewModel.baseScanOverview.collectAsStateWithLifecycle()
+    val baseScanSyncing by viewModel.baseScanSyncing.collectAsStateWithLifecycle()
+    val baseScanSyncError by viewModel.baseScanSyncError.collectAsStateWithLifecycle()
+    val selectedBaseTxFilter by viewModel.selectedBaseTxFilter.collectAsStateWithLifecycle()
+    val ethPriceState by viewModel.ethPriceState.collectAsStateWithLifecycle()
+    val ethPriceAlerts by viewModel.ethPriceAlerts.collectAsStateWithLifecycle()
+    val agentWalletState by viewModel.agentWalletState.collectAsStateWithLifecycle()
+    val agentTradeProposals by viewModel.agentTradeProposals.collectAsStateWithLifecycle()
+    val coinbaseInfraState by viewModel.coinbaseInfraState.collectAsStateWithLifecycle()
+    val skillGenState by viewModel.skillGenState.collectAsStateWithLifecycle()
+    val txVerifierState by viewModel.txVerifierState.collectAsStateWithLifecycle()
+    val publisherConfig by viewModel.publisherConfig.collectAsStateWithLifecycle()
+    val publisherAttestationHex by viewModel.publisherAttestationHex.collectAsStateWithLifecycle()
+    val isAttestingPublisher by viewModel.isAttestingPublisher.collectAsStateWithLifecycle()
+    val rpcPingStatuses by viewModel.rpcPingStatuses.collectAsStateWithLifecycle()
+    val isPingingRpcNodes by viewModel.isPingingRpcNodes.collectAsStateWithLifecycle()
+    val geminiSmokeTestState by viewModel.geminiSmokeTestState.collectAsStateWithLifecycle()
+    val baseIpHierarchy by viewModel.baseIpHierarchy.collectAsStateWithLifecycle()
+    val ipCollateralState by viewModel.ipCollateralState.collectAsStateWithLifecycle()
+    val dataRevenueState by viewModel.dataRevenueWalletState.collectAsStateWithLifecycle()
+    val meshConfig by activeMeshViewModel.meshNodeConfig.collectAsStateWithLifecycle()
+    val baseMeshTelemetry by activeMeshViewModel.baseMeshTelemetry.collectAsStateWithLifecycle()
+    val showConfigureMeshDialog by activeMeshViewModel.showConfigureMeshDialog.collectAsStateWithLifecycle()
+    val browserWalletState by activeMeshViewModel.browserWalletState.collectAsStateWithLifecycle()
+    val automotiveRwaState by activeMeshViewModel.automotiveRwaState.collectAsStateWithLifecycle()
+    val sidebarAiState by activeMeshViewModel.sidebarAiState.collectAsStateWithLifecycle()
+    val onchainDeployments by activeMeshViewModel.onchainDeployments.collectAsStateWithLifecycle()
+    val agentTradingState by viewModel.agentTradingState.collectAsStateWithLifecycle(initialValue = AgentTradingServiceState())
+    val gasEstimateState by viewModel.gasEstimateState.collectAsStateWithLifecycle()
+    val predictiveAiState by viewModel.predictiveAiState.collectAsStateWithLifecycle()
+    val isPredicting by viewModel.isPredicting.collectAsStateWithLifecycle()
+    val predictiveError by viewModel.predictiveError.collectAsStateWithLifecycle()
+    val checkoutCartState by viewModel.checkoutCartState.collectAsStateWithLifecycle()
+    val isProcessingCheckout by viewModel.isProcessingCheckout.collectAsStateWithLifecycle()
+    val checkoutError by viewModel.checkoutError.collectAsStateWithLifecycle()
+    val checkoutReceiptState by viewModel.checkoutReceiptState.collectAsStateWithLifecycle()
+    val googleBridgeState by viewModel.googleBridgeState.collectAsStateWithLifecycle()
+    val systemDark = isSystemInDarkTheme()
+    val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
+    val context = LocalContext.current
+
+    LaunchedEffect(context) {
+        viewModel.initializeDataRevenueWidgetContext(context)
+        viewModel.initialize247AgentContext(context)
+        viewModel.initializeGoogleBridgeContext(context)
+        activeMeshViewModel.initializeContext(context)
+    }
+    LaunchedEffect(walletState.linkedAddress) {
+        activeMeshViewModel.syncWalletAddress(walletState.linkedAddress)
+    }
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+
+    val firebaseAuth = remember {
+        if (useAuthOverride) null else runCatching { Firebase.auth }.getOrNull()
+    }
+    val authFlow = remember(firebaseAuth) {
+        if (firebaseAuth != null) {
+            GoogleAuthManager.authStateFlow(firebaseAuth)
+        } else {
+            flowOf(null)
+        }
+    }
+    val liveFirebaseUser by authFlow.collectAsStateWithLifecycle(initialValue = firebaseAuth?.currentUser)
+    val authenticatedUser = if (useAuthOverride) {
+        authUserOverride
+    } else {
+        liveFirebaseUser?.toCloudAuthUserInfo()
+    }
+
+    LaunchedEffect(firebaseAuth) {
+        if (firebaseAuth != null && firebaseAuth.currentUser == null) {
+            GoogleAuthManager.attemptSilentSignIn(context, firebaseAuth)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        launch {
+            viewModel.messages.collect { message ->
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+        launch {
+            activeMeshViewModel.messages.collect { message ->
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
+
+    val navigateToRoute: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    AnikaTheme(darkTheme = useDarkTheme) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = currentDestination?.route != AnikaRoutes.ROUTE_BROWSER_WALLET,
+            drawerContent = {
+                AnikaSidebarDrawerSheet(
+                    currentRoute = currentDestination?.route,
+                    meshConfig = meshConfig,
+                    linkedWalletAddress = walletState.linkedAddress,
+                    onSelectRoute = { route ->
+                        scope.launch { drawerState.close() }
+                        navigateToRoute(route)
+                    },
+                    onConnectWallet = {
+                        scope.launch { drawerState.close() }
+                        viewModel.connectWalletAndStart247Trading(context)
+                    },
+                    onOpenCoinbaseProfile = {
+                        scope.launch { drawerState.close() }
+                        openExternalUrl(context, AnikaSeedData.COINBASE_WALLET_PROFILE_URL) { err ->
+                            viewModel.notifyMessage(err)
+                        }
+                    },
+                    onConfigureMeshAndKeys = {
+                        scope.launch { drawerState.close() }
+                        activeMeshViewModel.openConfigureMeshDialog()
+                    },
+                )
+            },
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val useRail = maxWidth >= 600.dp
+
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    bottomBar = {
+                        if (!useRail) {
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ) {
+                                TopDestinations.forEach { dest ->
+                                    val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { navigateToRoute(dest.route) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = stringResource(dest.labelRes),
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = stringResource(dest.labelRes),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                        modifier = Modifier.testTag(dest.testTag),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ) { innerPadding ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                    ) {
+                        AnikaTopMeshBar(
+                            meshConfig = meshConfig,
+                            telemetry = baseMeshTelemetry,
+                            linkedWalletAddress = walletState.linkedAddress,
+                            is247TradingActive = agentTradingState.isRunning || agentTradingState.is247ScheduleArmed,
+                            onOpenMenu = { scope.launch { drawerState.open() } },
+                            onConfigureMeshAndKeys = activeMeshViewModel::openConfigureMeshDialog,
+                            onRefreshTelemetry = activeMeshViewModel::refreshMeshTelemetry,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .weight(1f),
+                        ) {
+                            if (useRail) {
+                                NavigationRail(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                ) {
+                                    TopDestinations.forEach { dest ->
+                                        val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                                        NavigationRailItem(
+                                            selected = selected,
+                                            onClick = { navigateToRoute(dest.route) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                    contentDescription = stringResource(dest.labelRes),
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(dest.labelRes),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            },
+                                            colors = NavigationRailItemDefaults.colors(
+                                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
+                                            modifier = Modifier.testTag(dest.testTag),
+                                        )
+                                    }
+                                }
+                            }
+
+                            NavHost(
+                                navController = navController,
+                                startDestination = AnikaRoutes.ROUTE_APP_LAUNCHER,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                        composable(AnikaRoutes.ROUTE_APP_LAUNCHER) {
+                            AppLauncherHubScreen(
+                                is247AgentActive = agentTradingState.isRunning || agentTradingState.is247ScheduleArmed,
+                                onLaunchApp = navigateToRoute,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_HUB) {
+                            HubScreen(
+                                uiState = uiState,
+                                isDarkTheme = useDarkTheme,
+                                dataRevenueState = dataRevenueState,
+                                onRefreshDataTelemetry = { viewModel.refreshDeviceTrafficTelemetry(context) },
+                                onRecordManualDisclosure = { recipient, mb, gross, cat, ref ->
+                                    viewModel.recordManualDataDisclosure(recipient, mb, gross, cat, ref, context)
+                                },
+                                onImportJsonDisclosure = { rawJson ->
+                                    viewModel.importJsonDataDisclosures(rawJson, context)
+                                },
+                                onSavePartnerFeedUrl = { url -> viewModel.savePartnerFeedUrl(url, context) },
+                                onSyncPartnerFeed = { viewModel.syncPartnerDisclosureFeed(context) },
+                                onDeleteDisclosure = { id -> viewModel.deleteDataDisclosure(id, context) },
+                                onDismissDataRevenueError = viewModel::dismissDataRevenueError,
+                                onToggleEditMode = viewModel::toggleEditMode,
+                                onToggleTheme = { viewModel.toggleTheme(useDarkTheme) },
+                                onOpenQrCard = { viewModel.openQrCard(AnikaSeedData.qrTargets.first()) },
+                                onOpenInstagramQr = { viewModel.openQrCard(AnikaSeedData.qrTargets[1]) },
+                                onCopyEns = {
+                                    copyToClipboard(context, "Base Identity", uiState.profile.ensName)
+                                    viewModel.notifyMessage("Copied ${uiState.profile.ensName}")
+                                },
+                                onShareProfile = {
+                                    shareText(
+                                        context = context,
+                                        title = "${uiState.profile.fullBrand} (${uiState.profile.handle})",
+                                        content = "${uiState.profile.fullBrand} — ${uiState.profile.creatorName} (${uiState.profile.handle})\n${uiState.profile.ensName}\n${uiState.profile.bio}",
+                                    )
+                                },
+                                onSelectCategory = viewModel::selectCategory,
+                                onInspectLink = viewModel::inspectLink,
+                                onEditLink = viewModel::startEditingLink,
+                                onAddLink = viewModel::startCreatingLink,
+                                onToggleVisibility = viewModel::toggleLinkVisibility,
+                                onMoveLink = viewModel::moveLink,
+                                onDeleteLink = viewModel::deleteLink,
+                                onResetDefaults = viewModel::resetToDefaultLinks,
+                                onExploreWorlds = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_SOUND_LAB) {
+                            SoundLabScreen(
+                                soundLab = uiState.soundLab,
+                                onSelectFrequency = viewModel::selectFrequency,
+                                onTogglePulse = viewModel::toggle92BpmPulse,
+                                onTogglePlayback = viewModel::toggleTonePlayback,
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onCopySnippet = { label, content ->
+                                    copyToClipboard(context, label, content)
+                                    viewModel.notifyMessage("Copied $label to clipboard")
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_AGENT_TRADING) {
+                            AgentTradingScreen(
+                                serviceState = agentTradingState,
+                                linkedWalletAddress = walletState.linkedAddress,
+                                onConnectWalletAndStart247 = { viewModel.connectWalletAndStart247Trading(context) },
+                                onTestConnection = { viewModel.testWalletAndAgentConnection(context) },
+                                onStartService = { viewModel.startAgentTradingService(context) },
+                                onStopService = { viewModel.stopAgentTradingService(context) },
+                                onRunScanNow = viewModel::triggerExpertScanNow,
+                                onToggleAutoDispatch = { enabled ->
+                                    viewModel.toggleAutoDispatchToWallet(enabled, context)
+                                },
+                                onSelectVolumeTier = viewModel::setAgentVolumeTier,
+                                onSelectStrategyMode = viewModel::setExpertStrategyMode,
+                                onSetPayoutAddress = viewModel::setAgentPayoutAddress,
+                                onUseCoinbaseProfilePayout = viewModel::useDesignatedCoinbaseProfilePayout,
+                                onOpenCoinbaseProfile = {
+                                    openExternalUrl(context, AnikaSeedData.COINBASE_WALLET_PROFILE_URL) { err ->
+                                        viewModel.notifyMessage(err)
+                                    }
+                                },
+                                onConnectOrSyncCoinbasePayout = viewModel::syncCoinbaseWalletAsPayout,
+                                onExecuteViaCoinbaseWallet = { plan ->
+                                    viewModel.executeExpertPlanViaCoinbaseWallet(plan) { url ->
+                                        openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                    }
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_PREDICTIVE_AI) {
+                            AdvancedPredictiveAiScreen(
+                                prediction = predictiveAiState,
+                                isPredicting = isPredicting,
+                                errorMessage = predictiveError,
+                                onRunPrediction = viewModel::runMarketPrediction,
+                                onExecuteStrategy = { prompt ->
+                                    viewModel.runTradeAgent(prompt)
+                                    navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP)
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_ONLINE_CHECKOUT) {
+                            OnlineCheckoutScreen(
+                                cartItems = checkoutCartState,
+                                lastReceipt = checkoutReceiptState,
+                                isProcessing = isProcessingCheckout,
+                                errorMessage = checkoutError,
+                                linkedWalletAddress = walletState.linkedAddress,
+                                ethPriceUsd = ethPriceState.currentPriceUsd ?: baseMeshTelemetry.ethUsdPrice.takeIf { it > 0.0 } ?: 2500.0,
+                                onAddToCart = viewModel::addToCart,
+                                onUpdateCartQuantity = viewModel::updateCartQuantity,
+                                onClearCart = viewModel::clearCart,
+                                onAddCustomPurchase = viewModel::addCustomPurchaseToCart,
+                                onProcessCartCheckout = { method, recipient, addr ->
+                                    viewModel.processCartCheckout(
+                                        method = method,
+                                        recipientName = recipient,
+                                        shippingAddress = addr,
+                                        onOpenExternalUrl = { url ->
+                                            openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                        },
+                                    )
+                                },
+                                onConnectWallet = viewModel::connectCoinbaseWallet,
+                                onOpenCoinbaseProfile = {
+                                    openExternalUrl(context, AnikaSeedData.COINBASE_WALLET_PROFILE_URL) { err ->
+                                        viewModel.notifyMessage(err)
+                                    }
+                                },
+                                onOpenExternalUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onDismissError = viewModel::dismissCheckoutError,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_GAS_OPTIMIZER) {
+                            GasOptimizerScreen(
+                                gasEstimate = gasEstimateState,
+                                isRefreshing = false,
+                                onRefreshGas = viewModel::refreshGasEstimate,
+                                onSimulateTopup = viewModel::simulateGasTopup,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_MEV_SCANNER) {
+                            MevScannerScreen(
+                                onExecutePrivateTx = viewModel::executePrivateMevArbitrage,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_WORLDS_IP) {
+                            WorldsAndIpScreen(
+                                ledgerEntries = ledgerEntries,
+                                verifiedAssets = verifiedAssets,
+                                recipeDeeds = recipeDeeds,
+                                ownershipAttestations = ownershipAttestations,
+                                walletState = walletState,
+                                baseScanOverview = baseScanOverview,
+                                baseScanSyncing = baseScanSyncing,
+                                baseScanSyncError = baseScanSyncError,
+                                selectedBaseTxFilter = selectedBaseTxFilter,
+                                ethPriceState = ethPriceState,
+                                ethPriceAlerts = ethPriceAlerts,
+                                agentWalletState = agentWalletState,
+                                agentTradeProposals = agentTradeProposals,
+                                selectedAuditRail = selectedAuditRail,
+                                selectedAuditCategory = selectedAuditCategory,
+                                selectedRecipeCategory = selectedRecipeCategory,
+                                onRefreshBaseRpc = viewModel::refreshBaseMainnetRpc,
+                                onSelectBaseTxFilter = viewModel::selectBaseTxFilter,
+                                onFetchEthPrice = viewModel::fetchEthPrice,
+                                onToggleAutoTrackPrice = viewModel::setAutoTrackEthPrice,
+                                onUpdateCustomRpcUrl = viewModel::updateCustomRpcUrl,
+                                onAddEthPriceAlert = viewModel::addEthPriceAlert,
+                                onToggleEthPriceAlert = viewModel::toggleEthPriceAlert,
+                                onDeleteEthPriceAlert = viewModel::deleteEthPriceAlert,
+                                onDismissEthAlertBanner = viewModel::dismissEthAlertBanner,
+                                onToggleAgentLiveMode = viewModel::setAgentLiveMode,
+                                onRunTradeAgent = viewModel::runTradeAgent,
+                                onApproveTradeProposal = viewModel::approveTradeProposal,
+                                onRejectTradeProposal = viewModel::rejectTradeProposal,
+                                onDeleteTradeProposal = viewModel::deleteTradeProposal,
+                                onDismissAgentError = viewModel::dismissAgentError,
+                                onSelectAgentVolumeTier = viewModel::setAgentVolumeTier,
+                                onSyncCoinbaseWalletPayout = viewModel::syncCoinbaseWalletAsPayout,
+                                onSelectAuditRail = viewModel::selectAuditRail,
+                                onSelectAuditCategory = viewModel::selectAuditCategory,
+                                onSelectRecipeCategory = viewModel::selectRecipeCategory,
+                                onImportLedgerCsv = { uri -> viewModel.importLedgerCsv(context, uri) },
+                                onToggleAssetVisibility = viewModel::toggleVerifiedAssetVisibility,
+                                onSaveAssetRecord = viewModel::saveVerifiedAsset,
+                                onConnectCoinbaseWallet = viewModel::connectCoinbaseWallet,
+                                onDisconnectCoinbaseWallet = viewModel::disconnectCoinbaseWallet,
+                                onSelectVerifiableAsset = viewModel::selectVerifiableAsset,
+                                onSignOwnershipWithWallet = viewModel::signOwnershipWithCoinbaseWallet,
+                                onOpenManualVerifyDialog = viewModel::openManualVerifyDialog,
+                                onDismissManualVerifyDialog = viewModel::dismissManualVerifyDialog,
+                                onVerifyManualSignature = viewModel::verifyManualSignature,
+                                onDeleteAttestation = viewModel::deleteOwnershipAttestation,
+                                onOpenBaseQr = {
+                                    val baseTarget = AnikaSeedData.qrTargets.firstOrNull {
+                                        it.payload == AnikaSeedData.VALIDATOR_TREASURY_ADDRESS
+                                    } ?: AnikaSeedData.qrTargets.first()
+                                    viewModel.openQrCard(baseTarget)
+                                },
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onCopyIdentifier = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                baseIpHierarchy = baseIpHierarchy,
+                                ipCollateralState = ipCollateralState,
+                                onSelectCollateralAsset = viewModel::selectCollateralAsset,
+                                onVerifyTokenCollateral = viewModel::verifyTokenCollateral,
+                                onComputeIpValuation = viewModel::computeIpValuation,
+                                onValidateLocalDrawdown = viewModel::validateLocalDrawdown,
+                                onExecuteRemoteAuth = viewModel::executeRemoteBlockchainAuth,
+                                onExecuteRemoteWithdraw = viewModel::executeRemoteWithdraw,
+                                onClearCollateralError = viewModel::clearCollateralError,
+                                onSignSelectedIpAsset = viewModel::signSelectedIpAssetWithCoinbaseWallet,
+                                onOpenAdminDiagnostics = {
+                                    navController.navigate(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS)
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_GEN5_CLOUD) {
+                            Gen5CloudPortalScreen(
+                                authenticatedUser = authenticatedUser,
+                                coinbaseInfraState = coinbaseInfraState,
+                                skillGenState = skillGenState,
+                                txVerifierState = txVerifierState,
+                                publisherConfig = publisherConfig,
+                                publisherAttestationHex = publisherAttestationHex,
+                                isAttestingPublisher = isAttestingPublisher,
+                                ethPriceUsd = ethPriceState.currentPriceUsd,
+                                linkedWalletAddress = walletState.linkedAddress,
+                                onRefreshCoinbaseInfra = viewModel::refreshCoinbaseInfrastructure,
+                                onDismissCoinbaseError = viewModel::clearCoinbaseError,
+                                onVerifyBaseTx = viewModel::verifyBaseTransaction,
+                                onDismissTxVerifierError = viewModel::clearTxVerifierError,
+                                onUpdatePublisherConfig = viewModel::updatePublisherConfig,
+                                onAttestPublisherCharter = viewModel::attestPublisherCharter,
+                                onGenerateSkill = viewModel::generateCoinbaseTradingSkill,
+                                onConveySkillToPhone = viewModel::applyConveyedSkillToPhone,
+                                onCloudSkillsObserved = viewModel::syncConveyedSkillFromCloud,
+                                onRunSkillInAgent = { skill ->
+                                    viewModel.applyConveyedSkillToPhone(skill, notifyPhone = true)
+                                    viewModel.runTradeAgent(skill.suggestedInstruction)
+                                    navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP)
+                                },
+                                onDismissSkillGenError = viewModel::dismissSkillGenError,
+                                onSignInClick = {
+                                    val auth = firebaseAuth
+                                    if (auth == null) {
+                                        viewModel.notifyMessage("Firebase Auth is not initialized in this environment.")
+                                    } else {
+                                        scope.launch {
+                                            GoogleAuthManager.signInInteractive(context, auth).fold(
+                                                onSuccess = { user ->
+                                                    viewModel.notifyMessage("Signed in as ${user.email ?: user.uid}")
+                                                },
+                                                onFailure = { err ->
+                                                    viewModel.notifyMessage(err.localizedMessage ?: "Google Sign-In failed.")
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
+                                onSignOutClick = {
+                                    val auth = firebaseAuth
+                                    if (auth != null) {
+                                        scope.launch {
+                                            GoogleAuthManager.signOut(context, auth)
+                                            viewModel.notifyMessage("Signed out of Google Cloud Sync")
+                                        }
+                                    }
+                                },
+                                onNotifyMessage = viewModel::notifyMessage,
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onOpenAdminDiagnostics = {
+                                    navController.navigate(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS)
+                                },
+                                dataRevenueState = dataRevenueState,
+                                onAgreementsSynced = viewModel::syncAgreementsSnapshotForRevenue,
+                                onRefreshDataTelemetry = { viewModel.refreshDeviceTrafficTelemetry(context) },
+                                onRecordManualDisclosure = { recipient, mb, gross, cat, ref ->
+                                    viewModel.recordManualDataDisclosure(recipient, mb, gross, cat, ref, context)
+                                },
+                                onImportJsonDisclosure = { rawJson ->
+                                    viewModel.importJsonDataDisclosures(rawJson, context)
+                                },
+                                onSavePartnerFeedUrl = { url -> viewModel.savePartnerFeedUrl(url, context) },
+                                onSyncPartnerFeed = { viewModel.syncPartnerDisclosureFeed(context) },
+                                onDeleteDisclosure = { id -> viewModel.deleteDataDisclosure(id, context) },
+                                onDismissDataRevenueError = viewModel::dismissDataRevenueError,
+                                cloudRepositoryFactory = cloudRepositoryFactory,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_BROWSER_WALLET) {
+                            BrowserWalletScreen(
+                                browserState = browserWalletState,
+                                walletState = walletState,
+                                meshConfig = meshConfig,
+                                deployments = onchainDeployments,
+                                onConnectCoinbaseWallet = viewModel::connectCoinbaseWallet,
+                                onDisconnectCoinbaseWallet = viewModel::disconnectCoinbaseWallet,
+                                onSwitchToBaseChain = activeMeshViewModel::switchCoinbaseWalletToBase,
+                                onRefreshPortfolio = activeMeshViewModel::refreshBrowserWalletPortfolio,
+                                onIntegrateToken = { token ->
+                                    activeMeshViewModel.integrateTokenOnCoinbaseWallet(token, walletState.linkedAddress)
+                                },
+                                onIntegrateAllTokens = {
+                                    activeMeshViewModel.integrateAllTokensOnCoinbaseWallet(walletState.linkedAddress)
+                                },
+                                onSendBaseTx = { toAddr, ethAmt, dataHex, title ->
+                                    activeMeshViewModel.sendNativeOrContractTxViaCoinbaseWallet(
+                                        fromAddress = walletState.linkedAddress,
+                                        toAddress = toAddr,
+                                        ethAmount = ethAmt,
+                                        dataHex = dataHex,
+                                        title = title,
+                                    )
+                                },
+                                onDeployContract = { name, bytecode ->
+                                    activeMeshViewModel.deployContractToCoinbaseWallet(
+                                        contractName = name,
+                                        bytecodeHex = bytecode,
+                                        fromAddress = walletState.linkedAddress,
+                                    )
+                                },
+                                onFetchEtherscanTxs = activeMeshViewModel::fetchEtherscanV2TxHistory,
+                                onInspectContractAbi = activeMeshViewModel::inspectContractAbi,
+                                onDismissAbi = activeMeshViewModel::dismissInspectedAbi,
+                                onUpdateBrowserUrl = activeMeshViewModel::updateBrowserUrl,
+                                onOpenInCoinbaseDappBrowser = activeMeshViewModel::openInCoinbaseWalletDappBrowser,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onOpenExternalUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_AUTOMOTIVE_RWA) {
+                            AutomotiveRwaScreen(
+                                rwaState = automotiveRwaState,
+                                ethPriceUsd = ethPriceState.currentPriceUsd ?: baseMeshTelemetry.ethUsdPrice,
+                                onSelectFilter = activeMeshViewModel::selectInventoryFilter,
+                                onSelectVehicle = activeMeshViewModel::selectBellevueVehicle,
+                                onUpdateForm = activeMeshViewModel::updateAutomotiveForm,
+                                onBindContracts = activeMeshViewModel::bindKnownGarciaRwaContracts,
+                                onLogOnchainIntent = {
+                                    activeMeshViewModel.logOnchainAcquisitionIntent(walletState.linkedAddress)
+                                },
+                                onAskAiConcierge = {
+                                    activeMeshViewModel.askAiConciergeForSelectedVehicle(walletState.linkedAddress)
+                                },
+                                onCopyPayloadJson = { json ->
+                                    copyToClipboard(context, "Gemini Studio Dealership Payload", json)
+                                    viewModel.notifyMessage("Copied anika.automotive.intent.v1 JSON payload")
+                                },
+                                onOpenExternalUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_SIDEBAR_AI) {
+                            SidebarAiScreen(
+                                aiState = sidebarAiState,
+                                meshConfig = meshConfig,
+                                telemetry = baseMeshTelemetry,
+                                linkedWalletAddress = walletState.linkedAddress,
+                                onSendPrompt = { prompt ->
+                                    activeMeshViewModel.sendSidebarAiPrompt(prompt, walletState.linkedAddress)
+                                },
+                                onClearHistory = activeMeshViewModel::clearSidebarAiHistory,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_GOOGLE_BRIDGE) {
+                            GoogleBridgeScreen(
+                                state = googleBridgeState,
+                                isSignedIn = authenticatedUser != null,
+                                userEmail = authenticatedUser?.email,
+                                onSaveBridgeUrl = { url -> viewModel.saveGoogleBridgeUrl(url, context) },
+                                onRefreshBridge = {
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.refreshGoogleBridge(tok)
+                                    }
+                                },
+                                onRunConnectorAction = { moduleId, action ->
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.runGoogleBridgeConnectorAction(tok, moduleId, action)
+                                    }
+                                },
+                                onSyncIpMetadata = {
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.syncIpLiquidatorToGoogleBridge(tok)
+                                    }
+                                },
+                                onSyncGarciaRoyalty = {
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.syncGarciaRoyaltyToGoogleBridge(tok)
+                                    }
+                                },
+                                onRequestExplicitOperation = viewModel::requestExplicitBridgeOperation,
+                                onDismissExplicitDialog = viewModel::dismissExplicitBridgeOperation,
+                                onConfirmExplicitOperation = { op, reason ->
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.confirmExplicitBridgeOperation(tok, op, reason)
+                                    }
+                                },
+                                onDismissError = viewModel::dismissGoogleBridgeError,
+                                onSignInClick = {
+                                    val auth = firebaseAuth
+                                    if (auth == null) {
+                                        viewModel.notifyMessage("Firebase Auth is not initialized in this environment.")
+                                    } else {
+                                        scope.launch {
+                                            GoogleAuthManager.signInInteractive(context, auth).fold(
+                                                onSuccess = { user ->
+                                                    viewModel.notifyMessage("Signed in as ${user.email ?: user.uid}")
+                                                },
+                                                onFailure = { err ->
+                                                    viewModel.notifyMessage(err.localizedMessage ?: "Google Sign-In failed.")
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS) {
+                            AdminDiagnosticScreen(
+                                roomPingStatuses = rpcPingStatuses,
+                                isPingingRpcNodes = isPingingRpcNodes,
+                                smokeTestState = geminiSmokeTestState,
+                                onPingAllRpcNodes = viewModel::pingAllBaseRpcNodes,
+                                onRunGeminiSmokeTest = viewModel::runGeminiReadOnlySmokeTest,
+                                onDismissSmokeTestError = viewModel::clearGeminiSmokeTestError,
+                                onNotifyMessage = viewModel::notifyMessage,
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                    }
+                        }
+                    }
+                }
+
+                if (showConfigureMeshDialog) {
+                    ConfigureMeshKeysDialog(
+                        currentConfig = meshConfig,
+                        onDismiss = activeMeshViewModel::dismissConfigureMeshDialog,
+                        onSave = { nodeId, customRpc, key ->
+                            activeMeshViewModel.saveMeshAndKeys(
+                                context = context,
+                                nodeId = nodeId,
+                                customRpcUrl = customRpc,
+                                etherscanApiKeyInput = key,
+                            )
+                        },
+                    )
+                }
+
+                if (uiState.showQrSheet) {
+                    QrCodeCardSheet(
+                        selectedTarget = uiState.selectedQrTarget,
+                        onSelectTarget = viewModel::selectQrTarget,
+                        onDismiss = viewModel::closeQrCard,
+                        onCopied = viewModel::notifyMessage,
+                    )
+                }
+
+                uiState.inspectedLink?.let { link ->
+                    LinkDetailBottomSheet(
+                        link = link,
+                        onDismiss = viewModel::closeInspector,
+                        onOpenUrl = { url ->
+                            viewModel.closeInspector()
+                            openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                        },
+                        onCopyUrl = { url ->
+                            copyToClipboard(context, link.title, url)
+                            viewModel.notifyMessage("Copied ${link.title} URL")
+                        },
+                    )
+                }
+
+                uiState.editingLink?.let { editing ->
+                    LinkEditorDialog(
+                        initialLink = editing,
+                        isCreatingNew = uiState.isCreatingNewLink,
+                        onDismiss = viewModel::dismissLinkEditor,
+                        onSave = viewModel::saveLink,
+                    )
+                }
+            }
+        }
+    }
+}

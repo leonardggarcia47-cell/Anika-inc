@@ -1,0 +1,6 @@
+{
+  "name": "Anika Inc",
+  "description": "Official creator hub for Anika Incorporated (@ANIKA_INC_) uniting 432/528 Hz music releases, Base IP architecture, and animated visual worlds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

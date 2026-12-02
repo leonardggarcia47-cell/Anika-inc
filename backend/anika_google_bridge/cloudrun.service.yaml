@@ -1,0 +1,43 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: anika-google-bridge
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "10"
+    spec:
+      serviceAccountName: anika-bridge-sa@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: gcr.io/PROJECT_ID/anika-google-bridge:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: BRIDGE_ENV
+              value: production
+            - name: SECRET_MANAGER_ENABLED
+              value: "true"
+            - name: FIRESTORE_DATABASE_ID
+              value: ai-studio-android
+            - name: PUBSUB_TOPIC_EVENTS
+              value: anika-bridge-events
+            - name: ALLOW_DEV_TOKENS
+              value: "false"
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anika-gemini-api-key
+                  key: latest
+            - name: ANIKA_EXPLICIT_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: anika-explicit-auth-secret
+                  key: latest
+          resources:
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"

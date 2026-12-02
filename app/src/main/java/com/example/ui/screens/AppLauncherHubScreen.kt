@@ -1,0 +1,247 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalAnikaBrandColors
+import com.example.wallet.LeonardGarciaRegistry
+
+data class BuiltInAppItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val route: String,
+    val isHot: Boolean = false,
+)
+
+@Composable
+fun AppLauncherHubScreen(
+    is247AgentActive: Boolean = false,
+    onLaunchApp: (String) -> Unit,
+) {
+    val brand = LocalAnikaBrandColors.current
+
+    val builtInApps = listOf(
+        BuiltInAppItem(
+            id = "wallet",
+            title = "Browser Wallet",
+            subtitle = "Coinbase SDK & Base 8453",
+            icon = Icons.Filled.AccountBalanceWallet,
+            route = "browser_wallet",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "agent_trading",
+            title = "Agent Trading",
+            subtitle = "24/7 Autonomous Bot",
+            icon = Icons.Filled.TrendingUp,
+            route = "agent_trading",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "predictive_ai",
+            title = "Predictive AI",
+            subtitle = "Gemini Quant Alpha Signals",
+            icon = Icons.Filled.QueryStats,
+            route = "predictive_ai",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "online_checkout",
+            title = "Online Buying",
+            subtitle = "Cart, Base Pay & Stores",
+            icon = Icons.Filled.ShoppingCart,
+            route = "online_checkout",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "gas_optimizer",
+            title = "Gas & Blob",
+            subtitle = "L2 Fees & Treasury",
+            icon = Icons.Filled.LocalGasStation,
+            route = "gas_optimizer",
+        ),
+        BuiltInAppItem(
+            id = "mev_scanner",
+            title = "MEV Shield",
+            subtitle = "Flash Arb & Private RPC",
+            icon = Icons.Filled.Security,
+            route = "mev_scanner",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "automotive_rwa",
+            title = "Auto RWA",
+            subtitle = "Bellevue Revuelto",
+            icon = Icons.Filled.DirectionsCar,
+            route = "automotive_rwa",
+        ),
+        BuiltInAppItem(
+            id = "sidebar_ai",
+            title = "Sidebar AI",
+            subtitle = "Gemini 3.8 Flash Concierge",
+            icon = Icons.Filled.SmartToy,
+            route = "sidebar_ai",
+        ),
+        BuiltInAppItem(
+            id = "worlds_ip",
+            title = "Worlds & IP",
+            subtitle = "Base IP Architecture",
+            icon = Icons.Filled.AutoAwesome,
+            route = "worlds_ip",
+        ),
+        BuiltInAppItem(
+            id = "sound_lab",
+            title = "Sound Lab",
+            subtitle = "432/528 Hz Frequencies",
+            icon = Icons.Filled.GraphicEq,
+            route = "sound_lab",
+        ),
+        BuiltInAppItem(
+            id = "gen5_cloud",
+            title = "Gen-5 Cloud",
+            subtitle = "Firebase & Telemetry",
+            icon = Icons.Filled.CloudQueue,
+            route = "gen5_cloud",
+        ),
+        BuiltInAppItem(
+            id = "google_bridge",
+            title = "Google Bridge",
+            subtitle = "Workspace & Domain Sync",
+            icon = Icons.Filled.Hub,
+            route = "google_bridge",
+            isHot = true,
+        ),
+    )
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("app_launcher_hub_screen"),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, brand.cyan.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "ANIKA INC • BUILT-IN ANDROID ECOSYSTEM",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = brand.cyan,
+                    )
+                    Text(
+                        text = "Leonard Garcia Phone Suite (Base 8453)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Identity: leonardg.base.eth • Node: ANIKA-GAR-SEA-01",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        items(builtInApps, key = { it.id }) { app ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, if (app.isHot) brand.cyan.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onLaunchApp(app.route) }
+                    .testTag("launcher_app_${app.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = app.icon,
+                            contentDescription = null,
+                            tint = if (app.isHot) brand.cyan else brand.emerald,
+                            modifier = Modifier.size(28.dp),
+                        )
+                        if (app.id == "agent_trading" && is247AgentActive) {
+                            Badge(containerColor = brand.emeraldContainer) {
+                                Text("24/7 LIVE", color = brand.emerald, style = MaterialTheme.typography.labelSmall)
+                            }
+                        } else if (app.isHot) {
+                            Badge(containerColor = brand.cyanContainer) {
+                                Text("HOT", color = brand.cyan, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    Text(
+                        text = app.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = app.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}

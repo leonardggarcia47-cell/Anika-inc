@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Anika Inc operator profile anchored for cross-device Firestore cloud sync.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Operator display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Authenticated Google email."
+        },
+        "ensIdentity": {
+          "type": "string",
+          "description": "Primary ENS handle such as leonardg.base.eth."
+        },
+        "activeWalletAddress": {
+          "type": "string",
+          "description": "Linked Coinbase Wallet or public Base treasury address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "ensIdentity",
+        "activeWalletAddress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnershipAgreement": {
+      "title": "PartnershipAgreement",
+      "description": "User-authored Partnership and Royalty Agreement proposal/draft for Leonard Garcia & Anika Incorporated with external platform partners, synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "partnerKey": {
+          "type": "string",
+          "enum": ["GOOGLE", "META", "CLAUDE", "GEMINI", "COINBASE", "CUSTOM"],
+          "description": "Partner track identifier."
+        },
+        "partnerName": {
+          "type": "string",
+          "description": "Partner organization or platform name."
+        },
+        "beneficiary": {
+          "type": "string",
+          "description": "Grant recipient (e.g. Leonard Garcia & Anika Incorporated)."
+        },
+        "servicesGranted": {
+          "type": "string",
+          "description": "Services, compute, distribution, and API-free Google Cloud/Firebase capabilities scoped in the draft."
+        },
+        "royaltyPercent": {
+          "type": "number",
+          "description": "Proposed gross royalty percentage allocated to Anika Incorporated (0 to 100)."
+        },
+        "settlementRail": {
+          "type": "string",
+          "description": "Settlement rail such as Base L2 (8453) / USDC / leonardg.base.eth."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT_PROPOSAL", "SELF_ATTESTED_EIP191", "ARCHIVED"],
+          "description": "Workflow state clearly distinguishing user drafts from executed third-party contracts."
+        },
+        "selfSignatureHex": {
+          "type": "string",
+          "description": "Optional EIP-191 personal_sign signature hex from Leonard Garcia's Coinbase Wallet."
+        },
+        "signerAddress": {
+          "type": "string",
+          "description": "EVM address associated with the optional self-attestation signature."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Additional terms or integration notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "userId",
+        "partnerKey",
+        "partnerName",
+        "beneficiary",
+        "servicesGranted",
+        "royaltyPercent",
+        "settlementRail",
+        "status",
+        "selfSignatureHex",
+        "signerAddress",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradingSkill": {
+      "title": "TradingSkill",
+      "description": "Structured Gen-5 Coinbase + Base trading skill synthesized via Firebase AI Logic and conveyed automatically to signed-in phones.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short trading skill title."
+        },
+        "pair": {
+          "type": "string",
+          "description": "Target trading pair such as ETH-USD or USDC/ETH."
+        },
+        "strategySummary": {
+          "type": "string",
+          "description": "Concise execution and signal summary."
+        },
+        "coinbaseTriggerRule": {
+          "type": "string",
+          "description": "Explicit Coinbase Spot & 24h market trigger rule."
+        },
+        "baseChainCondition": {
+          "type": "string",
+          "description": "Base Mainnet gas/block/oracle condition."
+        },
+        "suggestedInstruction": {
+          "type": "string",
+          "description": "Pre-formatted propose_trade prompt conveyed into AgentWallet."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["CONSERVATIVE", "BALANCED", "TACTICAL"],
+          "description": "Risk posture tier."
+        },
+        "maxTradeUsd": {
+          "type": "number",
+          "description": "Per-trade USD cap enforced when conveyed to AgentWallet policy."
+        },
+        "maxSlippageBps": {
+          "type": "integer",
+          "description": "Max slippage in basis points enforced when conveyed."
+        },
+        "conveyedToPhone": {
+          "type": "boolean",
+          "description": "Whether this skill is actively conveyed to the mobile AgentWallet & alert policy."
+        },
+        "coinbaseSpotSnapshot": {
+          "type": "number",
+          "description": "Coinbase ETH-USD spot snapshot captured at skill synthesis time."
+        },
+        "modelId": {
+          "type": "string",
+          "description": "Firebase AI Logic model identifier used (gemini-3.8-flash)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "pair",
+        "strategySummary",
+        "coinbaseTriggerRule",
+        "baseChainCondition",
+        "suggestedInstruction",
+        "riskLevel",
+        "maxTradeUsd",
+        "maxSlippageBps",
+        "conveyedToPhone",
+        "coinbaseSpotSnapshot",
+        "modelId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "schema": {
+          "$ref": "#/entities/UserProfile"
+        },
+        "description": "Operator profile and wallet binding for cross-device Anika cloud sync."
+      },
+      {
+        "path": "/users/{userId}/partnership_agreements/{agreementId}",
+        "schema": {
+          "$ref": "#/entities/PartnershipAgreement"
+        },
+        "description": "User-scoped Partnership & Royalty Agreement drafts and self-attested records."
+      },
+      {
+        "path": "/users/{userId}/trading_skills/{skillId}",
+        "schema": {
+          "$ref": "#/entities/TradingSkill"
+        },
+        "description": "User-scoped Gen-5 Coinbase trading skills synced in real time across phones."
+      }
+    ]
+  }
+}

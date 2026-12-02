@@ -1,0 +1,209 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'ensIdentity',
+          'activeWalletAddress',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'ensIdentity',
+          'activeWalletAddress',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isNonEmptyString(data.displayName, 120) &&
+        isBoundedString(data.email, 200) &&
+        isBoundedString(data.ensIdentity, 120) &&
+        isBoundedString(data.activeWalletAddress, 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidPartnershipAgreement(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'partnerKey',
+          'partnerName',
+          'beneficiary',
+          'servicesGranted',
+          'royaltyPercent',
+          'settlementRail',
+          'status',
+          'selfSignatureHex',
+          'signerAddress',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'partnerKey',
+          'partnerName',
+          'beneficiary',
+          'servicesGranted',
+          'royaltyPercent',
+          'settlementRail',
+          'status',
+          'selfSignatureHex',
+          'signerAddress',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.partnerKey in ['GOOGLE', 'META', 'CLAUDE', 'GEMINI', 'COINBASE', 'CUSTOM'] &&
+        isNonEmptyString(data.partnerName, 120) &&
+        isNonEmptyString(data.beneficiary, 160) &&
+        isNonEmptyString(data.servicesGranted, 2000) &&
+        (data.royaltyPercent is int || data.royaltyPercent is float) &&
+        data.royaltyPercent >= 0 &&
+        data.royaltyPercent <= 100 &&
+        isNonEmptyString(data.settlementRail, 240) &&
+        data.status in ['DRAFT_PROPOSAL', 'SELF_ATTESTED_EIP191', 'ARCHIVED'] &&
+        isBoundedString(data.selfSignatureHex, 300) &&
+        isBoundedString(data.signerAddress, 120) &&
+        isBoundedString(data.notes, 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidTradingSkill(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'title',
+          'pair',
+          'strategySummary',
+          'coinbaseTriggerRule',
+          'baseChainCondition',
+          'suggestedInstruction',
+          'riskLevel',
+          'maxTradeUsd',
+          'maxSlippageBps',
+          'conveyedToPhone',
+          'coinbaseSpotSnapshot',
+          'modelId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'title',
+          'pair',
+          'strategySummary',
+          'coinbaseTriggerRule',
+          'baseChainCondition',
+          'suggestedInstruction',
+          'riskLevel',
+          'maxTradeUsd',
+          'maxSlippageBps',
+          'conveyedToPhone',
+          'coinbaseSpotSnapshot',
+          'modelId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        isNonEmptyString(data.title, 160) &&
+        isNonEmptyString(data.pair, 40) &&
+        isNonEmptyString(data.strategySummary, 2000) &&
+        isNonEmptyString(data.coinbaseTriggerRule, 600) &&
+        isNonEmptyString(data.baseChainCondition, 600) &&
+        isNonEmptyString(data.suggestedInstruction, 600) &&
+        data.riskLevel in ['CONSERVATIVE', 'BALANCED', 'TACTICAL'] &&
+        (data.maxTradeUsd is int || data.maxTradeUsd is float) &&
+        data.maxTradeUsd > 0 &&
+        data.maxTradeUsd <= 10000 &&
+        data.maxSlippageBps is int &&
+        data.maxSlippageBps > 0 &&
+        data.maxSlippageBps <= 500 &&
+        data.conveyedToPhone is bool &&
+        (data.coinbaseSpotSnapshot is int || data.coinbaseSpotSnapshot is float) &&
+        data.coinbaseSpotSnapshot >= 0 &&
+        isNonEmptyString(data.modelId, 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt <= request.time;
+      allow update: if isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner(userId);
+
+      match /partnership_agreements/{agreementId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isNonEmptyString(agreementId, 128) &&
+          isValidPartnershipAgreement(incoming(), userId) &&
+          incoming().createdAt <= request.time;
+        allow update: if isOwner(userId) &&
+          isValidPartnershipAgreement(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /trading_skills/{skillId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isNonEmptyString(skillId, 128) &&
+          isValidTradingSkill(incoming(), userId) &&
+          incoming().createdAt <= request.time;
+        allow update: if isOwner(userId) &&
+          isValidTradingSkill(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,367 @@
+"""Unified ANIKA Google Bridge service orchestrating auth, RBAC, connectors, domains, and immutable audit."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any, Optional
+
+from .config import BridgeSettings
+from .connectors.google_services import (
+    CalendarBridge,
+    ConnectorHttpError,
+    DocsBridge,
+    DriveBridge,
+    EventBridge,
+    FirebaseBridge,
+    GeminiBridge,
+    GmailBridge,
+    GoogleHttpTransport,
+    SheetsBridge,
+)
+from .domains.garcia_sounds import GarciaSoundsAdapter, OwnershipProvenanceViolationError
+from .domains.ip_liquidator import ImmutableRecordOverwriteError, IpLiquidatorAdapter
+from .security.audit import ImmutableAuditLog
+from .security.auth import AuthenticationError, BridgePrincipal, FirebaseIdentityVerifier
+from .security.rbac import (
+    AuthorizationError,
+    InputValidationError,
+    PermissionTier,
+    RbacPolicyEnforcer,
+    sanitize_text,
+)
+
+
+class AnikaGoogleBridgeService:
+    """Shared integration & authorization layer for IP-LIQUIDATOR, Garcia Sounds, and ANIKA Android."""
+
+    def __init__(
+        self,
+        settings: Optional[BridgeSettings] = None,
+        verifier: Optional[FirebaseIdentityVerifier] = None,
+        transport: Optional[GoogleHttpTransport] = None,
+        event_publisher_fn=None,
+        firestore_audit_sink=None,
+    ) -> None:
+        self.settings = settings or BridgeSettings.from_env()
+        self.verifier = verifier or FirebaseIdentityVerifier(self.settings)
+        self.rbac = RbacPolicyEnforcer(
+            explicit_auth_signing_secret=self.settings.explicit_auth_signing_secret
+        )
+        self.audit = ImmutableAuditLog(firestore_sink=firestore_audit_sink)
+        self.transport = transport or GoogleHttpTransport()
+
+        # Connectors
+        self.drive = DriveBridge(self.settings, self.transport)
+        self.gmail = GmailBridge(self.settings, self.transport)
+        self.sheets = SheetsBridge(self.settings, self.transport)
+        self.docs = DocsBridge(self.settings, self.transport)
+        self.calendar = CalendarBridge(self.settings, self.transport)
+        self.gemini = GeminiBridge(self.settings, self.transport)
+        self.firebase = FirebaseBridge(self.settings)
+        self.events = EventBridge(self.settings, publisher_fn=event_publisher_fn)
+        self._connectors = {
+            self.drive.MODULE_ID: self.drive,
+            self.gmail.MODULE_ID: self.gmail,
+            self.sheets.MODULE_ID: self.sheets,
+            self.docs.MODULE_ID: self.docs,
+            self.calendar.MODULE_ID: self.calendar,
+            self.gemini.MODULE_ID: self.gemini,
+            self.firebase.MODULE_ID: self.firebase,
+            self.events.MODULE_ID: self.events,
+        }
+
+        # Domain Adapters
+        self.ip_liquidator = IpLiquidatorAdapter()
+        self.garcia_sounds = GarciaSoundsAdapter()
+
+    def handle_request(
+        self,
+        method: str,
+        path: str,
+        headers: Optional[dict[str, str]] = None,
+        body: Optional[dict[str, Any]] = None,
+    ) -> tuple[int, dict[str, Any]]:
+        norm_headers = {k.lower(): v for k, v in (headers or {}).items()}
+        payload = body or {}
+        m = method.upper()
+        clean_path = path.split("?", 1)[0]
+
+        # Public readiness check (contains zero secrets or PII)
+        if m == "GET" and clean_path == "/health":
+            return 200, {
+                "status": "HEALTHY",
+                "bridge": self.settings.public_redacted_summary(),
+                "audit_entries": self.audit.count(),
+            }
+
+        try:
+            principal = self.verifier.authenticate_authorization_header(norm_headers.get("authorization"))
+        except AuthenticationError as exc:
+            self.audit.record(
+                actor_uid="anonymous",
+                actor_email="",
+                actor_role="unauthenticated",
+                module="google_identity",
+                action=f"{m} {clean_path}",
+                permission_tier=PermissionTier.READ.value,
+                resource_id=clean_path,
+                outcome="DENIED",
+                detail=str(exc),
+            )
+            return exc.status_code, {"error": str(exc)}
+
+        try:
+            if m == "GET" and clean_path == "/api/v1/bridge/registry":
+                return self._get_registry(principal)
+
+            if m == "GET" and clean_path == "/api/v1/bridge/audit":
+                return self._get_audit(principal)
+
+            if m == "GET" and clean_path == "/api/v1/bridge/audit/verify":
+                return self._verify_audit(principal)
+
+            if m == "GET" and clean_path == "/api/v1/ip-liquidator/summary":
+                return self._get_ip_liquidator_summary(principal)
+
+            if m == "POST" and clean_path == "/api/v1/ip-liquidator/sync":
+                return self._sync_ip_liquidator(principal, payload)
+
+            if m == "POST" and clean_path == "/api/v1/ip-liquidator/drawdown":
+                return self._drawdown_ip_liquidator(principal, norm_headers, payload)
+
+            if m == "GET" and clean_path == "/api/v1/garcia-sounds/catalog":
+                return self._get_garcia_sounds(principal)
+
+            if m == "POST" and clean_path == "/api/v1/garcia-sounds/royalties/sync":
+                return self._sync_garcia_royalty(principal, payload)
+
+            if m == "POST" and clean_path == "/api/v1/garcia-sounds/ownership/transfer":
+                return self._transfer_garcia_license(principal, norm_headers, payload)
+
+            if m == "GET" and clean_path == "/api/v1/events/dead-letter":
+                return self._list_dead_letters(principal)
+
+            if m == "POST" and clean_path == "/api/v1/events/recover":
+                return self._recover_events(principal)
+
+            if m == "POST" and clean_path.startswith("/api/v1/connectors/") and clean_path.endswith("/execute"):
+                parts = clean_path.strip("/").split("/")
+                if len(parts) == 5:
+                    module_id = parts[3]
+                    return self._execute_connector(principal, module_id, payload)
+
+            return 404, {"error": f"Unknown route: {m} {clean_path}"}
+
+        except AuthorizationError as exc:
+            self.audit.record(
+                actor_uid=principal.uid,
+                actor_email=principal.email,
+                actor_role=principal.role,
+                module="rbac",
+                action=f"{m} {clean_path}",
+                permission_tier="ENFORCED",
+                resource_id=clean_path,
+                outcome="DENIED",
+                detail=str(exc),
+                payload=payload,
+            )
+            return exc.status_code, {"error": str(exc)}
+        except (ImmutableRecordOverwriteError, OwnershipProvenanceViolationError) as exc:
+            self.audit.record(
+                actor_uid=principal.uid,
+                actor_email=principal.email,
+                actor_role=principal.role,
+                module="immutability_guard",
+                action=f"{m} {clean_path}",
+                permission_tier="PROTECTED",
+                resource_id=str(payload.get("asset_id") or payload.get("track_id") or clean_path),
+                outcome="CONFLICT_IMMUTABLE",
+                detail=str(exc),
+                payload=payload,
+            )
+            return exc.status_code, {"error": str(exc)}
+        except (InputValidationError, ValueError) as exc:
+            return 400, {"error": str(exc)}
+        except ConnectorHttpError as exc:
+            return exc.status_code, {"error": str(exc)}
+
+    def _get_registry(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "bridge:read", PermissionTier.READ, "view_registry")
+        modules = [
+            {
+                "module_id": "google_identity",
+                "title": "Google Identity",
+                "google_services": ["Firebase Auth", "Cloud IAM"],
+                "read_actions": ["authenticate_caller"],
+                "write_actions": [],
+                "status": "ACTIVE",
+            }
+        ]
+        for connector in self._connectors.values():
+            modules.append(asdict(connector.capability()))
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "google_bridge", "view_registry",
+            PermissionTier.READ.value, "registry", "ALLOWED", "Returned sanitized module registry"
+        )
+        return 200, {
+            "principal": {"uid": principal.uid, "email": principal.email, "role": principal.role, "scopes": sorted(principal.scopes)},
+            "bridge": self.settings.public_redacted_summary(),
+            "modules": modules,
+            "ecosystems": ["IP-LIQUIDATOR", "Garcia Sounds", "ANIKA Android"],
+        }
+
+    def _get_audit(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "bridge:read", PermissionTier.READ, "read_audit_log")
+        return 200, {"entries": self.audit.list_entries(limit=100), "integrity": self.audit.verify_chain()}
+
+    def _verify_audit(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "bridge:read", PermissionTier.READ, "verify_audit_chain")
+        return 200, self.audit.verify_chain()
+
+    def _get_ip_liquidator_summary(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "ip_liquidator:read", PermissionTier.READ, "read_ip_liquidator")
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "ip_liquidator", "summary",
+            PermissionTier.READ.value, "ip_liquidator", "ALLOWED", "Read IP-LIQUIDATOR snapshot"
+        )
+        return 200, self.ip_liquidator.summary()
+
+    def _sync_ip_liquidator(self, principal: BridgePrincipal, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        asset_id = str(payload.get("asset_id") or "ip_liquidator")
+        self.rbac.require_permission(
+            principal, "ip_liquidator:sync_metadata", PermissionTier.WRITE, "sync_ip_metadata", resource_id=asset_id
+        )
+        revision = self.ip_liquidator.sync_metadata(payload)
+        evt = self.events.publish_event("IP_LIQUIDATOR", "METADATA_SYNC_APPENDED", revision)
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "ip_liquidator", "sync_metadata",
+            PermissionTier.WRITE.value, asset_id, "ALLOWED", "Appended Drive/Sheets metadata revision", revision
+        )
+        return 200, {"revision": revision, "event": evt.to_dict()}
+
+    def _drawdown_ip_liquidator(
+        self, principal: BridgePrincipal, headers: dict[str, str], payload: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        asset_id = str(payload.get("asset_id") or "ip_vault")
+        self.rbac.require_permission(
+            principal,
+            required_scope="ip_liquidator:drawdown",
+            tier=PermissionTier.CRITICAL_FINANCIAL_OWNERSHIP,
+            action="ip_liquidator_drawdown",
+            resource_id=asset_id,
+            explicit_auth_header=headers.get("x-anika-explicit-auth"),
+            explicit_reason=str(payload.get("authorization_reason", "")),
+            wallet_signature_hex=payload.get("wallet_signature_hex"),
+        )
+        result = self.ip_liquidator.execute_authorized_drawdown(payload)
+        evt = self.events.publish_event("IP_LIQUIDATOR", "AUTHORIZED_COLLATERAL_DRAWDOWN", result["ledger_entry"])
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "ip_liquidator", "authorized_drawdown",
+            PermissionTier.CRITICAL_FINANCIAL_OWNERSHIP.value, asset_id, "ALLOWED",
+            f"Authorized drawdown tx={result['ledger_entry']['transaction_id']}", result
+        )
+        return 200, {**result, "event": evt.to_dict()}
+
+    def _get_garcia_sounds(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "garcia_sounds:read", PermissionTier.READ, "read_garcia_catalog")
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "garcia_sounds", "catalog",
+            PermissionTier.READ.value, "garcia_sounds", "ALLOWED", "Read Garcia Sounds catalog & provenance"
+        )
+        return 200, self.garcia_sounds.catalog_summary()
+
+    def _sync_garcia_royalty(self, principal: BridgePrincipal, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        track_id = str(payload.get("track_id") or "garcia_sounds")
+        self.rbac.require_permission(
+            principal, "garcia_sounds:sync_metadata", PermissionTier.WRITE, "sync_garcia_royalty", resource_id=track_id
+        )
+        record = self.garcia_sounds.sync_royalty_disclosure(payload)
+        evt = self.events.publish_event("GARCIA_SOUNDS", "ROYALTY_DISCLOSURE_APPENDED", record)
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "garcia_sounds", "sync_royalty",
+            PermissionTier.WRITE.value, record["royalty_id"], "ALLOWED", "Appended royalty record without modifying provenance", record
+        )
+        return 200, {"royalty_record": record, "event": evt.to_dict()}
+
+    def _transfer_garcia_license(
+        self, principal: BridgePrincipal, headers: dict[str, str], payload: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        track_id = str(payload.get("track_id") or "revolution")
+        self.rbac.require_permission(
+            principal,
+            required_scope="garcia_sounds:ownership_transfer",
+            tier=PermissionTier.CRITICAL_FINANCIAL_OWNERSHIP,
+            action="garcia_license_or_ownership",
+            resource_id=track_id,
+            explicit_auth_header=headers.get("x-anika-explicit-auth"),
+            explicit_reason=str(payload.get("authorization_reason", "")),
+            wallet_signature_hex=payload.get("wallet_signature_hex"),
+        )
+        grant = self.garcia_sounds.execute_authorized_license_or_transfer(payload)
+        evt = self.events.publish_event("GARCIA_SOUNDS", "AUTHORIZED_LICENSE_GRANT", grant)
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "garcia_sounds", "authorized_license",
+            PermissionTier.CRITICAL_FINANCIAL_OWNERSHIP.value, track_id, "ALLOWED",
+            f"Recorded license {grant['grant_id']} preserving creator {grant['preserved_creator_ens']}", grant
+        )
+        return 200, {"license_grant": grant, "event": evt.to_dict()}
+
+    def _list_dead_letters(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "events:read", PermissionTier.READ, "list_dead_letters")
+        return 200, {"dead_letters": self.events.list_dead_letters()}
+
+    def _recover_events(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "events:recover", PermissionTier.WRITE, "recover_dead_letters")
+        res = self.events.recover_dead_letters()
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "events", "recover_dead_letters",
+            PermissionTier.WRITE.value, "dead_letter_queue", "ALLOWED", "Reprocessed dead-letter events", res
+        )
+        return 200, res
+
+    def _execute_connector(
+        self, principal: BridgePrincipal, module_id: str, payload: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        if module_id not in self._connectors:
+            return 404, {"error": f"Unknown Google Bridge module '{module_id}'."}
+        action = sanitize_text(str(payload.get("action", "")), "action", 80)
+        params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
+        connector = self._connectors[module_id]
+
+        # Enforce read vs write permission BEFORE dispatching mutating connector execution cleanly
+        cap = connector.capability()
+        if action in cap.read_actions:
+            required_tier = PermissionTier.READ
+            required_scope = f"{module_id}:read"
+        elif action in cap.write_actions:
+            required_tier = PermissionTier.WRITE
+            if module_id == "gemini":
+                required_scope = "gemini:analyze"
+            elif module_id == "firebase":
+                required_scope = "firebase:sync_metadata"
+            elif module_id == "events":
+                required_scope = "events:recover" if action == "recover_dead_letters" else "events:publish"
+            else:
+                required_scope = f"{module_id}:write"
+        else:
+            raise InputValidationError(f"Unsupported action '{action}' for module '{module_id}'.")
+
+        self.rbac.require_permission(
+            principal=principal,
+            required_scope=required_scope,
+            tier=required_tier,
+            action=f"{module_id}.{action}",
+            resource_id=module_id,
+        )
+        tier, scope, output = connector.execute(action, params)
+        self.audit.record(
+            principal.uid, principal.email, principal.role, module_id, action,
+            tier.value, module_id, "ALLOWED", f"Executed via scope {scope}", {"action": action}
+        )
+        return 200, {
+            "module_id": module_id,
+            "action": action,
+            "permission_tier": tier.value,
+            "scope_enforced": scope,
+            "result": output,
+        }
