@@ -37,6 +37,14 @@ spec:
               value: leonardggarcia47@gmail.com
             - name: PUBSUB_TOPIC_EVENTS
               value: anika-bridge-events
+            - name: GOOGLE_WORKSPACE_PROJECT_ID
+              value: project-f9da57cd-bc34-4d2a-99c
+            - name: GOOGLE_WORKSPACE_PROJECT_NUMBER
+              value: "547951550102"
+            - name: GOOGLE_WORKSPACE_CLIENT_ID
+              value: 547951550102-o1o39nb16kdpp81k0kde8iteivc74qvk.apps.googleusercontent.com
+            - name: OAUTH_REDIRECT_URI
+              value: https://anika-google-bridge-706410201219.us-west2.run.app/api/v1/oauth/callback
             - name: SECRET_MANAGER_ENABLED
               value: "true"
             - name: ALLOW_DEV_TOKENS
@@ -50,6 +58,16 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: anika-explicit-auth-secret
+                  key: latest
+            - name: GOOGLE_WORKSPACE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: anika-workspace-client-secret
+                  key: latest
+            - name: GOOGLE_WORKSPACE_REFRESH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: anika-workspace-refresh-token
                   key: latest
           resources:
             limits:

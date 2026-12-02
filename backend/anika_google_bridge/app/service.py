@@ -13,6 +13,7 @@ from .connectors.gcp_adapters import (
 )
 from .connectors.google_services import (
     CalendarBridge,
+    CloudStorageBridge,
     ConnectorHttpError,
     DocsBridge,
     DriveBridge,
@@ -67,10 +68,11 @@ class AnikaGoogleBridgeService:
 
         # Connectors
         self.drive = DriveBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
-        self.gmail = GmailBridge(self.settings, self.transport)
-        self.sheets = SheetsBridge(self.settings, self.transport)
-        self.docs = DocsBridge(self.settings, self.transport)
-        self.calendar = CalendarBridge(self.settings, self.transport)
+        self.gmail = GmailBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
+        self.sheets = SheetsBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
+        self.docs = DocsBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
+        self.calendar = CalendarBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
+        self.gcs = CloudStorageBridge(self.settings, self.transport, oauth_manager=self.oauth_manager)
         self.gemini = GeminiBridge(self.settings, self.transport)
         self.firebase = FirebaseBridge(self.settings, firestore_adapter=self.firestore_adapter)
         self.events = EventBridge(self.settings, publisher_fn=effective_publisher)
@@ -80,6 +82,7 @@ class AnikaGoogleBridgeService:
             self.sheets.MODULE_ID: self.sheets,
             self.docs.MODULE_ID: self.docs,
             self.calendar.MODULE_ID: self.calendar,
+            self.gcs.MODULE_ID: self.gcs,
             self.gemini.MODULE_ID: self.gemini,
             self.firebase.MODULE_ID: self.firebase,
             self.events.MODULE_ID: self.events,
@@ -156,6 +159,12 @@ class AnikaGoogleBridgeService:
             if m == "POST" and clean_path == "/api/v1/garcia-sounds/ownership/transfer":
                 return self._transfer_garcia_license(principal, norm_headers, payload)
 
+            if m == "GET" and clean_path == "/api/v1/oauth/authorize-url":
+                return self._get_oauth_authorize_url(principal)
+
+            if m == "POST" and clean_path == "/api/v1/oauth/exchange":
+                return self._exchange_oauth_code(principal, payload)
+
             if m == "GET" and clean_path == "/api/v1/events/dead-letter":
                 return self._list_dead_letters(principal)
 
@@ -228,6 +237,47 @@ class AnikaGoogleBridgeService:
             "ecosystems": ["IP-LIQUIDATOR", "Garcia Sounds", "ANIKA Android"],
         }
 
+    def _get_oauth_authorize_url(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "bridge:read", PermissionTier.READ, "oauth_authorize_url")
+        info = self.oauth_manager.build_authorize_url()
+        self.audit.record(
+            principal.uid,
+            principal.email,
+            principal.role,
+            "google_workspace_oauth",
+            "authorize_url",
+            PermissionTier.READ.value,
+            self.settings.workspace_project_id,
+            "ALLOWED",
+            "Generated Google Workspace OAuth consent URL with minimum scopes",
+        )
+        return 200, info
+
+    def _exchange_oauth_code(self, principal: BridgePrincipal, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(
+            principal,
+            "bridge:oauth",
+            PermissionTier.WRITE,
+            "oauth_exchange_code",
+            resource_id=self.settings.workspace_project_id,
+        )
+        code = str(payload.get("code") or "")
+        code_verifier = str(payload.get("code_verifier") or "")
+        result = self.oauth_manager.exchange_authorization_code(code=code, code_verifier=code_verifier)
+        self.audit.record(
+            principal.uid,
+            principal.email,
+            principal.role,
+            "google_workspace_oauth",
+            "exchange_code",
+            PermissionTier.WRITE.value,
+            self.settings.workspace_project_id,
+            "ALLOWED",
+            f"Exchanged Workspace OAuth authorization code (refresh_ready={result.get('refresh_token_stored_on_backend')})",
+            {"oauth_connected": result.get("oauth_connected")},
+        )
+        return 200, result
+
     def _get_connection_check(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
         self.rbac.require_permission(principal, "bridge:read", PermissionTier.READ, "connection_check")
         checks = [
@@ -238,16 +288,28 @@ class AnikaGoogleBridgeService:
                 "detail": f"uid={principal.uid} • role={principal.role} • project={self.settings.firebase_project_id}",
             },
             {
+                "id": "google_workspace_oauth",
+                "title": "Google Workspace OAuth (Drive, Gmail, Sheets, Docs, Calendar)",
+                "ready": bool(self.settings.google_workspace_client_id),
+                "detail": f"workspace_project={self.settings.workspace_project_id} • scopes={len(self.settings.workspace_oauth_scopes)} • token_live={self.oauth_manager.has_credentials()}",
+            },
+            {
                 "id": "cloud_firestore",
                 "title": "Cloud Firestore Named Database",
                 "ready": bool(self.settings.firestore_database_id),
                 "detail": f"db={self.settings.firestore_database_id} • live_admin_client={self.firestore_adapter.is_connected()}",
             },
             {
-                "id": "google_workspace",
-                "title": "Google Workspace & Cloud Storage",
-                "ready": True,
-                "detail": f"bucket={self.settings.gcs_bucket_name} • oauth_ready={self.oauth_manager.has_credentials()}",
+                "id": "cloud_storage",
+                "title": "Google Cloud Storage Bucket",
+                "ready": bool(self.settings.gcs_bucket_name),
+                "detail": f"bucket={self.settings.gcs_bucket_name} • append_only_prefix=ANIKA_IMMUTABLE_BACKUP/",
+            },
+            {
+                "id": "pubsub_events",
+                "title": "Cloud Pub/Sub & Audit Logging",
+                "ready": bool(self.settings.pubsub_topic_events),
+                "detail": f"topic={self.settings.pubsub_topic_events} • pubsub_client={self.pubsub_adapter.has_client()} • audit_valid={self.audit.verify_chain().get('valid')}",
             },
             {
                 "id": "ip_liquidator",
@@ -260,6 +322,12 @@ class AnikaGoogleBridgeService:
                 "title": "Garcia Sounds & Anika Coinbase Treasury",
                 "ready": True,
                 "detail": f"ens={self.settings.canonical_owner_ens} • treasury={self.settings.canonical_treasury_address}",
+            },
+            {
+                "id": "wallet_auth_isolation",
+                "title": "Cryptographic Wallet Separation",
+                "ready": True,
+                "detail": "Google Sign-In/OAuth isolated; financial/blockchain ops require EIP-191 wallet sig or explicit operator approval",
             },
         ]
         self.audit.record(
@@ -277,6 +345,7 @@ class AnikaGoogleBridgeService:
             "overall_ready": all(c["ready"] for c in checks),
             "project_id": self.settings.gcp_project_id,
             "project_number": self.settings.gcp_project_number,
+            "workspace_project_id": self.settings.workspace_project_id,
             "firestore_database_id": self.settings.firestore_database_id,
             "android_package_name": self.settings.android_package_name,
             "principal_role": principal.role,

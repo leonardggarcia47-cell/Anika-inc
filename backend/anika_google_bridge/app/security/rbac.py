@@ -122,10 +122,16 @@ class RbacPolicyEnforcer:
             if required_scope.endswith(":read"):
                 raise AuthorizationError("Internal policy error: write operation bound to read scope.", status_code=403)
 
-        # 3. Critical financial, blockchain, or ownership-changing operations MUST have explicit authorization.
+        # 3. Critical financial, blockchain, or ownership-changing operations MUST have explicit authorization
+        #    cryptographically separated from Google Sign-In / Google Workspace OAuth.
         if tier == PermissionTier.CRITICAL_FINANCIAL_OWNERSHIP:
             auth_val = (explicit_auth_header or "").strip()
             reason_val = (explicit_reason or "").strip()
+            if auth_val.upper() in {"GOOGLE_AUTH_ONLY", "GOOGLE_SIGN_IN", "FIREBASE_ID_TOKEN_ONLY", "OAUTH_ONLY"}:
+                raise AuthorizationError(
+                    "Google authentication or Workspace OAuth alone cannot authorize financial, blockchain, or ownership operations. Provide a separate EIP-191 wallet signature or explicit operator authorization.",
+                    status_code=403,
+                )
             if not auth_val or not reason_val or len(reason_val) < 8:
                 raise AuthorizationError(
                     "Explicit operator authorization required (X-Anika-Explicit-Auth token and >=8 char authorizationReason) for financial, blockchain, or ownership-changing operations.",

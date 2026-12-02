@@ -17,10 +17,12 @@ gcloud services enable \
   artifactregistry.googleapis.com \
   cloudbuild.googleapis.com \
   firestore.googleapis.com \
+  storage.googleapis.com \
   pubsub.googleapis.com \
   secretmanager.googleapis.com \
   logging.googleapis.com \
   firebase.googleapis.com \
+  generativelanguage.googleapis.com \
   drive.googleapis.com \
   gmail.googleapis.com \
   sheets.googleapis.com \
@@ -30,10 +32,15 @@ gcloud services enable \
 gcloud iam service-accounts describe "${SA_EMAIL}" >/dev/null 2>&1 || \
   gcloud iam service-accounts create "${SA_NAME}" --display-name="ANIKA Google Bridge Cloud Run SA"
 
-for ROLE in roles/datastore.user roles/pubsub.publisher roles/secretmanager.secretAccessor roles/logging.logWriter; do
+for ROLE in roles/datastore.user roles/storage.objectAdmin roles/pubsub.publisher roles/secretmanager.secretAccessor roles/logging.logWriter; do
   gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
     --member="serviceAccount:${SA_EMAIL}" \
     --role="${ROLE}" >/dev/null
+done
+
+for SECRET_NAME in anika-gemini-api-key anika-explicit-auth-secret anika-workspace-client-secret anika-workspace-refresh-token; do
+  gcloud secrets describe "${SECRET_NAME}" >/dev/null 2>&1 || \
+    gcloud secrets create "${SECRET_NAME}" --replication-policy="automatic"
 done
 
 gcloud pubsub topics describe "${PUBSUB_TOPIC}" >/dev/null 2>&1 || \
@@ -54,5 +61,7 @@ gcloud run services add-iam-policy-binding "${SERVICE_NAME}" \
   --member="allUsers" \
   --role="roles/run.invoker"
 
-echo "=== ANIKA Google Bridge Deployed ==="
-gcloud run services describe "${SERVICE_NAME}" --region="${REGION}" --format="value(status.url)"
+SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --region="${REGION}" --format="value(status.url)")"
+echo "=== ANIKA Google Bridge Deployed: ${SERVICE_URL} ==="
+curl -fsS "${SERVICE_URL}/health"
+echo ""

@@ -175,8 +175,9 @@ class PubSubPublisherAdapter:
 
 
 class GoogleWorkspaceOAuthManager:
-    """Server-side Google Workspace OAuth2 token provider (access token cache + refresh token exchange)."""
+    """Server-side Google Workspace OAuth2 token provider (consent URL, code exchange & refresh cache)."""
 
+    AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
     TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 
     def __init__(self, settings: BridgeSettings, clock=lambda: time.time(), requester=None) -> None:
@@ -186,16 +187,90 @@ class GoogleWorkspaceOAuthManager:
         self._lock = Lock()
         self._cached_token: str = settings.google_oauth_access_token
         self._expires_at: float = float("inf") if settings.google_oauth_access_token else 0.0
+        self._runtime_refresh_token: str = settings.google_workspace_refresh_token
 
     def has_credentials(self) -> bool:
         return bool(
-            self.settings.google_oauth_access_token
+            self._cached_token
             or (
                 self.settings.google_workspace_client_id
                 and self.settings.google_workspace_client_secret
-                and self.settings.google_workspace_refresh_token
+                and self._runtime_refresh_token
             )
         )
+
+    def build_authorize_url(self, state: str = "anika-bridge-oauth", code_challenge: str = "") -> dict[str, Any]:
+        params: dict[str, str] = {
+            "client_id": self.settings.google_workspace_client_id,
+            "redirect_uri": self.settings.oauth_redirect_uri,
+            "response_type": "code",
+            "scope": " ".join(self.settings.workspace_oauth_scopes),
+            "access_type": "offline",
+            "include_granted_scopes": "true",
+            "prompt": "consent",
+            "state": state,
+        }
+        if code_challenge:
+            params["code_challenge"] = code_challenge
+            params["code_challenge_method"] = "S256"
+        return {
+            "authorize_url": f"{self.AUTH_ENDPOINT}?{urlparse_qs.urlencode(params)}",
+            "client_id": self.settings.google_workspace_client_id,
+            "redirect_uri": self.settings.oauth_redirect_uri,
+            "scopes": list(self.settings.workspace_oauth_scopes),
+            "workspace_project_id": self.settings.workspace_project_id,
+        }
+
+    def exchange_authorization_code(self, code: str, code_verifier: str = "") -> dict[str, Any]:
+        clean_code = (code or "").strip()
+        if not clean_code:
+            raise ValueError("Authorization code cannot be empty.")
+        if not self.settings.google_workspace_client_id or not self.settings.google_workspace_client_secret:
+            raise ValueError(
+                "Backend OAuth client_id and client_secret must be configured in GCP Secret Manager."
+            )
+        safe_url = validate_safe_https_url(
+            self.TOKEN_ENDPOINT, allowed_hosts=self.settings.allowed_webhook_hosts
+        )
+        form_map = {
+            "code": clean_code,
+            "client_id": self.settings.google_workspace_client_id,
+            "client_secret": self.settings.google_workspace_client_secret,
+            "redirect_uri": self.settings.oauth_redirect_uri,
+            "grant_type": "authorization_code",
+        }
+        if code_verifier:
+            form_map["code_verifier"] = code_verifier
+        form_data = urlparse_qs.urlencode(form_map).encode("utf-8")
+        if self._requester is not None:
+            data = self._requester(safe_url, form_data)
+        else:  # pragma: no cover
+            import json
+
+            req = urlrequest.Request(
+                safe_url,
+                data=form_data,
+                headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+                method="POST",
+            )
+            with urlrequest.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8") or "{}")
+        access_tok = str(data.get("access_token") or "").strip()
+        refresh_tok = str(data.get("refresh_token") or "").strip()
+        expires_in = int(data.get("expires_in") or 3600)
+        with self._lock:
+            if access_tok:
+                self._cached_token = access_tok
+                self._expires_at = self._clock() + max(120, expires_in)
+            if refresh_tok:
+                self._runtime_refresh_token = refresh_tok
+        # Never return raw tokens or client secrets to Android callers
+        return {
+            "oauth_connected": bool(access_tok or refresh_tok),
+            "refresh_token_stored_on_backend": bool(self._runtime_refresh_token),
+            "scopes_granted": str(data.get("scope") or " ".join(self.settings.workspace_oauth_scopes)).split(),
+            "expires_in_seconds": expires_in,
+        }
 
     def get_access_token(self) -> str:
         with self._lock:
@@ -208,7 +283,7 @@ class GoogleWorkspaceOAuthManager:
             if not (
                 self.settings.google_workspace_client_id
                 and self.settings.google_workspace_client_secret
-                and self.settings.google_workspace_refresh_token
+                and self._runtime_refresh_token
             ):
                 return ""
             safe_url = validate_safe_https_url(
@@ -218,7 +293,7 @@ class GoogleWorkspaceOAuthManager:
                 {
                     "client_id": self.settings.google_workspace_client_id,
                     "client_secret": self.settings.google_workspace_client_secret,
-                    "refresh_token": self.settings.google_workspace_refresh_token,
+                    "refresh_token": self._runtime_refresh_token,
                     "grant_type": "refresh_token",
                 }
             ).encode("utf-8")

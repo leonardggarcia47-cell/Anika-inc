@@ -48,6 +48,7 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
             "sheets:read",
             "docs:read",
             "calendar:read",
+            "gcs:read",
             "gemini:read",
             "firebase:read",
             "events:read",
@@ -58,6 +59,7 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
     "operator": frozenset(
         {
             "bridge:read",
+            "bridge:oauth",
             "drive:read",
             "drive:write",
             "gmail:read",
@@ -68,6 +70,8 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
             "docs:write",
             "calendar:read",
             "calendar:write",
+            "gcs:read",
+            "gcs:write",
             "gemini:read",
             "gemini:analyze",
             "firebase:read",
@@ -84,6 +88,7 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
     "treasury_admin": frozenset(
         {
             "bridge:read",
+            "bridge:oauth",
             "drive:read",
             "drive:write",
             "gmail:read",
@@ -94,6 +99,8 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
             "docs:write",
             "calendar:read",
             "calendar:write",
+            "gcs:read",
+            "gcs:write",
             "gemini:read",
             "gemini:analyze",
             "firebase:read",

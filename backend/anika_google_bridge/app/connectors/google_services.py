@@ -8,6 +8,7 @@ Every connector:
 
 from __future__ import annotations
 
+import base64
 import json
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -184,12 +185,20 @@ class GmailBridge:
 
     MODULE_ID = "gmail"
 
-    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport) -> None:
+    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport, oauth_manager: Any = None) -> None:
         self.settings = settings
         self.transport = transport
+        self.oauth_manager = oauth_manager
+
+    def _access_token(self) -> str:
+        if self.oauth_manager is not None:
+            tok = self.oauth_manager.get_access_token()
+            if tok:
+                return tok
+        return self.settings.google_oauth_access_token
 
     def capability(self) -> ConnectorCapability:
-        live = bool(self.settings.google_oauth_access_token)
+        live = bool(self._access_token() or (self.oauth_manager and self.oauth_manager.has_credentials()))
         return ConnectorCapability(
             module_id=self.MODULE_ID,
             title="Gmail Bridge",
@@ -200,14 +209,15 @@ class GmailBridge:
         )
 
     def execute(self, action: str, params: dict[str, Any]) -> tuple[PermissionTier, str, dict[str, Any]]:
+        oauth_tok = self._access_token()
         if action == "list_licensing_threads":
             query = sanitize_text(str(params.get("query", "Anika OR Garcia Sounds OR IP-LIQUIDATOR")), "query", 200)
-            if self.settings.google_oauth_access_token:
+            if oauth_tok:
                 q_enc = urlparse_qs.quote(query)
                 res = self.transport.request_json(
                     "GET",
                     f"https://gmail.googleapis.com/gmail/v1/users/me/threads?q={q_enc}&maxResults=10",
-                    headers={"Authorization": f"Bearer {self.settings.google_oauth_access_token}"},
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
                     allowed_hosts=self.settings.allowed_webhook_hosts,
                 )
                 return PermissionTier.READ, "gmail:read", {"mode": "LIVE_GMAIL_API", "threads": res.get("threads", [])}
@@ -229,12 +239,38 @@ class GmailBridge:
             subject = sanitize_text(str(params.get("subject", "")), "subject", 200)
             if "\n" in subject or "\r" in subject:
                 raise InputValidationError("Subject cannot contain newlines (header injection guard).")
+            body_text = sanitize_text(
+                str(params.get("body", "ANIKA Google Bridge licensing and royalty correspondence notice.")),
+                "body",
+                1500,
+            )
             notice_id = f"gmail-msg-{uuid.uuid4().hex[:10]}"
+            if oauth_tok and params.get("live_api"):
+                raw_rfc = f"To: {recipient}\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{body_text}"
+                raw_b64 = base64.urlsafe_b64encode(raw_rfc.encode("utf-8")).rstrip(b"=").decode("ascii")
+                res = self.transport.request_json(
+                    "POST",
+                    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    body={"raw": raw_b64},
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return (
+                    PermissionTier.WRITE,
+                    "gmail:write",
+                    {
+                        "mode": "LIVE_GMAIL_API_SENT",
+                        "notice_id": notice_id,
+                        "gmail_id": res.get("id", notice_id),
+                        "recipient_email": recipient,
+                        "subject": subject,
+                    },
+                )
             return (
                 PermissionTier.WRITE,
                 "gmail:write",
                 {
-                    "mode": "LIVE_GMAIL_QUEUED" if self.settings.google_oauth_access_token else "STAGED_OUTBOX_NOTICE",
+                    "mode": "LIVE_GMAIL_QUEUED" if oauth_tok else "STAGED_OUTBOX_NOTICE",
                     "notice_id": notice_id,
                     "recipient_email": recipient,
                     "subject": subject,
@@ -248,12 +284,20 @@ class SheetsBridge:
 
     MODULE_ID = "sheets"
 
-    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport) -> None:
+    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport, oauth_manager: Any = None) -> None:
         self.settings = settings
         self.transport = transport
+        self.oauth_manager = oauth_manager
+
+    def _access_token(self) -> str:
+        if self.oauth_manager is not None:
+            tok = self.oauth_manager.get_access_token()
+            if tok:
+                return tok
+        return self.settings.google_oauth_access_token
 
     def capability(self) -> ConnectorCapability:
-        live = bool(self.settings.google_oauth_access_token)
+        live = bool(self._access_token() or (self.oauth_manager and self.oauth_manager.has_credentials()))
         return ConnectorCapability(
             module_id=self.MODULE_ID,
             title="Sheets Bridge",
@@ -264,13 +308,14 @@ class SheetsBridge:
         )
 
     def execute(self, action: str, params: dict[str, Any]) -> tuple[PermissionTier, str, dict[str, Any]]:
+        oauth_tok = self._access_token()
         if action == "read_royalty_schedule":
             spreadsheet_id = validate_identifier(str(params.get("spreadsheet_id", "anika_master_royalties")), "spreadsheet_id")
-            if self.settings.google_oauth_access_token and params.get("live_api"):
+            if oauth_tok and params.get("live_api"):
                 res = self.transport.request_json(
                     "GET",
                     f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/Royalties!A1:F25",
-                    headers={"Authorization": f"Bearer {self.settings.google_oauth_access_token}"},
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
                     allowed_hosts=self.settings.allowed_webhook_hosts,
                 )
                 return PermissionTier.READ, "sheets:read", {"mode": "LIVE_SHEETS_API", "values": res.get("values", [])}
@@ -292,6 +337,26 @@ class SheetsBridge:
             amount_usd = float(params.get("amount_usd", 0.0))
             if amount_usd <= 0.0:
                 raise InputValidationError("amount_usd must be positive for royalty export rows.")
+            if oauth_tok and params.get("live_api"):
+                res = self.transport.request_json(
+                    "POST",
+                    f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/Royalties!A1:append?valueInputOption=USER_ENTERED",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    body={"values": [[asset_id, "Garcia Sounds", f"{round(amount_usd, 2):.2f}", "Base 8453"]]},
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return (
+                    PermissionTier.WRITE,
+                    "sheets:write",
+                    {
+                        "mode": "LIVE_SHEETS_API_APPENDED",
+                        "spreadsheet_id": spreadsheet_id,
+                        "asset_id": asset_id,
+                        "amount_usd": round(amount_usd, 2),
+                        "append_only": True,
+                        "updates": res,
+                    },
+                )
             return (
                 PermissionTier.WRITE,
                 "sheets:write",
@@ -311,12 +376,20 @@ class DocsBridge:
 
     MODULE_ID = "docs"
 
-    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport) -> None:
+    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport, oauth_manager: Any = None) -> None:
         self.settings = settings
         self.transport = transport
+        self.oauth_manager = oauth_manager
+
+    def _access_token(self) -> str:
+        if self.oauth_manager is not None:
+            tok = self.oauth_manager.get_access_token()
+            if tok:
+                return tok
+        return self.settings.google_oauth_access_token
 
     def capability(self) -> ConnectorCapability:
-        live = bool(self.settings.google_oauth_access_token)
+        live = bool(self._access_token() or (self.oauth_manager and self.oauth_manager.has_credentials()))
         return ConnectorCapability(
             module_id=self.MODULE_ID,
             title="Docs Bridge",
@@ -327,13 +400,14 @@ class DocsBridge:
         )
 
     def execute(self, action: str, params: dict[str, Any]) -> tuple[PermissionTier, str, dict[str, Any]]:
+        oauth_tok = self._access_token()
         if action == "read_agreement_doc":
             doc_id = validate_identifier(str(params.get("document_id", "gua_ip_master_charter")), "document_id")
-            if self.settings.google_oauth_access_token and params.get("live_api"):
+            if oauth_tok and params.get("live_api"):
                 res = self.transport.request_json(
                     "GET",
                     f"https://docs.googleapis.com/v1/documents/{doc_id}",
-                    headers={"Authorization": f"Bearer {self.settings.google_oauth_access_token}"},
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
                     allowed_hosts=self.settings.allowed_webhook_hosts,
                 )
                 return PermissionTier.READ, "docs:read", {"mode": "LIVE_DOCS_API", "title": res.get("title", doc_id)}
@@ -350,6 +424,24 @@ class DocsBridge:
         if action == "create_versioned_report":
             title = sanitize_text(str(params.get("title", "")), "title", 180)
             revision_doc_id = f"doc-rev-{uuid.uuid4().hex[:10]}"
+            if oauth_tok and params.get("live_api"):
+                res = self.transport.request_json(
+                    "POST",
+                    "https://docs.googleapis.com/v1/documents",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    body={"title": title},
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return (
+                    PermissionTier.WRITE,
+                    "docs:write",
+                    {
+                        "mode": "LIVE_DOCS_API_CREATED",
+                        "document_id": res.get("documentId", revision_doc_id),
+                        "title": res.get("title", title),
+                        "overwrote_executed_contract": False,
+                    },
+                )
             return (
                 PermissionTier.WRITE,
                 "docs:write",
@@ -368,12 +460,20 @@ class CalendarBridge:
 
     MODULE_ID = "calendar"
 
-    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport) -> None:
+    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport, oauth_manager: Any = None) -> None:
         self.settings = settings
         self.transport = transport
+        self.oauth_manager = oauth_manager
+
+    def _access_token(self) -> str:
+        if self.oauth_manager is not None:
+            tok = self.oauth_manager.get_access_token()
+            if tok:
+                return tok
+        return self.settings.google_oauth_access_token
 
     def capability(self) -> ConnectorCapability:
-        live = bool(self.settings.google_oauth_access_token)
+        live = bool(self._access_token() or (self.oauth_manager and self.oauth_manager.has_credentials()))
         return ConnectorCapability(
             module_id=self.MODULE_ID,
             title="Calendar Bridge",
@@ -384,12 +484,13 @@ class CalendarBridge:
         )
 
     def execute(self, action: str, params: dict[str, Any]) -> tuple[PermissionTier, str, dict[str, Any]]:
+        oauth_tok = self._access_token()
         if action == "list_settlement_milestones":
-            if self.settings.google_oauth_access_token and params.get("live_api"):
+            if oauth_tok and params.get("live_api"):
                 res = self.transport.request_json(
                     "GET",
                     "https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=10",
-                    headers={"Authorization": f"Bearer {self.settings.google_oauth_access_token}"},
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
                     allowed_hosts=self.settings.allowed_webhook_hosts,
                 )
                 return PermissionTier.READ, "calendar:read", {"mode": "LIVE_CALENDAR_API", "items": res.get("items", [])}
@@ -406,6 +507,28 @@ class CalendarBridge:
         if action == "schedule_royalty_review":
             summary = sanitize_text(str(params.get("summary", "")), "summary", 200)
             start_iso = sanitize_text(str(params.get("start_iso", "")), "start_iso", 64)
+            if oauth_tok and params.get("live_api"):
+                res = self.transport.request_json(
+                    "POST",
+                    "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    body={
+                        "summary": summary,
+                        "start": {"dateTime": start_iso},
+                        "end": {"dateTime": start_iso},
+                    },
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return (
+                    PermissionTier.WRITE,
+                    "calendar:write",
+                    {
+                        "mode": "LIVE_CALENDAR_EVENT_CREATED",
+                        "event_id": res.get("id", f"cal-evt-{uuid.uuid4().hex[:8]}"),
+                        "summary": summary,
+                        "start_iso": start_iso,
+                    },
+                )
             return (
                 PermissionTier.WRITE,
                 "calendar:write",
@@ -417,6 +540,120 @@ class CalendarBridge:
                 },
             )
         raise InputValidationError(f"Unsupported CalendarBridge action: {action}")
+
+
+class CloudStorageBridge:
+    """Google Cloud Storage connector: immutable asset/audio backup verification without overwriting."""
+
+    MODULE_ID = "gcs"
+
+    def __init__(self, settings: BridgeSettings, transport: GoogleHttpTransport, oauth_manager: Any = None) -> None:
+        self.settings = settings
+        self.transport = transport
+        self.oauth_manager = oauth_manager
+
+    def _access_token(self) -> str:
+        if self.oauth_manager is not None:
+            tok = self.oauth_manager.get_access_token()
+            if tok:
+                return tok
+        return self.settings.google_oauth_access_token
+
+    def capability(self) -> ConnectorCapability:
+        live = bool(self._access_token() or (self.oauth_manager and self.oauth_manager.has_credentials()))
+        return ConnectorCapability(
+            module_id=self.MODULE_ID,
+            title="Cloud Storage Bridge",
+            google_services=("Cloud Storage JSON API v1",),
+            read_actions=("list_objects", "get_object_metadata"),
+            write_actions=("stage_object_upload",),
+            status="CONFIGURED_LIVE" if live else "READY_METADATA_ONLY",
+        )
+
+    def execute(self, action: str, params: dict[str, Any]) -> tuple[PermissionTier, str, dict[str, Any]]:
+        bucket = validate_identifier(self.settings.gcs_bucket_name, "gcs_bucket_name")
+        oauth_tok = self._access_token()
+        if action == "list_objects":
+            prefix = sanitize_text(str(params.get("prefix", "ANIKA")), "prefix", 120)
+            if oauth_tok and params.get("live_api"):
+                p_enc = urlparse_qs.quote(prefix)
+                res = self.transport.request_json(
+                    "GET",
+                    f"https://storage.googleapis.com/storage/v1/b/{bucket}/o?prefix={p_enc}&maxResults=20",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return (
+                    PermissionTier.READ,
+                    "gcs:read",
+                    {"mode": "LIVE_GCS_API", "bucket": bucket, "items": res.get("items", [])},
+                )
+            return (
+                PermissionTier.READ,
+                "gcs:read",
+                {
+                    "mode": "LOCAL_GCS_OBJECT_INDEX",
+                    "bucket": bucket,
+                    "prefix": prefix,
+                    "items": [
+                        {"name": f"ANIKA_IMMUTABLE_BACKUP/gua-ip-3214-charter.json", "bucket": bucket},
+                        {"name": f"ANIKA_IMMUTABLE_BACKUP/garcia-sounds-432hz-manifest.json", "bucket": bucket},
+                    ],
+                },
+            )
+        if action == "get_object_metadata":
+            object_id = validate_identifier(str(params.get("object_id", "gua-ip-3214-charter.json")), "object_id")
+            if oauth_tok and params.get("live_api"):
+                obj_enc = urlparse_qs.quote(object_id, safe="")
+                res = self.transport.request_json(
+                    "GET",
+                    f"https://storage.googleapis.com/storage/v1/b/{bucket}/o/{obj_enc}",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return PermissionTier.READ, "gcs:read", {"mode": "LIVE_GCS_METADATA", "object": res}
+            return (
+                PermissionTier.READ,
+                "gcs:read",
+                {"mode": "LOCAL_GCS_METADATA", "bucket": bucket, "object_id": object_id, "immutable_retention": True},
+            )
+        if action == "stage_object_upload":
+            asset_id = validate_identifier(str(params.get("asset_id", "ip_vault")), "asset_id")
+            revision_id = f"gcs-rev-{uuid.uuid4().hex[:10]}"
+            object_name = f"ANIKA_IMMUTABLE_BACKUP/{asset_id}_{revision_id}.json"
+            if oauth_tok and params.get("live_api"):
+                obj_enc = urlparse_qs.quote(object_name, safe="")
+                res = self.transport.request_json(
+                    "POST",
+                    f"https://storage.googleapis.com/upload/storage/v1/b/{bucket}/o?uploadType=media&name={obj_enc}",
+                    headers={"Authorization": f"Bearer {oauth_tok}"},
+                    body={"asset_id": asset_id, "revision_id": revision_id, "append_only": True},
+                    allowed_hosts=self.settings.allowed_webhook_hosts,
+                )
+                return (
+                    PermissionTier.WRITE,
+                    "gcs:write",
+                    {
+                        "mode": "LIVE_GCS_UPLOAD",
+                        "bucket": bucket,
+                        "object_name": object_name,
+                        "revision_id": revision_id,
+                        "overwrote_original": False,
+                        "gcs_object": res,
+                    },
+                )
+            return (
+                PermissionTier.WRITE,
+                "gcs:write",
+                {
+                    "mode": "STAGED_APPEND_ONLY_OBJECT",
+                    "bucket": bucket,
+                    "object_name": object_name,
+                    "revision_id": revision_id,
+                    "overwrote_original": False,
+                },
+            )
+        raise InputValidationError(f"Unsupported CloudStorageBridge action: {action}")
 
 
 class GeminiBridge:
