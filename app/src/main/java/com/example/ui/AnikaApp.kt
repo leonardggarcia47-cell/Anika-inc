@@ -225,6 +225,8 @@ fun AnikaApp(
     val checkoutError by viewModel.checkoutError.collectAsStateWithLifecycle()
     val checkoutReceiptState by viewModel.checkoutReceiptState.collectAsStateWithLifecycle()
     val googleBridgeState by viewModel.googleBridgeState.collectAsStateWithLifecycle()
+    val googlePartnershipConfig by viewModel.googlePartnershipConfig.collectAsStateWithLifecycle()
+    val googleSettlementState by viewModel.googleSettlementState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
     val context = LocalContext.current
@@ -951,6 +953,22 @@ fun AnikaApp(
                                         }
                                     }
                                 },
+                                googlePartnershipConfig = googlePartnershipConfig,
+                                googleSettlementState = googleSettlementState,
+                                ethPriceUsd = ethPriceState.currentPriceUsd ?: baseMeshTelemetry.ethUsdPrice.takeIf { it > 0.0 },
+                                onDispatchWeeklyPayout = { eth, usd ->
+                                    viewModel.dispatchWeeklyGooglePayout(
+                                        payoutEth = eth,
+                                        payoutUsd = usd,
+                                        linkedAddress = walletState.linkedAddress,
+                                        context = context,
+                                    )
+                                },
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onDismissSettlementMessage = viewModel::dismissGoogleSettlementMessage,
                             )
                         }
 

@@ -11,9 +11,18 @@ import com.example.bridge.AnikaGoogleBridgeClient
 import com.example.bridge.AnikaGoogleBridgeUiState
 import com.example.bridge.BridgePrefsStore
 import com.example.bridge.BridgeSyncResult
+import com.example.bridge.CloudBridgeClient
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.ExplicitAuthOperation
+import com.example.bridge.FirebaseGoogleTechBuilderClient
+import com.example.bridge.GoogleBackgroundCheckCoordinator
+import com.example.bridge.GoogleBackgroundCheckPrefs
+import com.example.bridge.GoogleBackgroundCheckScheduler
+import com.example.bridge.GoogleTechBuildPlan
+import com.example.bridge.GoogleTechBuilderClient
+import com.example.bridge.GoogleTechBuilderUiState
 import com.example.bridge.HttpAnikaGoogleBridgeClient
+import com.example.bridge.HttpClientCloudBridgeClient
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.BaseScanAddressOverview
@@ -85,6 +94,9 @@ import com.example.wallet.HttpCoinbaseInfrastructureClient
 import com.example.wallet.HttpDataRevenueFeedClient
 import com.example.wallet.HttpEtherscanAndMeshClient
 import com.example.wallet.PriceAlertNotifier
+import com.example.wallet.GooglePartnershipConfig
+import com.example.wallet.GoogleWeeklySettlementEngine
+import com.example.wallet.LeonardGarciaRegistry
 import com.example.wallet.SelfPublisherConfig
 import com.example.wallet.ToolSmokeTestReport
 import com.example.wallet.TradingSkillGeneratorClient
@@ -105,6 +117,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -116,6 +129,12 @@ sealed interface LinksUiContent {
     data class Ready(val links: List<CreatorLink>) : LinksUiContent
     data class Error(val message: String) : LinksUiContent
 }
+
+data class GoogleSettlementUiState(
+    val config: GooglePartnershipConfig = GooglePartnershipConfig(),
+    val isDispatching: Boolean = false,
+    val lastMessage: String? = null,
+)
 
 data class SoundLabState(
     val selectedHz: Int = 432,
@@ -211,6 +230,7 @@ class AnikaViewModel(
     predictiveAiAgent: PredictiveAiAgentClient? = null,
     private val etherscanClient: EtherscanAndMeshClient = HttpEtherscanAndMeshClient(),
     private val googleBridgeClient: AnikaGoogleBridgeClient = HttpAnikaGoogleBridgeClient(),
+    private val googleTechBuilderClient: GoogleTechBuilderClient = FirebaseGoogleTechBuilderClient(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -2919,11 +2939,255 @@ class AnikaViewModel(
     private val _googleBridgeState = MutableStateFlow(AnikaGoogleBridgeUiState())
     val googleBridgeState: StateFlow<AnikaGoogleBridgeUiState> = _googleBridgeState.asStateFlow()
 
+    private val _googlePartnershipConfig = MutableStateFlow(GooglePartnershipConfig())
+    val googlePartnershipConfig: StateFlow<GooglePartnershipConfig> = _googlePartnershipConfig.asStateFlow()
+
+    private val _googleSettlementState = MutableStateFlow(GoogleSettlementUiState())
+    val googleSettlementState: StateFlow<GoogleSettlementUiState> = _googleSettlementState.asStateFlow()
+
+    fun dispatchWeeklyGooglePayout(
+        payoutEth: String,
+        payoutUsd: Double,
+        linkedAddress: String?,
+        context: Context,
+    ) {
+        val cur = _googleSettlementState.value
+        if (cur.isDispatching) return
+        _googleSettlementState.value = cur.copy(isDispatching = true, lastMessage = null)
+
+        val sender = linkedAddress?.takeIf { Regex("^0x[a-fA-F0-9]{40}$").matches(it) }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        val target = cur.config.googleTreasuryAddress
+        val valueHex = LeonardGarciaRegistry.ethDecimalToWeiHex(payoutEth)
+        val payloadJson = GoogleWeeklySettlementEngine.buildSettlementPayloadJson(cur.config, payoutUsd, payoutEth.toBigDecimalOrNull() ?: BigDecimal.ZERO)
+        val client = walletClient
+
+        viewModelScope.launch {
+            if (client != null && client.isCoinbaseWalletInstalled()) {
+                client.sendTransaction(
+                    fromAddress = sender,
+                    toAddress = target,
+                    valueWeiHex = valueHex,
+                    dataHex = LeonardGarciaRegistry.encodeAcquisitionIntentDataHex("GOOGLE-SETTLEMENT-W1", payoutUsd.toLong(), "Weekly Google Partnership Share (18.5%)"),
+                    chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+                ) { result ->
+                    result.fold(
+                        onSuccess = { txHash ->
+                            viewModelScope.launch {
+                                repository.saveOnchainDeploymentRecord(
+                                    OnchainDeploymentRecord(
+                                        id = "GSETTLEMENT-${UUID.randomUUID().toString().take(8)}",
+                                        recordType = "GOOGLE_WEEKLY_SETTLEMENT",
+                                        title = "Weekly Google Settlement ($payoutEth ETH / $${String.format(Locale.US, "%,.2f", payoutUsd)})",
+                                        contractOrTokenAddress = target,
+                                        txHashOrSignature = txHash,
+                                        amountLabel = "$payoutEth ETH ($${String.format(Locale.US, "%,.2f", payoutUsd)})",
+                                        payloadJson = payloadJson,
+                                        status = "DISPATCHED_TO_BASE",
+                                        timestampUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                                        createdAtEpochMs = System.currentTimeMillis(),
+                                    )
+                                )
+                            }
+                            _googleSettlementState.value = _googleSettlementState.value.copy(
+                                isDispatching = false,
+                                lastMessage = "Dispatched weekly Google settlement • Tx: ${txHash.take(12)}...",
+                            )
+                            _messages.tryEmit("Weekly Google partnership settlement sent on Base 8453")
+                        },
+                        onFailure = { err ->
+                            _googleSettlementState.value = _googleSettlementState.value.copy(
+                                isDispatching = false,
+                                lastMessage = err.localizedMessage ?: "Coinbase Wallet settlement dispatch failed.",
+                            )
+                        },
+                    )
+                }
+            } else {
+                repository.saveOnchainDeploymentRecord(
+                    OnchainDeploymentRecord(
+                        id = "GSTAGE-${UUID.randomUUID().toString().take(8)}",
+                        recordType = "GOOGLE_WEEKLY_SETTLEMENT",
+                        title = "Staged Weekly Google Settlement ($payoutEth ETH)",
+                        contractOrTokenAddress = target,
+                        txHashOrSignature = "AWAITING_COINBASE_WALLET_SIGNATURE",
+                        amountLabel = "$payoutEth ETH ($${String.format(Locale.US, "%,.2f", payoutUsd)})",
+                        payloadJson = payloadJson,
+                        status = "STAGED_IN_ROOM_VAULT",
+                        timestampUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                        createdAtEpochMs = System.currentTimeMillis(),
+                    )
+                )
+                _googleSettlementState.value = _googleSettlementState.value.copy(
+                    isDispatching = false,
+                    lastMessage = "Coinbase Wallet not installed; staged weekly Google payout in Room Vault & generated settlement JSON.",
+                )
+                _messages.tryEmit("Staged weekly Google partnership settlement in Room Vault")
+            }
+        }
+    }
+
+    fun dismissGoogleSettlementMessage() {
+        _googleSettlementState.value = _googleSettlementState.value.copy(lastMessage = null)
+    }
+
+    private val _googleTechBuilderState = MutableStateFlow(GoogleTechBuilderUiState())
+    val googleTechBuilderState: StateFlow<GoogleTechBuilderUiState> = _googleTechBuilderState.asStateFlow()
+
     fun initializeGoogleBridgeContext(context: Context) {
         val saved = BridgePrefsStore.loadBridgeUrl(context)
         if (saved.isNotBlank() && _googleBridgeState.value.bridgeBaseUrl.isBlank()) {
             _googleBridgeState.value = _googleBridgeState.value.copy(bridgeBaseUrl = saved)
         }
+        val cachedReport = GoogleBackgroundCheckPrefs.loadReport(context)
+        val monitorEnabled = GoogleBackgroundCheckPrefs.isMonitorEnabled(context)
+        _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+            backgroundReport = cachedReport ?: _googleTechBuilderState.value.backgroundReport,
+            autoBackgroundMonitorEnabled = monitorEnabled,
+        )
+        if (monitorEnabled) {
+            runCatching { GoogleBackgroundCheckScheduler.schedulePeriodicCheck(context) }
+        }
+    }
+
+    fun updateGoogleTechPrompt(prompt: String) {
+        _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+            promptInput = prompt,
+            errorMessage = null,
+        )
+    }
+
+    fun dismissGoogleTechError() {
+        _googleTechBuilderState.value = _googleTechBuilderState.value.copy(errorMessage = null)
+    }
+
+    fun buildGoogleTechnologyWithGemini(objective: String) {
+        if (_googleTechBuilderState.value.isBuilding) return
+        viewModelScope.launch {
+            _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+                isBuilding = true,
+                promptInput = objective,
+                errorMessage = null,
+            )
+            googleTechBuilderClient.buildTechnologyBlueprint(
+                objective = objective,
+                projectId = AnikaGoogleBindings.GCP_PROJECT_ID,
+                packageName = AnikaGoogleBindings.ANDROID_PACKAGE_NAME,
+            ).fold(
+                onSuccess = { plan ->
+                    _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+                        isBuilding = false,
+                        activePlan = plan,
+                        errorMessage = null,
+                    )
+                    _messages.tryEmit("Google Gemini built '${plan.technologyTitle}'")
+                },
+                onFailure = { err ->
+                    _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+                        isBuilding = false,
+                        errorMessage = err.localizedMessage ?: "Google Gemini technology build failed.",
+                    )
+                },
+            )
+        }
+    }
+
+    fun syncGoogleTechPlanToBridge(
+        firebaseIdToken: String,
+        plan: GoogleTechBuildPlan,
+    ) {
+        val url = _googleBridgeState.value.bridgeBaseUrl.trim()
+            .ifBlank { CloudBridgeClient.DEFAULT_CLOUD_RUN_URL }
+        if (_googleBridgeState.value.isBusy) return
+        viewModelScope.launch {
+            _googleBridgeState.value = _googleBridgeState.value.copy(isBusy = true, errorMessage = null)
+            val params = mapOf<String, Any>(
+                "doc_id" to "anika_google_tech_build",
+                "metadata" to mapOf(
+                    "title" to plan.technologyTitle,
+                    "model" to plan.modelUsed,
+                    "google_products" to plan.googleProductsStack,
+                    "generated_at_utc" to plan.generatedAtUtc,
+                ),
+            )
+            googleBridgeClient.executeConnectorAction(
+                baseUrl = url,
+                firebaseIdToken = firebaseIdToken,
+                moduleId = "firebase",
+                action = "upsert_sync_metadata",
+                params = params,
+            ).fold(
+                onSuccess = { res ->
+                    _googleBridgeState.value = _googleBridgeState.value.copy(
+                        isBusy = false,
+                        lastSyncResult = res,
+                        errorMessage = null,
+                    )
+                    _messages.tryEmit("Synced '${plan.technologyTitle}' to Google Bridge")
+                },
+                onFailure = { err ->
+                    _googleBridgeState.value = _googleBridgeState.value.copy(
+                        isBusy = false,
+                        errorMessage = err.localizedMessage ?: "Failed to sync technology build to Cloud Bridge.",
+                    )
+                },
+            )
+        }
+    }
+
+    fun runGoogleProductsBackgroundCheck(
+        context: Context,
+        isSignedIn: Boolean,
+        userEmail: String?,
+        firebaseIdToken: String,
+        baseRpcOverride: BaseRpcClient? = null,
+        cloudBridgeOverride: CloudBridgeClient? = null,
+    ) {
+        if (_googleTechBuilderState.value.isCheckingBackground) return
+        val bridgeUrl = _googleBridgeState.value.bridgeBaseUrl.trim()
+        val bridgeSnap = _googleBridgeState.value
+        viewModelScope.launch {
+            _googleTechBuilderState.value = _googleTechBuilderState.value.copy(isCheckingBackground = true)
+            val report = GoogleBackgroundCheckCoordinator.runFullCheck(
+                context = context,
+                bridgeBaseUrl = bridgeUrl,
+                isSignedIn = isSignedIn,
+                userEmail = userEmail,
+                firebaseIdToken = firebaseIdToken,
+                firestoreSyncVerified = bridgeSnap.firestoreSyncVerified,
+                auditValid = bridgeSnap.auditIntegrity.valid,
+                auditCount = bridgeSnap.auditEntries.size,
+                linkedWalletAddress = _walletState.value.linkedAddress,
+                triggerSource = "ON_DEMAND_DASHBOARD",
+                cloudBridgeClient = cloudBridgeOverride ?: HttpClientCloudBridgeClient(
+                    tokenProvider = { firebaseIdToken.takeIf { it.isNotBlank() } },
+                ),
+                baseRpcClient = baseRpcOverride ?: baseRpcClient,
+            )
+            _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+                isCheckingBackground = false,
+                backgroundReport = report,
+                autoBackgroundMonitorEnabled = report.backgroundMonitorActive,
+            )
+            _messages.tryEmit("Google products check: ${report.passedCount}/${report.totalCount} ready")
+        }
+    }
+
+    fun toggleGoogleBackgroundMonitor(context: Context, enabled: Boolean) {
+        if (enabled) {
+            runCatching { GoogleBackgroundCheckScheduler.schedulePeriodicCheck(context) }
+            GoogleBackgroundCheckPrefs.setMonitorEnabled(context, true)
+            _messages.tryEmit("Enabled 15-min background check monitor for Google products")
+        } else {
+            runCatching { GoogleBackgroundCheckScheduler.cancelPeriodicCheck(context) }
+            GoogleBackgroundCheckPrefs.setMonitorEnabled(context, false)
+            _messages.tryEmit("Paused periodic background check monitor")
+        }
+        val currentReport = _googleTechBuilderState.value.backgroundReport?.copy(backgroundMonitorActive = enabled)
+        _googleTechBuilderState.value = _googleTechBuilderState.value.copy(
+            autoBackgroundMonitorEnabled = enabled,
+            backgroundReport = currentReport,
+        )
     }
 
     fun saveGoogleBridgeUrl(url: String, context: Context? = null) {
@@ -3321,6 +3585,7 @@ class AnikaViewModel(
         private val predictiveAiAgent: PredictiveAiAgentClient? = null,
         private val etherscanClient: EtherscanAndMeshClient = HttpEtherscanAndMeshClient(),
         private val googleBridgeClient: AnikaGoogleBridgeClient = HttpAnikaGoogleBridgeClient(),
+        private val googleTechBuilderClient: GoogleTechBuilderClient = FirebaseGoogleTechBuilderClient(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -3337,6 +3602,7 @@ class AnikaViewModel(
                 predictiveAiAgent = predictiveAiAgent,
                 etherscanClient = etherscanClient,
                 googleBridgeClient = googleBridgeClient,
+                googleTechBuilderClient = googleTechBuilderClient,
             ) as T
         }
     }

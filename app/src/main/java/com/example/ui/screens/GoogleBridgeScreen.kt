@@ -63,7 +63,17 @@ import com.example.bridge.AnikaGoogleBridgeUiState
 import com.example.bridge.BridgeAuditEntry
 import com.example.bridge.BridgeModuleCapability
 import com.example.bridge.ExplicitAuthOperation
+import com.example.bridge.GoogleTechBuildPlan
+import com.example.bridge.GoogleTechBuilderUiState
+import com.example.bridge.IntegratedDashboardSection
+import com.example.ui.GoogleSettlementUiState
+import com.example.ui.components.AnikaFrontendBuildCard
+import com.example.ui.components.GoogleProductsBackgroundCheckCard
+import com.example.ui.components.GoogleTechBuilderCard
+import com.example.ui.components.GoogleWeeklySettlementCard
+import com.example.ui.components.IntegratedDashboardHeaderStrip
 import com.example.ui.theme.LocalAnikaBrandColors
+import com.example.wallet.GooglePartnershipConfig
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -83,12 +93,37 @@ fun GoogleBridgeScreen(
     onDismissError: () -> Unit,
     onSignInClick: () -> Unit,
     onVerifyGoogleAnikaConnection: () -> Unit = {},
+    googlePartnershipConfig: GooglePartnershipConfig = GooglePartnershipConfig(),
+    googleSettlementState: GoogleSettlementUiState = GoogleSettlementUiState(),
+    ethPriceUsd: Double? = null,
+    onDispatchWeeklyPayout: (String, Double) -> Unit = { _, _ -> },
+    onCopyText: (String, String) -> Unit = { _, _ -> },
+    onDismissSettlementMessage: () -> Unit = {},
+    techBuilderState: GoogleTechBuilderUiState = GoogleTechBuilderUiState(),
+    onUpdateTechPrompt: (String) -> Unit = {},
+    onBuildGoogleTech: (String) -> Unit = {},
+    onSyncTechPlanToBridge: (GoogleTechBuildPlan) -> Unit = {},
+    onDismissTechError: () -> Unit = {},
+    onRunBackgroundCheck: () -> Unit = {},
+    onToggleBackgroundMonitor: (Boolean) -> Unit = {},
+    onNavigateRoute: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
     var bridgeUrlInput by remember(state.bridgeBaseUrl) { mutableStateOf(state.bridgeBaseUrl) }
     val presets = remember { AnikaGoogleBridgeUiState.endpointPresets() }
     val currencyFmt = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    var selectedSection by remember { mutableStateOf(IntegratedDashboardSection.ALL) }
+    val frontendModules = remember { GoogleTechBuilderUiState.defaultFrontendModules() }
+
+    val showTechBuilder = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.TECH_BUILDER
+    val showProductsCheck = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.PRODUCTS_CHECK
+    val showFrontendBuild = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.FRONTEND_BUILD
+    val showBridgeAudit = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.BRIDGE_AUDIT
 
     LazyColumn(
         modifier = modifier
@@ -97,6 +132,66 @@ fun GoogleBridgeScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item(key = "integrated_dashboard_header") {
+            IntegratedDashboardHeaderStrip(
+                selectedSection = selectedSection,
+                onSelectSection = { selectedSection = it },
+                bgReport = techBuilderState.backgroundReport,
+                hasActivePlan = techBuilderState.activePlan != null,
+                frontendModuleCount = frontendModules.size,
+            )
+        }
+
+        if (showTechBuilder) {
+            item(key = "google_tech_builder") {
+                GoogleTechBuilderCard(
+                    state = techBuilderState,
+                    onPromptChange = onUpdateTechPrompt,
+                    onBuildTechnology = onBuildGoogleTech,
+                    onSyncPlanToCloud = onSyncTechPlanToBridge,
+                    onCopyText = onCopyText,
+                    onDismissError = onDismissTechError,
+                )
+            }
+        }
+
+        if (showProductsCheck) {
+            item(key = "google_products_bg_check") {
+                GoogleProductsBackgroundCheckCard(
+                    report = techBuilderState.backgroundReport,
+                    isChecking = techBuilderState.isCheckingBackground,
+                    autoMonitorEnabled = techBuilderState.autoBackgroundMonitorEnabled,
+                    onRunBackgroundCheck = onRunBackgroundCheck,
+                    onToggleAutoMonitor = onToggleBackgroundMonitor,
+                )
+            }
+        }
+
+        if (showFrontendBuild) {
+            item(key = "anika_frontend_build") {
+                AnikaFrontendBuildCard(
+                    modules = frontendModules,
+                    isBusy = state.isBusy,
+                    onOpenFrontendRoute = onNavigateRoute,
+                    onQuickWorkspaceAction = onRunConnectorAction,
+                )
+            }
+        }
+
+        if (showBridgeAudit) {
+            item(key = "google_weekly_settlement") {
+                GoogleWeeklySettlementCard(
+                    config = googlePartnershipConfig,
+                    ethPriceUsd = ethPriceUsd,
+                    isDispatching = googleSettlementState.isDispatching,
+                    lastMessage = googleSettlementState.lastMessage,
+                    onDispatchPayout = onDispatchWeeklyPayout,
+                    onCopyText = onCopyText,
+                    onDismissMessage = onDismissSettlementMessage,
+                )
+            }
+        }
+
         item(key = "bridge_hero") {
             Surface(
                 shape = MaterialTheme.shapes.large,
