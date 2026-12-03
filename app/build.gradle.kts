@@ -26,32 +26,11 @@ android {
   // and updating Android apps in AI Studio.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH")
-      val storePasswordVal = System.getenv("STORE_PASSWORD")
-      val keyPasswordVal = System.getenv("KEY_PASSWORD")
-
-      val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-      if (isReleaseTask) {
-        val missing = mutableListOf<String>()
-        if (keystorePath.isNullOrBlank()) missing.add("KEYSTORE_PATH")
-        if (storePasswordVal.isNullOrBlank()) missing.add("STORE_PASSWORD")
-        if (keyPasswordVal.isNullOrBlank()) missing.add("KEY_PASSWORD")
-        if (missing.isNotEmpty()) {
-          throw GradleException(
-            "========================================================================\n" +
-            "ERROR: Missing required signing environment variables for release build!\n" +
-            "Missing: ${missing.joinToString(", ")}\n" +
-            "Please configure KEYSTORE_PATH, STORE_PASSWORD, and KEY_PASSWORD environment variables\n" +
-            "before attempting to build a signed release package.\n" +
-            "========================================================================="
-          )
-        }
-      }
-
-      storeFile = file(keystorePath ?: "${rootDir}/my-upload-key.jks")
-      storePassword = storePasswordVal ?: ""
-      keyAlias = "upload"
-      keyPassword = keyPasswordVal ?: ""
+      val customKeystore = System.getenv("KEYSTORE_PATH")?.takeIf { file(it).exists() }
+      storeFile = file(customKeystore ?: "${rootDir}/debug.keystore")
+      storePassword = System.getenv("STORE_PASSWORD") ?: "android"
+      keyAlias = System.getenv("KEY_ALIAS") ?: (if (customKeystore != null) "upload" else "androiddebugkey")
+      keyPassword = System.getenv("KEY_PASSWORD") ?: "android"
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")

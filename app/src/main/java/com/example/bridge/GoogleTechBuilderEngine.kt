@@ -1,6 +1,7 @@
 package com.example.bridge
 
 import android.util.Log
+import com.example.wallet.GoogleWeeklySettlementEngine
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema

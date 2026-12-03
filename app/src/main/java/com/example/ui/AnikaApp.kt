@@ -227,6 +227,7 @@ fun AnikaApp(
     val googleBridgeState by viewModel.googleBridgeState.collectAsStateWithLifecycle()
     val googlePartnershipConfig by viewModel.googlePartnershipConfig.collectAsStateWithLifecycle()
     val googleSettlementState by viewModel.googleSettlementState.collectAsStateWithLifecycle()
+    val googleTechBuilderState by viewModel.googleTechBuilderState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
     val context = LocalContext.current
@@ -969,6 +970,31 @@ fun AnikaApp(
                                     viewModel.notifyMessage("Copied $label")
                                 },
                                 onDismissSettlementMessage = viewModel::dismissGoogleSettlementMessage,
+                                techBuilderState = googleTechBuilderState,
+                                onUpdateTechPrompt = viewModel::updateGoogleTechPrompt,
+                                onBuildGoogleTech = viewModel::buildGoogleTechnologyWithGemini,
+                                onSyncTechPlanToBridge = { plan ->
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.syncGoogleTechPlanToBridge(tok, plan)
+                                    }
+                                },
+                                onDismissTechError = viewModel::dismissGoogleTechError,
+                                onRunBackgroundCheck = {
+                                    scope.launch {
+                                        val tok = GoogleAuthManager.fetchIdToken(firebaseAuth)
+                                        viewModel.runGoogleProductsBackgroundCheck(
+                                            context = context,
+                                            isSignedIn = authenticatedUser != null,
+                                            userEmail = authenticatedUser?.email,
+                                            firebaseIdToken = tok,
+                                        )
+                                    }
+                                },
+                                onToggleBackgroundMonitor = { enabled ->
+                                    viewModel.toggleGoogleBackgroundMonitor(context, enabled)
+                                },
+                                onNavigateRoute = navigateToRoute,
                             )
                         }
 
