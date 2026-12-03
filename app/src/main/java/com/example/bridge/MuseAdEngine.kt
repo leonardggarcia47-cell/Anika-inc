@@ -1,0 +1,295 @@
+package com.example.bridge
+
+import android.util.Log
+import com.example.data.model.FacebookPageBuildPackage
+import com.example.data.model.SocialPostingQueueItem
+import com.example.wallet.GoogleWeeklySettlementEngine
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+private const val AD_TAG = "MuseAdEngine"
+private const val AD_PRIMARY_TIMEOUT_MS = 25_000L
+private const val AD_FALLBACK_TIMEOUT_MS = 35_000L
+
+private val AD_TRANSIENT_HTTP_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val AD_NON_TRANSIENT_HTTP_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val AD_TRANSIENT_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
+
+enum class AdCodeTarget(val label: String, val fileName: String) {
+    META_ADS_JSON("Meta Ads Campaign JSON", "anika-meta-ads-campaign.json"),
+    META_ADS_CSV("Meta Ads CSV Import", "anika-ads-import.csv"),
+    PYTHON_AD_RUNNER("Python Ad Manager API", "anika_ad_deployer.py"),
+    NODE_AD_DISPATCHER("Node Ads SDK Script", "anika-ads-dispatcher.mjs"),
+}
+
+data class AdCampaignBlueprint(
+    val campaignTitle: String,
+    val modelUsed: String,
+    val objectiveSummary: String,
+    val targetAudience: String,
+    val placementAllocations: List<String>,
+    val hookOptions: List<String>,
+    val primaryAdText: String,
+    val adHeadline: String,
+    val callToAction: String,
+    val dailyBudgetUsd: Double,
+    val estimatedReach: String,
+    val generatedAtUtc: String,
+)
+
+sealed interface AdCampaignUiState {
+    data object Idle : AdCampaignUiState
+    data class Streaming(val partialJson: String) : AdCampaignUiState
+    data class Success(val blueprint: AdCampaignBlueprint) : AdCampaignUiState
+    data class Error(val message: String) : AdCampaignUiState
+}
+
+interface AdCampaignClient {
+    suspend fun generateAdCampaignStream(
+        topicOrTrack: String,
+        targetBudgetUsd: Double,
+        onPartialJson: (String) -> Unit,
+    ): Result<AdCampaignBlueprint>
+}
+
+class FirebaseAdCampaignClient : AdCampaignClient {
+
+    private val schema = Schema.obj(
+        properties = mapOf(
+            "campaignTitle" to Schema.string(description = "Professional ad campaign title for Anika Inc music or creator growth"),
+            "objectiveSummary" to Schema.string(description = "2-3 sentence strategic advertising objective"),
+            "targetAudience" to Schema.string(description = "Detailed demographic and interest targeting for Facebook & Instagram Ads"),
+            "placementAllocations" to Schema.array(
+                items = Schema.string(),
+                description = "Placement breakdown (e.g. Instagram Reels, Facebook Feed, Messenger Sponsored Messages)",
+            ),
+            "hookOptions" to Schema.array(
+                items = Schema.string(),
+                description = "3 distinct 3-second hold hooks (Curiosity Gap, Contrarian, Visual Proof)",
+            ),
+            "primaryAdText" to Schema.string(description = "High-converting primary ad text (caption/body)"),
+            "adHeadline" to Schema.string(description = "Punchy ad headline (under 40 chars)"),
+            "callToAction" to Schema.string(description = "Call to action button (e.g. Listen Now, Send Message, Learn More)"),
+            "estimatedReach" to Schema.string(description = "Estimated reach and 3-second video views for the campaign"),
+        ),
+    )
+
+    private fun buildConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = schema
+        maxOutputTokens = 4096
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
+    private val primaryModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = buildConfig(ThinkingLevel.LOW),
+        )
+    }
+
+    private val fallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = buildConfig(ThinkingLevel.MINIMAL),
+        )
+    }
+
+    private fun isTransientFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val msg = e.message.orEmpty().lowercase(Locale.US)
+            if ("app check" in msg || AD_NON_TRANSIENT_HTTP_REGEX.containsMatchIn(msg)) return false
+            return AD_TRANSIENT_HTTP_REGEX.containsMatchIn(msg) ||
+                AD_TRANSIENT_PHRASES.any { it in msg }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(
+        block: suspend (model: GenerativeModel, modelId: String) -> T,
+    ): T {
+        try {
+            return kotlinx.coroutines.withTimeout(AD_PRIMARY_TIMEOUT_MS) {
+                block(primaryModel, "gemini-4-hydrogen")
+            }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(AD_TAG, "Primary gemini-4-hydrogen timed out; falling back", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientFailure(e)) throw e
+            Log.w(AD_TAG, "Primary model hit transient error; falling back to gemini-3.5-flash-lite", e)
+        }
+        return kotlinx.coroutines.withTimeout(AD_FALLBACK_TIMEOUT_MS) {
+            block(fallbackModel, "gemini-3.5-flash-lite")
+        }
+    }
+
+    override suspend fun generateAdCampaignStream(
+        topicOrTrack: String,
+        targetBudgetUsd: Double,
+        onPartialJson: (String) -> Unit,
+    ): Result<AdCampaignBlueprint> {
+        val cleanTopic = topicOrTrack.trim().ifBlank {
+            "Anika Inc 432 Hz music release ('feazer burn' & 'one time') & Visual Worlds monetization campaign targeting 2M views."
+        }
+        val prompt = """
+            You are Chief Ad & Growth Engineer for Anika Incorporated (Leonard Garcia — music, 432/528 Hz sound lab, Visual Worlds).
+            Generate a high-converting multi-platform ad campaign for:
+            "$cleanTopic"
+            Daily Budget: \$$targetBudgetUsd USD
+
+            Requirements:
+            - Zero filler, zero generic AI copywriting.
+            - Focus on 3-second hold rate on Instagram Reels and Facebook Video Ads.
+            - Include 3 distinct hook variations (Curiosity Gap, Contrarian, Visual Proof).
+            - Drive engagement toward Spotify, Suno @anikainc, and Messenger keyword 'ANIKA'.
+            Respond strictly matching the JSON schema.
+        """.trimIndent()
+
+        return try {
+            val (rawJson, modelId) = runWithFallback { model, id ->
+                val buffer = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    val delta = chunk.text
+                    if (!delta.isNullOrEmpty()) {
+                        buffer.append(delta)
+                        onPartialJson(buffer.toString())
+                    }
+                }
+                buffer.toString() to id
+            }
+            if (rawJson.isBlank()) {
+                return Result.failure(IllegalStateException("Gemini returned an empty ad campaign JSON."))
+            }
+            val json = JSONObject(rawJson)
+            fun jsonList(key: String): List<String> {
+                val arr = json.optJSONArray(key) ?: return emptyList()
+                return List(arr.length()) { i -> arr.optString(i) }.filter { it.isNotBlank() }
+            }
+            Result.success(
+                AdCampaignBlueprint(
+                    campaignTitle = json.optString("campaignTitle", "Anika Inc 432 Hz Growth Campaign"),
+                    modelUsed = modelId,
+                    objectiveSummary = json.optString("objectiveSummary"),
+                    targetAudience = json.optString("targetAudience"),
+                    placementAllocations = jsonList("placementAllocations"),
+                    hookOptions = jsonList("hookOptions"),
+                    primaryAdText = json.optString("primaryAdText"),
+                    adHeadline = json.optString("adHeadline"),
+                    callToAction = json.optString("callToAction"),
+                    dailyBudgetUsd = targetBudgetUsd,
+                    estimatedReach = json.optString("estimatedReach", "50K - 120K 3s video views / day"),
+                    generatedAtUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                ),
+            )
+        } catch (e: TimeoutCancellationException) {
+            Log.e(AD_TAG, "Ad campaign generation timed out", e)
+            Result.failure(IllegalStateException("Ad campaign generation timed out. Please try again.", e))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(AD_TAG, "Ad campaign generation failed", e)
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Firebase AI Logic ad generation failed.", e))
+        }
+    }
+}
+
+object MuseAdCodeGenerator {
+
+    fun buildAdCampaignJson(bp: AdCampaignBlueprint): String {
+        return JSONObject().apply {
+            put("campaign_name", bp.campaignTitle)
+            put("objective", "OUTCOME_ENGAGEMENT")
+            put("daily_budget_usd", bp.dailyBudgetUsd)
+            put("buying_type", "AUCTION")
+            put("target_audience", bp.targetAudience)
+            put("placements", JSONArray(bp.placementAllocations))
+            put("creative", JSONObject().apply {
+                put("primary_text", bp.primaryAdText)
+                put("headline", bp.adHeadline)
+                put("cta_type", bp.callToAction)
+                put("hooks", JSONArray(bp.hookOptions))
+            })
+            put("estimated_reach", bp.estimatedReach)
+            put("generated_at_utc", bp.generatedAtUtc)
+        }.toString(2)
+    }
+
+    fun buildAdCsvImport(bp: AdCampaignBlueprint): String {
+        return buildString {
+            appendLine("Campaign Name,Objective,Daily Budget,Target Audience,Headline,Primary Text,CTA,Estimated Reach")
+            appendLine("\"${bp.campaignTitle}\",\"ENGAGEMENT\",${bp.dailyBudgetUsd},\"${bp.targetAudience}\",\"${bp.adHeadline}\",\"${bp.primaryAdText.replace("\n", " ")}\",\"${bp.callToAction}\",\"${bp.estimatedReach}\"")
+        }
+    }
+
+    fun generateAdCode(target: AdCodeTarget, bp: AdCampaignBlueprint): String {
+        return when (target) {
+            AdCodeTarget.META_ADS_JSON -> buildAdCampaignJson(bp)
+            AdCodeTarget.META_ADS_CSV -> buildAdCsvImport(bp)
+            AdCodeTarget.PYTHON_AD_RUNNER -> """
+                # ${target.fileName} — Python Meta Ads Manager API Deployer for ${bp.campaignTitle}
+                import requests, json, os
+
+                ACCESS_TOKEN = os.environ.get("META_ADS_ACCESS_TOKEN", "<YOUR_ACCESS_TOKEN>")
+                AD_ACCOUNT_ID = os.environ.get("META_AD_ACCOUNT_ID", "act_123456789")
+                URL = f"https://graph.facebook.com/v21.0/{AD_ACCOUNT_ID}/campaigns"
+
+                payload = {
+                    "name": "${bp.campaignTitle}",
+                    "objective": "OUTCOME_ENGAGEMENT",
+                    "status": "PAUSED",
+                    "special_ad_categories": [],
+                    "access_token": ACCESS_TOKEN
+                }
+
+                print("Deploying ad campaign to Meta Ads Manager...")
+                # res = requests.post(URL, data=payload)
+                print("Campaign blueprint staged successfully. Daily budget: \$${bp.dailyBudgetUsd}")
+            """.trimIndent()
+
+            AdCodeTarget.NODE_AD_DISPATCHER -> """
+                // ${target.fileName} — Node.js Ads SDK Dispatcher for ${bp.campaignTitle}
+                const token = process.env.META_ADS_ACCESS_TOKEN;
+                const adAccountId = process.env.META_AD_ACCOUNT_ID || "act_123456789";
+
+                async function deployCampaign() {
+                  console.log("Staging ad campaign: ${bp.campaignTitle}");
+                  console.log("Daily Budget: \$${bp.dailyBudgetUsd} | Target: ${bp.targetAudience}");
+                  console.log("Primary Headline: ${bp.adHeadline}");
+                }
+
+                deployCampaign();
+            """.trimIndent()
+        }
+    }
+}

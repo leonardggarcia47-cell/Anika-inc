@@ -39,11 +39,15 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -177,6 +181,7 @@ fun IdentityHeroCard(
     onCopyEns: () -> Unit,
     onOpenQrCard: () -> Unit,
     onShareProfile: () -> Unit,
+    onOpenEditProfile: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -309,6 +314,18 @@ fun IdentityHeroCard(
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        IconButton(
+                            onClick = onOpenEditProfile,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("edit_profile_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "Edit Anika Inc profile",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
 
@@ -320,7 +337,80 @@ fun IdentityHeroCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                var showCompanyDetails by remember { mutableStateOf(false) }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, brand.cyan.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showCompanyDetails = !showCompanyDetails },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "The Company: Anika Inc • Leonard Garcia",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = brand.cyan,
+                            )
+                            Text(
+                                text = if (showCompanyDetails) "Hide" else "Inspect Profile",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = brand.cyan,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        if (showCompanyDetails) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text("What Anika Inc is:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.emerald)
+                            Text(profile.whatAnikaIs, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("The music:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.violet)
+                            Text(profile.musicCatalogSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("The platform — Anika Nexus:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.cyan)
+                            Text(profile.platformSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("On-chain record:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.emerald)
+                            Text(profile.onchainRecordSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("Channels:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.violet)
+                            Text(profile.channels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("Contact line:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.cyan)
+                            Text(profile.contactLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = onOpenEditProfile,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("inspect_edit_profile_btn"),
+                            ) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Edit the Anika Inc profile")
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

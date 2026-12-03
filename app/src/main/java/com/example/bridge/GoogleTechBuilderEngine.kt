@@ -91,7 +91,14 @@ data class GoogleTechBuilderUiState(
                 title = "Google × Anika Dashboard",
                 route = "google_bridge",
                 stackSummary = "Compose M3 • App Check • CloudBridgeClient",
-                buildStatus = "ACTIVE BUILD v85.0",
+                buildStatus = "ACTIVE BUILD v86.0",
+            ),
+            FrontendBuildModuleItem(
+                id = "marketplace_ui",
+                title = "Anika Marketplace & Posted Products",
+                route = "online_checkout",
+                stackSummary = "Posted Catalog • Hub Sync • IP LTV",
+                buildStatus = "COMPILED & LINKED",
             ),
             FrontendBuildModuleItem(
                 id = "worlds_ip_ui",
@@ -120,6 +127,13 @@ data class GoogleTechBuilderUiState(
                 route = "predictive_ai",
                 stackSummary = "Firebase.ai • gemini-3.8-flash",
                 buildStatus = "COMPILED & LINKED",
+            ),
+            FrontendBuildModuleItem(
+                id = "engineering_lab_ui",
+                title = "Anika Build & Hardware Forge",
+                route = "engineering_lab",
+                stackSummary = "AI Agent Architect • 7-Stage CI • BOM Workbench",
+                buildStatus = "ACTIVE BUILD v86.0",
             ),
         )
     }

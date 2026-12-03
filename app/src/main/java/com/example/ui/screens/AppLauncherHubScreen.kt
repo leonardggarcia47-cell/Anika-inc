@@ -18,8 +18,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
@@ -75,7 +77,7 @@ fun AppLauncherHubScreen(
             id = "agent_trading",
             title = "Agent Trading",
             subtitle = "24/7 Autonomous Bot",
-            icon = Icons.Filled.TrendingUp,
+            icon = Icons.AutoMirrored.Filled.TrendingUp,
             route = "agent_trading",
             isHot = true,
         ),
@@ -89,8 +91,8 @@ fun AppLauncherHubScreen(
         ),
         BuiltInAppItem(
             id = "online_checkout",
-            title = "Online Buying",
-            subtitle = "Cart, Base Pay & Stores",
+            title = "Marketplace",
+            subtitle = "Posted Products & Base Pay",
             icon = Icons.Filled.ShoppingCart,
             route = "online_checkout",
             isHot = true,
@@ -151,6 +153,14 @@ fun AppLauncherHubScreen(
             subtitle = "Workspace & Domain Sync",
             icon = Icons.Filled.Hub,
             route = "google_bridge",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "engineering_lab",
+            title = "Build Forge",
+            subtitle = "AI Agents, SWE & Hardware",
+            icon = Icons.Filled.Build,
+            route = "engineering_lab",
             isHot = true,
         ),
     )

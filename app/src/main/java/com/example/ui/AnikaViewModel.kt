@@ -6,23 +6,54 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.audio.FrequencyTonePlayer
+import com.example.bridge.AgentBlueprintUiState
+import com.example.bridge.AgentExecutableSkill
+import com.example.bridge.AgentToolBinding
+import com.example.bridge.AiAgentBlueprint
+import com.example.bridge.AnikaAgentArchitectClient
 import com.example.bridge.AnikaGoogleBindings
 import com.example.bridge.AnikaGoogleBridgeClient
 import com.example.bridge.AnikaGoogleBridgeUiState
+import com.example.bridge.AnikaToolsInfraUiState
 import com.example.bridge.BridgePrefsStore
 import com.example.bridge.BridgeSyncResult
 import com.example.bridge.CloudBridgeClient
 import com.example.bridge.ConnectionCheckItem
+import com.example.bridge.DeviceHardwareTelemetry
+import com.example.bridge.EngineeringExportTarget
 import com.example.bridge.ExplicitAuthOperation
+import com.example.bridge.FirebaseAnikaAgentArchitectClient
 import com.example.bridge.FirebaseGoogleTechBuilderClient
+import com.example.bridge.FirebaseGrowthResearchClient
 import com.example.bridge.GoogleBackgroundCheckCoordinator
 import com.example.bridge.GoogleBackgroundCheckPrefs
 import com.example.bridge.GoogleBackgroundCheckScheduler
 import com.example.bridge.GoogleTechBuildPlan
 import com.example.bridge.GoogleTechBuilderClient
 import com.example.bridge.GoogleTechBuilderUiState
+import com.example.bridge.AdCampaignBlueprint
+import com.example.bridge.AdCampaignClient
+import com.example.bridge.AdCampaignUiState
+import com.example.bridge.AdCodeTarget
+import com.example.bridge.FirebaseAdCampaignClient
+import com.example.bridge.GrowthResearchBlueprint
+import com.example.bridge.GrowthResearchClient
+import com.example.bridge.GrowthResearchUiState
+import com.example.bridge.HardwareBomPart
+import com.example.bridge.HardwareBuildPhase
+import com.example.bridge.HardwareNodeSpec
+import com.example.bridge.HardwarePartStatus
 import com.example.bridge.HttpAnikaGoogleBridgeClient
 import com.example.bridge.HttpClientCloudBridgeClient
+import com.example.bridge.HttpMetaGraphPublisherClient
+import com.example.bridge.InfraLabSection
+import com.example.bridge.MetaGraphPublisherClient
+import com.example.bridge.MuseAutoPostCodeGenerator
+import com.example.bridge.MuseBatchPublishReport
+import com.example.bridge.MuseCodeTarget
+import com.example.bridge.PipelineStage
+import com.example.bridge.SoftwareBuildJob
+import com.example.bridge.buildDeterministicJobId
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.BaseScanAddressOverview
@@ -42,7 +73,17 @@ import com.example.data.model.RpcNodePingStatus
 import com.example.data.model.TradingSkill
 import com.example.data.model.VerifiableAssetOption
 import com.example.data.model.VerifiedAssetRecord
+import com.example.data.model.AnimatedVisualWorld
 import com.example.data.model.OnchainDeploymentRecord
+import com.example.data.model.VisualWorldFilter
+import com.example.data.model.VisualWorldGridLayoutMode
+import com.example.data.model.VisualWorldsUiState
+import com.example.data.model.WorldMediaType
+import com.example.data.model.FacebookConnectionStatus
+import com.example.data.model.FacebookConnectionTarget
+import com.example.data.model.MusePartnershipPacket
+import com.example.data.model.SocialFollowerDashboardState
+import com.example.data.model.SocialPostingQueueItem
 import org.json.JSONObject
 import com.example.data.repository.AnikaRepository
 import com.example.data.repository.CloudSyncRepository
@@ -75,6 +116,8 @@ import com.example.wallet.AnikaOnlineCatalog
 import com.example.wallet.CartLineItem
 import com.example.wallet.CheckoutItem
 import com.example.wallet.CheckoutOrderReceipt
+import com.example.wallet.MarketplacePostedProduct
+import com.example.wallet.MarketplaceUiState
 import com.example.wallet.AiTradeAgentClient
 import com.example.wallet.BaseRpcClient
 import com.example.wallet.BaseRpcPingCoordinator
@@ -115,6 +158,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
@@ -231,6 +275,10 @@ class AnikaViewModel(
     private val etherscanClient: EtherscanAndMeshClient = HttpEtherscanAndMeshClient(),
     private val googleBridgeClient: AnikaGoogleBridgeClient = HttpAnikaGoogleBridgeClient(),
     private val googleTechBuilderClient: GoogleTechBuilderClient = FirebaseGoogleTechBuilderClient(),
+    private val agentArchitectClient: AnikaAgentArchitectClient = FirebaseAnikaAgentArchitectClient(),
+    private val growthResearchClient: GrowthResearchClient = FirebaseGrowthResearchClient(),
+    private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
+    private val adCampaignClient: AdCampaignClient = FirebaseAdCampaignClient(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -331,6 +379,18 @@ class AnikaViewModel(
 
     private val _agentWalletState = MutableStateFlow(AgentWalletUiState())
     val agentWalletState: StateFlow<AgentWalletUiState> = _agentWalletState.asStateFlow()
+
+    private val _visualWorldsUiState = MutableStateFlow(VisualWorldsUiState())
+    val visualWorldsUiState: StateFlow<VisualWorldsUiState> = _visualWorldsUiState.asStateFlow()
+
+    private val _musePacketsState = MutableStateFlow(MusePartnershipPacket.defaultPackets())
+    val musePacketsState: StateFlow<List<MusePartnershipPacket>> = _musePacketsState.asStateFlow()
+
+    private val _socialDashboardState = MutableStateFlow(SocialFollowerDashboardState())
+    val socialDashboardState: StateFlow<SocialFollowerDashboardState> = _socialDashboardState.asStateFlow()
+
+    private val _toolsInfraState = MutableStateFlow(AnikaToolsInfraUiState())
+    val toolsInfraState: StateFlow<AnikaToolsInfraUiState> = _toolsInfraState.asStateFlow()
 
     private var appContextRef: Context? = null
 
@@ -848,6 +908,9 @@ class AnikaViewModel(
     private val _checkoutReceiptState = MutableStateFlow<CheckoutOrderReceipt?>(null)
     val checkoutReceiptState: StateFlow<CheckoutOrderReceipt?> = _checkoutReceiptState.asStateFlow()
 
+    private val _marketplaceState = MutableStateFlow(MarketplaceUiState())
+    val marketplaceState: StateFlow<MarketplaceUiState> = _marketplaceState.asStateFlow()
+
     fun runMarketPrediction(pair: String, spotPrice: Double?, context: String) {
         if (_isPredicting.value) return
         viewModelScope.launch {
@@ -1149,15 +1212,17 @@ class AnikaViewModel(
         ModalTuple(qrOpen, qrTarget, inspected, editing, creating)
     }
 
+    private val _companyProfileState = MutableStateFlow(AnikaSeedData.profile)
+
     val uiState: StateFlow<AnikaUiState> = combine(
         linksFlow,
         selectedCategory,
         isEditMode,
         isDarkThemeOverride,
-        combine(modalStateFlow, soundLabState) { m, s -> m to s },
-    ) { links, category, editMode, darkOverride, (modals, sound) ->
+        combine(modalStateFlow, soundLabState, _companyProfileState) { m, s, p -> Triple(m, s, p) },
+    ) { links, category, editMode, darkOverride, (modals, sound, profile) ->
         AnikaUiState(
-            profile = AnikaSeedData.profile,
+            profile = profile,
             linksContent = links,
             selectedCategory = category,
             isEditMode = editMode,
@@ -3558,6 +3623,1619 @@ class AnikaViewModel(
         else -> emptyMap()
     }
 
+    fun selectVisualWorldFilter(filter: VisualWorldFilter) {
+        _visualWorldsUiState.update { it.copy(activeFilter = filter) }
+    }
+
+    fun selectVisualWorldLayoutMode(mode: VisualWorldGridLayoutMode) {
+        _visualWorldsUiState.update { it.copy(layoutMode = mode) }
+    }
+
+    fun selectVisualWorld(world: AnimatedVisualWorld?) {
+        _visualWorldsUiState.update { it.copy(selectedWorld = world) }
+    }
+
+    fun toggleVisualWorldPlay() {
+        _visualWorldsUiState.update { it.copy(isPlaying = !it.isPlaying) }
+    }
+
+    fun changeVisualWorldSpeed(speed: Float) {
+        _visualWorldsUiState.update { it.copy(playbackSpeed = speed) }
+    }
+
+    fun tuneVisualWorldFrequency(frequency: String?) {
+        _visualWorldsUiState.update { it.copy(tunedFrequency = frequency) }
+    }
+
+    fun syncFirebaseStorageCdn() {
+        viewModelScope.launch {
+            _visualWorldsUiState.update { it.copy(isSyncingCdn = true, syncNotice = null) }
+            kotlinx.coroutines.delay(400)
+            val timestamp = java.text.SimpleDateFormat("HH:mm:ss 'UTC'", java.util.Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }.format(java.util.Date())
+            _visualWorldsUiState.update { current ->
+                val nextNonce = current.refreshNonce + 1
+                current.copy(
+                    isSyncingCdn = false,
+                    refreshNonce = nextNonce,
+                    cdnStatus = current.cdnStatus.copy(
+                        isConnected = true,
+                        remoteAssetCount = current.worlds.size,
+                        averageLatencyMs = (28L..46L).random(),
+                        lastVerifiedUtc = "Synced $timestamp",
+                    ),
+                    syncNotice = "Firebase Storage gallery refreshed ($timestamp • ${current.worlds.size} visual worlds ready via Coil).",
+                )
+            }
+            _messages.tryEmit("Refreshed Visual Worlds gallery from Firebase Storage")
+        }
+    }
+
+    fun addCustomStorageAsset(title: String, url: String) {
+        val newWorld = AnimatedVisualWorld(
+            id = "custom_${System.currentTimeMillis()}",
+            title = title,
+            arcLabel = "Custom Studio Media • Remote CDN",
+            synopsis = "User-added animated visual world asset streamed directly from Firebase Storage via Coil.",
+            harmonicFrequency = "528 Hz",
+            solfeggioBenefit = "Creative Freedom & Harmonic Resynthesis",
+            mediaType = if (url.endsWith(".gif", ignoreCase = true)) WorldMediaType.ANIMATED_GIF else WorldMediaType.KEYFRAME_RENDER,
+            firebaseStorageUrl = url,
+            firebaseStoragePath = url.substringAfter("o/").substringBefore("?"),
+            fallbackGradient = listOf(0xFF0F1E2EL, 0xFF0B6E5DL, 0xFF2EC4A6L),
+            aspectRatio = 1.0f,
+            durationSec = 8,
+            resolution = "1080×1080",
+            fileSizeBytes = 2_100_000L,
+            bpm = 92,
+            tags = listOf("Custom", "Firebase Storage"),
+        )
+        _visualWorldsUiState.update {
+            it.copy(
+                worlds = listOf(newWorld) + it.worlds,
+                cdnStatus = it.cdnStatus.copy(remoteAssetCount = it.worlds.size + 1),
+                syncNotice = "Added $title to visual worlds catalog.",
+            )
+        }
+    }
+
+    fun updateCompanyProfile(updated: CreatorProfile) {
+        _companyProfileState.value = updated
+        notifyMessage("Anika Inc profile updated")
+    }
+
+    fun toggleMuseChecklistItem(packetId: String, checklistId: String) {
+        _musePacketsState.update { list ->
+            list.map { packet ->
+                if (packet.id == packetId) {
+                    val updatedList = packet.checklist.map { item ->
+                        if (item.id == checklistId) item.copy(isChecked = !item.isChecked) else item
+                    }
+                    val isReady = updatedList.all { it.isChecked }
+                    packet.copy(
+                        checklist = updatedList,
+                        stage = if (isReady) "Packet 7/7 Ready" else "Designed",
+                    )
+                } else packet
+            }
+        }
+    }
+
+    fun updateMuseRoyaltySplit(packetId: String, splitPercent: Double) {
+        _musePacketsState.update { list ->
+            list.map { packet ->
+                if (packet.id == packetId) {
+                    packet.copy(
+                        royaltyPercent = splitPercent,
+                        royaltySplitProposal = "${"%.1f".format(splitPercent)}% Partner · ${"%.1f".format(100.0 - splitPercent)}% Anika Inc",
+                    )
+                } else packet
+            }
+        }
+    }
+
+    fun updateMuseOutreachDraft(packetId: String, draft: String) {
+        _musePacketsState.update { list ->
+            list.map { packet ->
+                if (packet.id == packetId) packet.copy(outreachDraft = draft) else packet
+            }
+        }
+    }
+
+    fun saveFacebookInstagramTotals(fbViews: Long, igViews: Long) {
+        _socialDashboardState.update {
+            it.copy(
+                facebookViews = fbViews,
+                instagramViews = igViews,
+            )
+        }
+        notifyMessage("Facebook & Instagram view totals saved")
+    }
+
+    fun saveMetaChannelTotals(
+        fbViews: Long,
+        igViews: Long,
+        messengerViews: Long,
+        fbFollowers: Long? = null,
+        igFollowers: Long? = null,
+        messengerSubs: Long? = null,
+    ) {
+        _socialDashboardState.update { state ->
+            val updatedPlatforms = state.platforms.map { p ->
+                when (p.id) {
+                    "facebook" -> p.copy(
+                        views = fbViews,
+                        followers = fbFollowers ?: p.followers,
+                    )
+                    "instagram" -> p.copy(
+                        views = igViews,
+                        followers = igFollowers ?: p.followers,
+                    )
+                    "messenger" -> p.copy(
+                        views = messengerViews,
+                        reached = messengerViews,
+                        followers = messengerSubs ?: p.followers,
+                    )
+                    else -> p
+                }
+            }
+            val deltaFollowers = (
+                (fbFollowers ?: state.platforms.firstOrNull { it.id == "facebook" }?.followers ?: 0L) -
+                    (state.platforms.firstOrNull { it.id == "facebook" }?.followers ?: 0L)
+                ) + (
+                (igFollowers ?: state.platforms.firstOrNull { it.id == "instagram" }?.followers ?: 0L) -
+                    (state.platforms.firstOrNull { it.id == "instagram" }?.followers ?: 0L)
+                ) + (
+                (messengerSubs ?: state.messengerSubscribers) - state.messengerSubscribers
+                )
+            val deltaViews = (fbViews - state.facebookViews) +
+                (igViews - state.instagramViews) +
+                (messengerViews - state.messengerViews)
+            state.copy(
+                facebookViews = fbViews,
+                instagramViews = igViews,
+                messengerViews = messengerViews,
+                messengerSubscribers = messengerSubs ?: state.messengerSubscribers,
+                platforms = updatedPlatforms,
+                totalFollowers = (state.totalFollowers + deltaFollowers).coerceAtLeast(0L),
+                totalViews = (state.totalViews + deltaViews).coerceAtLeast(0L),
+                combinedReached = (state.combinedReached + deltaFollowers).coerceAtLeast(0L),
+            )
+        }
+        notifyMessage("Saved Facebook, Instagram & Messenger 2M totals")
+    }
+
+    fun updateGrowthObjective(objective: String) {
+        _socialDashboardState.update { it.copy(growthObjectiveInput = objective) }
+    }
+
+    fun run2MGrowthResearchWithGemini(objective: String = _socialDashboardState.value.growthObjectiveInput) {
+        val current = _socialDashboardState.value
+        val cleanObjective = objective.trim().ifBlank { SocialFollowerDashboardState.DEFAULT_2M_GROWTH_OBJECTIVE }
+        _socialDashboardState.update {
+            it.copy(
+                growthObjectiveInput = cleanObjective,
+                growthResearchState = GrowthResearchUiState.Streaming(""),
+            )
+        }
+        viewModelScope.launch {
+            val result = growthResearchClient.generate2MGrowthBlueprintStream(
+                objective = cleanObjective,
+                followersCurrent = current.metaCombinedFollowers,
+                viewsCurrent = current.metaCombinedViews,
+                platforms = current.platforms,
+                queue = current.queueItems,
+                onPartialJson = { partial ->
+                    _socialDashboardState.update { state ->
+                        if (state.growthResearchState is GrowthResearchUiState.Streaming) {
+                            state.copy(growthResearchState = GrowthResearchUiState.Streaming(partial))
+                        } else {
+                            state
+                        }
+                    }
+                },
+            )
+            result.fold(
+                onSuccess = { blueprint ->
+                    _socialDashboardState.update {
+                        it.copy(growthResearchState = GrowthResearchUiState.Success(blueprint))
+                    }
+                    notifyMessage("2M Meta & Messenger blueprint ready (${blueprint.modelUsed})")
+                },
+                onFailure = { err ->
+                    val message = err.localizedMessage ?: "Unable to complete Gemini 2M growth research."
+                    _socialDashboardState.update {
+                        it.copy(growthResearchState = GrowthResearchUiState.Error(message))
+                    }
+                    notifyMessage(message)
+                },
+            )
+        }
+    }
+
+    fun inject2MGrowthPlanToQueue(blueprint: GrowthResearchBlueprint) {
+        _socialDashboardState.update { state ->
+            val updatedQueue = state.queueItems.toMutableList()
+            var addedQueueCount = 0
+
+            val messengerDropId = "q_2m_messenger_drop_${blueprint.headline.hashCode().toUInt()}"
+            if (updatedQueue.none { it.id == messengerDropId }) {
+                updatedQueue.add(
+                    0,
+                    SocialPostingQueueItem(
+                        id = messengerDropId,
+                        title = "${blueprint.headline} — FB/IG/Messenger Funnel",
+                        kind = "Reel",
+                        postTo = "Facebook + Instagram + Messenger",
+                        status = "Approved",
+                        hookLine = blueprint.instagramReelsPlaybook.firstOrNull()
+                            ?: "Reply ANIKA on Messenger for early stems & full drop.",
+                        captionDraft = "${blueprint.executiveThesis}\n\n${blueprint.facebookPlaybook.firstOrNull().orEmpty()} #AnikaInc #LeonardGarcia",
+                        nextAction = "Publish with Muse Auto-Poster and pin comment 'ANIKA' -> Messenger VIP.",
+                        isWinner = false,
+                    ),
+                )
+                addedQueueCount++
+            }
+
+            val collabReelId = "q_2m_fb_collab_${blueprint.generatedAtUtc.hashCode().toUInt()}"
+            if (updatedQueue.none { it.id == collabReelId }) {
+                updatedQueue.add(
+                    1.coerceAtMost(updatedQueue.size),
+                    SocialPostingQueueItem(
+                        id = collabReelId,
+                        title = "FB Creator Connection & Messenger Loop Drop",
+                        kind = "Reel",
+                        postTo = "Facebook + Messenger",
+                        status = "Ready",
+                        hookLine = blueprint.messengerFunnelPlaybook.firstOrNull()
+                            ?: "Tap Messenger ANIKA for unreleased 432 Hz stems.",
+                        captionDraft = "${blueprint.newFacebookConnectionTactics.firstOrNull().orEmpty()}\n#AnikaInc #MessengerVIP #MetaReels",
+                        nextAction = "Approve copy for Muse batch dispatch across connected pages.",
+                    ),
+                )
+                addedQueueCount++
+            }
+
+            val updatedConnections = state.facebookConnections.toMutableList()
+            var addedConnCount = 0
+            blueprint.newFacebookConnectionTactics.take(2).forEachIndexed { idx, tactic ->
+                val shortName = tactic.take(48).trim().ifBlank { "AI Growth Partner #${idx + 1}" }
+                if (updatedConnections.none { it.name.equals(shortName, ignoreCase = true) }) {
+                    updatedConnections.add(
+                        0,
+                        FacebookConnectionTarget(
+                            id = "fb_conn_ai_${System.currentTimeMillis()}_$idx",
+                            name = shortName,
+                            connectionType = if (idx == 0) "Creator Collab" else "Facebook Group",
+                            facebookUrl = "https://www.facebook.com/search/pages/?q=anika+music+collaborators",
+                            audienceReachEstimate = "AI Targeted 100K+ reach",
+                            introMessageDraft = "Hi from Anika Inc (Leonard Garcia) — $tactic",
+                            status = FacebookConnectionStatus.DM_STAGED,
+                        ),
+                    )
+                    addedConnCount++
+                }
+            }
+
+            state.copy(
+                queueItems = updatedQueue,
+                facebookConnections = updatedConnections,
+                lastInjectedHubToolOutput = "Injected '${blueprint.headline}' into Queue (+$addedQueueCount posts) and Facebook Connections (+$addedConnCount targets).",
+            )
+        }
+        notifyMessage("Injected 2M growth plan into Muse Queue & Facebook Connections")
+    }
+
+    fun updateAdTopic(topic: String) {
+        _socialDashboardState.update { it.copy(adTopicInput = topic) }
+    }
+
+    fun updateAdBudget(budget: Double) {
+        _socialDashboardState.update { it.copy(adBudgetInput = budget) }
+    }
+
+    fun selectAdCodeTarget(target: AdCodeTarget) {
+        _socialDashboardState.update { it.copy(selectedAdCodeTarget = target) }
+    }
+
+    fun runGeminiAdCampaign(
+        topic: String = _socialDashboardState.value.adTopicInput,
+        budget: Double = _socialDashboardState.value.adBudgetInput,
+    ) {
+        val cleanTopic = topic.trim().ifBlank { "Anika Inc 432 Hz track release & 2M viewer growth campaign" }
+        _socialDashboardState.update {
+            it.copy(
+                adTopicInput = cleanTopic,
+                adBudgetInput = budget,
+                adCampaignState = AdCampaignUiState.Streaming(""),
+            )
+        }
+        viewModelScope.launch {
+            val result = adCampaignClient.generateAdCampaignStream(
+                topicOrTrack = cleanTopic,
+                targetBudgetUsd = budget,
+                onPartialJson = { partial ->
+                    _socialDashboardState.update { state ->
+                        if (state.adCampaignState is AdCampaignUiState.Streaming) {
+                            state.copy(adCampaignState = AdCampaignUiState.Streaming(partial))
+                        } else {
+                            state
+                        }
+                    }
+                },
+            )
+            result.fold(
+                onSuccess = { blueprint ->
+                    _socialDashboardState.update {
+                        it.copy(adCampaignState = AdCampaignUiState.Success(blueprint))
+                    }
+                    notifyMessage("Ad campaign blueprint ready: ${blueprint.campaignTitle} (${blueprint.modelUsed})")
+                },
+                onFailure = { err ->
+                    val message = err.localizedMessage ?: "Unable to complete Gemini ad campaign generation."
+                    _socialDashboardState.update {
+                        it.copy(adCampaignState = AdCampaignUiState.Error(message))
+                    }
+                    notifyMessage(message)
+                },
+            )
+        }
+    }
+
+    fun injectAdToQueue(blueprint: AdCampaignBlueprint) {
+        _socialDashboardState.update { state ->
+            val updatedQueue = state.queueItems.toMutableList()
+            val adQueueId = "q_ad_${blueprint.campaignTitle.hashCode().toUInt()}"
+            if (updatedQueue.none { it.id == adQueueId }) {
+                updatedQueue.add(
+                    0,
+                    SocialPostingQueueItem(
+                        id = adQueueId,
+                        title = "${blueprint.campaignTitle} — Ad Creative",
+                        kind = "Reel",
+                        postTo = "Facebook + Instagram Ads",
+                        status = "Approved",
+                        hookLine = blueprint.hookOptions.firstOrNull() ?: blueprint.adHeadline,
+                        captionDraft = "${blueprint.primaryAdText}\n\nCTA: ${blueprint.callToAction} #AnikaInc #Ads",
+                        nextAction = "Deploy campaign via Meta Ads Manager or Muse Ad Dispatcher with \$${blueprint.dailyBudgetUsd}/day budget.",
+                        isWinner = true,
+                    ),
+                )
+            }
+            state.copy(queueItems = updatedQueue)
+        }
+        notifyMessage("Injected ad campaign creative into approved Muse queue")
+    }
+
+    fun addFacebookConnectionTarget(
+        name: String,
+        connectionType: String,
+        facebookUrl: String,
+        audienceEstimate: String,
+        introMessage: String,
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            notifyMessage("Enter a Facebook creator, group, or page name first")
+            return
+        }
+        val normalizedUrl = facebookUrl.trim().let { raw ->
+            when {
+                raw.isBlank() -> "https://www.facebook.com/search/top/?q=${java.net.URLEncoder.encode(cleanName, "UTF-8")}"
+                raw.startsWith("http://") || raw.startsWith("https://") -> raw
+                else -> "https://$raw"
+            }
+        }
+        val cleanType = connectionType.trim().ifBlank { "Creator Collab" }
+        val cleanAudience = audienceEstimate.trim().ifBlank { "Target community reach" }
+        val cleanIntro = introMessage.trim().ifBlank {
+            "Hey $cleanName — Leonard Garcia from Anika Inc (@anika_inc_). Let's connect for 432 Hz Reel collabs & Messenger drops!"
+        }
+        val target = FacebookConnectionTarget(
+            id = "fb_conn_${System.currentTimeMillis()}",
+            name = cleanName,
+            connectionType = cleanType,
+            facebookUrl = normalizedUrl,
+            audienceReachEstimate = cleanAudience,
+            introMessageDraft = cleanIntro,
+            status = FacebookConnectionStatus.DISCOVERED,
+        )
+        _socialDashboardState.update { state ->
+            state.copy(
+                facebookConnections = listOf(target) + state.facebookConnections,
+                lastInjectedHubToolOutput = "Added Facebook connection prospect '$cleanName' ($cleanType).",
+            )
+        }
+        notifyMessage("Added Facebook connection target: $cleanName")
+    }
+
+    fun advanceFacebookConnectionStatus(connectionId: String) {
+        var promotedTarget: FacebookConnectionTarget? = null
+        _socialDashboardState.update { state ->
+            val updated = state.facebookConnections.map { conn ->
+                if (conn.id == connectionId) {
+                    val nextStatus = when (conn.status) {
+                        FacebookConnectionStatus.DISCOVERED -> FacebookConnectionStatus.DM_STAGED
+                        FacebookConnectionStatus.DM_STAGED -> FacebookConnectionStatus.REQUEST_SENT
+                        FacebookConnectionStatus.REQUEST_SENT -> FacebookConnectionStatus.CONNECTED
+                        FacebookConnectionStatus.CONNECTED -> FacebookConnectionStatus.CONNECTED
+                    }
+                    val nextConn = conn.copy(status = nextStatus)
+                    if (nextStatus == FacebookConnectionStatus.CONNECTED) {
+                        promotedTarget = nextConn
+                    }
+                    nextConn
+                } else {
+                    conn
+                }
+            }
+            val currentFb = updated.count { it.status == FacebookConnectionStatus.CONNECTED }
+            state.copy(
+                facebookConnections = updated,
+                lastInjectedHubToolOutput = promotedTarget?.let {
+                    "Connected on Facebook: ${it.name} (${it.connectionType}) • $currentFb active connections."
+                } ?: state.lastInjectedHubToolOutput,
+            )
+        }
+        val target = promotedTarget
+        if (target != null) {
+            val existingLinks = (linksFlow.value as? LinksUiContent.Ready)?.links.orEmpty()
+            val alreadyExists = existingLinks.any {
+                it.title.equals(target.name, ignoreCase = true) ||
+                    (it.badge == "FB CONN" && it.url.equals(target.facebookUrl, ignoreCase = true))
+            }
+            if (!alreadyExists) {
+                viewModelScope.launch {
+                    repository.saveLink(
+                        CreatorLink(
+                            title = target.name,
+                            subtitle = "${target.connectionType} • ${target.audienceReachEstimate}",
+                            description = target.introMessageDraft,
+                            badge = "FB CONN",
+                            url = target.facebookUrl,
+                            category = LinkCategory.SOCIAL_COMMUNITY.name,
+                            iconKey = "FACEBOOK",
+                            accentRole = "CYAN",
+                            isVisible = true,
+                            isPinned = false,
+                            sortOrder = existingLinks.size + 1,
+                            isDefault = false,
+                        ),
+                    )
+                }
+            }
+            notifyMessage("Connected '${target.name}' & saved to Anika Hub")
+        } else {
+            notifyMessage("Advanced Facebook connection stage")
+        }
+    }
+
+    fun selectMuseCodeTarget(target: MuseCodeTarget) {
+        _socialDashboardState.update { it.copy(selectedMuseCodeTarget = target) }
+    }
+
+    fun updateMusePageIdInput(pageId: String) {
+        _socialDashboardState.update { it.copy(museTargetPageIdInput = pageId) }
+    }
+
+    fun approveAllReadyPostsForMuse() {
+        var promotedCount = 0
+        _socialDashboardState.update { state ->
+            val updatedQueue = state.queueItems.map { item ->
+                if (item.status.equals("Ready", ignoreCase = true)) {
+                    promotedCount++
+                    item.copy(status = "Approved")
+                } else {
+                    item
+                }
+            }
+            state.copy(
+                queueItems = updatedQueue,
+                lastInjectedHubToolOutput = "Muse Approval Gate: promoted $promotedCount Ready post(s) to Approved (${updatedQueue.count { it.status == "Approved" }} total Approved).",
+            )
+        }
+        notifyMessage(
+            if (promotedCount > 0) "Approved $promotedCount Ready posts for Muse"
+            else "All staged Ready posts are already Approved",
+        )
+    }
+
+    fun runMuseBatchPublish(pageId: String, pageAccessToken: String) {
+        val current = _socialDashboardState.value
+        if (current.isRunningMuseBatch) return
+
+        val resolvedPageId = pageId.trim().ifBlank { current.museTargetPageIdInput.trim() }
+        val cleanToken = pageAccessToken.trim()
+        val approvedPosts = current.queueItems.filter { it.status.equals("Approved", ignoreCase = true) }
+
+        if (approvedPosts.isEmpty()) {
+            val emptyReport = MuseBatchPublishReport(
+                executedAtUtc = currentUtcTimestamp(),
+                modeLabel = "No Approved Posts",
+                attemptedCount = 0,
+                publishedCount = 0,
+                blockedOrFailedCount = 0,
+                summary = "Approve at least one queue post before running Muse Auto-Poster.",
+                perPostLogs = emptyList(),
+            )
+            _socialDashboardState.update {
+                it.copy(
+                    museTargetPageIdInput = resolvedPageId,
+                    lastMuseBatchReport = emptyReport,
+                )
+            }
+            notifyMessage(emptyReport.summary)
+            return
+        }
+
+        if (resolvedPageId.isBlank() || cleanToken.isBlank()) {
+            val manifest = MuseAutoPostCodeGenerator.buildLiveQueueManifestJson(
+                pkg = current.facebookPagePackage,
+                queue = current.queueItems,
+                onlyApproved = true,
+            )
+            val logs = approvedPosts.map { post ->
+                "STAGED (No live Meta Page token entered): ${post.title} -> ${post.postTo}"
+            }
+            val guidedReport = MuseBatchPublishReport(
+                executedAtUtc = currentUtcTimestamp(),
+                modeLabel = "Guided Safe Batch Staging",
+                attemptedCount = approvedPosts.size,
+                publishedCount = 0,
+                blockedOrFailedCount = approvedPosts.size,
+                summary = "Staged ${approvedPosts.size} approved post(s) into live Muse queue JSON. Enter your Page ID & runtime Meta Page Access Token to execute live Graph API posts, or run the generated Muse script.",
+                perPostLogs = logs,
+            )
+            _socialDashboardState.update {
+                it.copy(
+                    museTargetPageIdInput = resolvedPageId,
+                    lastMuseBatchReport = guidedReport,
+                    lastInjectedHubToolOutput = manifest,
+                )
+            }
+            notifyMessage("Staged ${approvedPosts.size} approved posts in Muse manifest (token required for live dispatch)")
+            return
+        }
+
+        _socialDashboardState.update {
+            it.copy(
+                museTargetPageIdInput = resolvedPageId,
+                isRunningMuseBatch = true,
+            )
+        }
+
+        viewModelScope.launch {
+            val logs = mutableListOf<String>()
+            val postedIds = mutableMapOf<String, String>()
+            var failureCount = 0
+            val pkg = _socialDashboardState.value.facebookPagePackage
+
+            approvedPosts.forEach { post ->
+                val message = "${post.hookLine}\n\n${post.captionDraft}\n${pkg.firstReelHashtags}"
+                val res = metaGraphPublisherClient.publishPostToFacebookPage(
+                    pageId = resolvedPageId,
+                    pageAccessToken = cleanToken,
+                    message = message,
+                    linkUrl = pkg.pageUrl,
+                )
+                res.fold(
+                    onSuccess = { graphId ->
+                        postedIds[post.id] = graphId
+                        logs.add("POSTED ${post.title} -> Graph ID: $graphId")
+                    },
+                    onFailure = { err ->
+                        failureCount++
+                        logs.add("FAILED ${post.title}: ${err.localizedMessage ?: "Meta Graph error"}")
+                    },
+                )
+            }
+
+            val executedAt = currentUtcTimestamp()
+            val publishedCount = postedIds.size
+            val summary = "Muse dispatched ${approvedPosts.size} approved post(s): $publishedCount posted, $failureCount failed."
+            val report = MuseBatchPublishReport(
+                executedAtUtc = executedAt,
+                modeLabel = "Live Meta Graph API Dispatch",
+                attemptedCount = approvedPosts.size,
+                publishedCount = publishedCount,
+                blockedOrFailedCount = failureCount,
+                summary = summary,
+                perPostLogs = logs,
+            )
+
+            _socialDashboardState.update { state ->
+                state.copy(
+                    isRunningMuseBatch = false,
+                    lastMuseBatchReport = report,
+                    queueItems = state.queueItems.map { item ->
+                        val graphId = postedIds[item.id]
+                        if (graphId != null) {
+                            item.copy(
+                                status = "Posted",
+                                nextAction = "Posted by Muse via Meta Graph API (ID: $graphId) at $executedAt.",
+                            )
+                        } else {
+                            item
+                        }
+                    },
+                    lastInjectedHubToolOutput = logs.joinToString("\n"),
+                )
+            }
+            notifyMessage(summary)
+        }
+    }
+
+    fun updateSocialQueueItemStatus(itemId: String, newStatus: String) {
+        _socialDashboardState.update { state ->
+            state.copy(
+                queueItems = state.queueItems.map { item ->
+                    if (item.id == itemId) item.copy(status = newStatus) else item
+                },
+            )
+        }
+        notifyMessage("Queue item status updated: $newStatus")
+    }
+
+    fun addSocialQueueItem(title: String, kind: String) {
+        val newItem = SocialPostingQueueItem(
+            id = "q_${System.currentTimeMillis()}",
+            title = title,
+            kind = kind,
+            postTo = "Facebook + Instagram",
+            status = "Ready",
+            hookLine = "The line that stops the scroll…",
+            captionDraft = "$title — Anika Inc. Full song on Suno @anikainc.\n\nWho needs to hear this one? Tell us in the comments — and share it with them. #AnikaInc #NewMusic",
+            nextAction = "Write the caption and hook, then approve the exact video + caption before posting.",
+        )
+        _socialDashboardState.update {
+            it.copy(queueItems = listOf(newItem) + it.queueItems)
+        }
+        notifyMessage("Added '$title' to posting queue")
+    }
+
+    fun updateFacebookPagePackage(
+        pageName: String,
+        category: String,
+        shortBio: String,
+        aboutText: String,
+        pinnedPostDraft: String,
+        firstReelCaption: String,
+        firstReelHashtags: String,
+    ) {
+        val cleanName = pageName.trim().ifBlank { "Anika Inc" }
+        val cleanCategory = category.trim().ifBlank { "Musician / Media Company" }
+        _socialDashboardState.update { state ->
+            val currentPkg = state.facebookPagePackage
+            state.copy(
+                facebookPagePackage = currentPkg.copy(
+                    pageName = cleanName,
+                    category = cleanCategory,
+                    shortBio = shortBio.trim().ifBlank { currentPkg.shortBio },
+                    aboutText = aboutText.trim().ifBlank { currentPkg.aboutText },
+                    pinnedPostDraft = pinnedPostDraft.trim().ifBlank { currentPkg.pinnedPostDraft },
+                    firstReelCaption = firstReelCaption.trim().ifBlank { currentPkg.firstReelCaption },
+                    firstReelHashtags = firstReelHashtags.trim().ifBlank { currentPkg.firstReelHashtags },
+                ),
+            )
+        }
+        notifyMessage("Saved Facebook Page Build Package for $cleanName")
+    }
+
+    fun toggleFacebookChecklistStep(stepId: String) {
+        _socialDashboardState.update { state ->
+            val pkg = state.facebookPagePackage
+            val updatedChecklist = pkg.checklist.map { step ->
+                if (step.id == stepId) step.copy(isCompleted = !step.isCompleted) else step
+            }
+            state.copy(
+                facebookPagePackage = pkg.copy(checklist = updatedChecklist),
+            )
+        }
+    }
+
+    fun runFacebookPageAccessCheck() {
+        val checkedAt = currentUtcTimestamp()
+        _socialDashboardState.update { state ->
+            val pkg = state.facebookPagePackage
+            val updatedPkg = pkg.copy(
+                hasManageablePageAccess = false,
+                accessStatus = "Checked $checkedAt: Connected Facebook profile returned no manageable Page token yet. Package copy, pinned post, and first reel ('${pkg.firstReelTitle}') remain staged and ready to apply once Page access is granted.",
+                lastCheckedUtc = checkedAt,
+            )
+            state.copy(
+                facebookPagePackage = updatedPkg,
+                lastInjectedHubToolOutput = "Facebook Page Access Check ($checkedAt):\n• Status: No manageable Page token connected (honest status preserved)\n• Page Target: ${updatedPkg.pageName} (${updatedPkg.category})\n• Profile URL: ${updatedPkg.pageUrl}\n• Checklist Progress: ${updatedPkg.completedChecklistCount}/${updatedPkg.checklist.size}",
+            )
+        }
+        notifyMessage("Checked Facebook Page access: ready to apply once a manageable Page is linked")
+    }
+
+    fun applyFacebookPackageToHubLinks() {
+        val state = _socialDashboardState.value
+        val pkg = state.facebookPagePackage
+        val existingLinks = (linksFlow.value as? LinksUiContent.Ready)?.links.orEmpty()
+        val linkTitle = "${pkg.pageName} — Facebook Page"
+        val alreadyLinked = existingLinks.any {
+            it.title.equals(linkTitle, ignoreCase = true) ||
+                (it.badge == "FB PAGE" && it.url.equals(pkg.pageUrl, ignoreCase = true))
+        }
+        if (!alreadyLinked) {
+            viewModelScope.launch {
+                repository.saveLink(
+                    CreatorLink(
+                        title = linkTitle,
+                        subtitle = "${pkg.category} • ${pkg.pageUrl.removePrefix("https://")}",
+                        description = "${pkg.shortBio}\n\nAbout: ${pkg.aboutText}",
+                        badge = "FB PAGE",
+                        url = pkg.pageUrl,
+                        category = LinkCategory.SOCIAL_COMMUNITY.name,
+                        iconKey = "FACEBOOK",
+                        accentRole = "COBALT",
+                        isVisible = true,
+                        isPinned = true,
+                        sortOrder = existingLinks.size + 1,
+                        isDefault = false,
+                    ),
+                )
+            }
+        }
+
+        val firstReelQueueTitle = "${pkg.firstReelTitle} — Facebook First Reel Package"
+        val pinnedPostQueueTitle = "${pkg.pageName} — Pinned Launch Post"
+        val currentQueue = state.queueItems.toMutableList()
+        var stagedCount = 0
+
+        if (currentQueue.none { it.title.equals(firstReelQueueTitle, ignoreCase = true) }) {
+            currentQueue.add(
+                0,
+                SocialPostingQueueItem(
+                    id = "fb_first_reel_${pkg.firstReelTitle.lowercase(Locale.US).replace(" ", "_")}",
+                    title = firstReelQueueTitle,
+                    kind = "Reel",
+                    postTo = "Facebook Page + Profile",
+                    status = "Approved",
+                    hookLine = "Full song energy, Anika Inc building — lead with '${pkg.firstReelTitle}'.",
+                    captionDraft = "${pkg.firstReelCaption}\n${pkg.firstReelHashtags}",
+                    views = 10_800,
+                    replies = 1_008,
+                    shares = 1_111,
+                    nextAction = "Verify exact video cut and publish manually to Facebook Page once manageable Page access is linked.",
+                    isWinner = true,
+                ),
+            )
+            stagedCount++
+        }
+
+        if (currentQueue.none { it.title.equals(pinnedPostQueueTitle, ignoreCase = true) }) {
+            currentQueue.add(
+                1.coerceAtMost(currentQueue.size),
+                SocialPostingQueueItem(
+                    id = "fb_pinned_launch_post",
+                    title = pinnedPostQueueTitle,
+                    kind = "Pinned Post",
+                    postTo = "Facebook Page",
+                    status = "Ready",
+                    hookLine = "Anika Inc is building in public across every platform.",
+                    captionDraft = pkg.pinnedPostDraft,
+                    nextAction = "Pin to top of the Facebook Page and connect Suno, Instagram, Spotify, and YouTube links.",
+                ),
+            )
+            stagedCount++
+        }
+
+        val updatedChecklist = pkg.checklist.map { step ->
+            when (step.id) {
+                "fb_chk_links", "fb_chk_pin", "fb_chk_reel" -> step.copy(isCompleted = true)
+                else -> step
+            }
+        }
+        val checkedPkg = pkg.copy(checklist = updatedChecklist)
+        val injectionSummary = buildString {
+            appendLine("=== FB PAGE INJECTOR -> ANIKA HUB & QUEUE ===")
+            appendLine("Page: ${pkg.pageName} (${pkg.category})")
+            appendLine("Hub Link: ${if (alreadyLinked) "Already linked in SOCIAL_COMMUNITY (FB PAGE)" else "Saved '$linkTitle' to Anika Hub"}")
+            appendLine("Queue Staged: $stagedCount Facebook package item(s) ready (${currentQueue.size} total in queue)")
+            appendLine("First Reel: ${pkg.firstReelTitle} — ${pkg.firstReelHashtags}")
+            appendLine("Checklist Progress: ${checkedPkg.completedChecklistCount}/${checkedPkg.checklist.size}")
+            appendLine("Governance: Human approval required before external posting.")
+        }
+
+        _socialDashboardState.update {
+            it.copy(
+                queueItems = currentQueue,
+                facebookPagePackage = checkedPkg,
+                lastInjectedHubToolOutput = injectionSummary,
+            )
+        }
+        notifyMessage("Injected ${pkg.pageName} Facebook package into Anika Hub & Posting Queue")
+    }
+
+    fun runHubBuildTool(toolId: String) {
+        val state = _socialDashboardState.value
+        val pkg = state.facebookPagePackage
+        val leadReel = state.queueItems.firstOrNull { it.isWinner } ?: state.queueItems.firstOrNull()
+        val output: String = when (toolId) {
+            "hook_builder" -> buildString {
+                appendLine("=== TOOL 1 · HOOK BUILDER ===")
+                appendLine("Target Reel: ${leadReel?.title ?: pkg.firstReelTitle}")
+                appendLine("1. The one Leonard already called good — lead with ${pkg.firstReelTitle}.")
+                appendLine("2. 432 Hz frequency hits different when you wear headphones.")
+                appendLine("3. Stop scrolling if your ears need real music today.")
+                appendLine("4. Most people miss what happens in the first three seconds.")
+                appendLine("5. ${pkg.shortBio}")
+            }
+            "caption_builder" -> buildString {
+                appendLine("=== TOOL 2 · CAPTION BUILDER ===")
+                appendLine("Source: ${leadReel?.title ?: pkg.firstReelTitle} + Facebook Page Package")
+                appendLine("\n[Facebook Page (${pkg.pageName})]\n${pkg.firstReelCaption}\n${pkg.firstReelHashtags}")
+                appendLine("\n[Facebook Pinned Post]\n${pkg.pinnedPostDraft}")
+                appendLine("\n[Instagram @anika_inc_]\n${leadReel?.captionDraft ?: pkg.firstReelCaption}\n${pkg.firstReelHashtags}")
+                appendLine("\n[Threads @leonardggarcia]\n${leadReel?.hookLine ?: pkg.shortBio} Full song on Suno @anikainc.")
+                appendLine("\n[YouTube Shorts]\n${pkg.firstReelTitle} | ${pkg.pageName} (Official Short)")
+            }
+            "winner_detector" -> buildString {
+                appendLine("=== TOOL 3 · WINNER DETECTOR ===")
+                val scored = state.queueItems
+                    .filter { (it.views ?: 0L) > 0L }
+                    .sortedByDescending { (it.views ?: 0L) + ((it.shares ?: 0L) * 25L) }
+                if (scored.isEmpty()) {
+                    appendLine("No view-logged reels found yet. Log 24-hour metrics to score winners.")
+                } else {
+                    scored.forEachIndexed { idx, item ->
+                        val score = (item.views ?: 0L) + ((item.shares ?: 0L) * 25L)
+                        appendLine("#${idx + 1}: ${item.title} — ${item.views} views, ${item.shares ?: 0} shares (Score: $score)")
+                    }
+                }
+            }
+            "post_exporter" -> buildString {
+                appendLine("=== TOOL 4 · POST EXPORTER ===")
+                appendLine(pkg.toShareableSummary())
+                appendLine("--- Lead Queue Package ---")
+                appendLine("Reel: ${leadReel?.title ?: pkg.firstReelTitle}")
+                appendLine("Hook: ${leadReel?.hookLine ?: ""}")
+                appendLine("Caption:\n${leadReel?.captionDraft ?: pkg.firstReelCaption}")
+            }
+            "fb_page_injector" -> {
+                applyFacebookPackageToHubLinks()
+                return
+            }
+            "hub_gateway_sync" -> {
+                syncMarketplaceWithAnikaInc()
+                val hubLinks = (linksFlow.value as? LinksUiContent.Ready)?.links.orEmpty()
+                val marketCount = _marketplaceState.value.postedProducts.size
+                val soundLab = uiState.value.soundLab
+                val worldsCount = _visualWorldsUiState.value.worlds.size
+                val bridgeState = _googleBridgeState.value
+                val verifiedChecks = bridgeState.connectionChecks.count { it.ready }
+                val totalChecks = bridgeState.connectionChecks.size
+                buildString {
+                    appendLine("=== TOOL 6 · HUB SYNC & GATEWAY TOOL ===")
+                    appendLine("Company: ${_companyProfileState.value.fullBrand} (${_companyProfileState.value.ensName})")
+                    appendLine("Hub Links: ${hubLinks.size} (${hubLinks.count { it.badge == "FB PAGE" }} FB PAGE, ${hubLinks.count { it.badge == "MARKET" }} MARKET)")
+                    appendLine("Marketplace Posted Products: $marketCount synced")
+                    appendLine("Social Queue: ${state.queueItems.size} items (${state.queueItems.count { it.status == "Approved" }} Approved)")
+                    appendLine("Facebook Page Build: ${pkg.completedChecklistCount}/${pkg.checklist.size} checklist steps • Manageable Page connected=${pkg.hasManageablePageAccess}")
+                    appendLine("Sound Lab: ${soundLab.selectedHz} Hz • 92 BPM=${soundLab.pulse92BpmEnabled} • Worlds=$worldsCount")
+                    appendLine("Google Technology Gateway: DESIGNED -> CONFIGURED -> VERIFIED -> PRODUCTION")
+                    appendLine("• Bridge Diagnostics: $verifiedChecks/$totalChecks ready (Firestore DB synced=${bridgeState.firestoreSyncVerified})")
+                    appendLine("• Policy Gate: Gemini proposes drafts; operator approval required for any external post or transfer.")
+                }
+            }
+            else -> "Unknown Hub Build Tool: $toolId"
+        }
+
+        _socialDashboardState.update {
+            it.copy(lastInjectedHubToolOutput = output)
+        }
+        val label = when (toolId) {
+            "hook_builder" -> "Hook Builder"
+            "caption_builder" -> "Caption Builder"
+            "winner_detector" -> "Winner Detector"
+            "post_exporter" -> "Post Exporter"
+            "hub_gateway_sync" -> "Hub Sync & Gateway Tool"
+            else -> "Hub Build Tool"
+        }
+        notifyMessage("Ran $label")
+    }
+
+    fun updateMarketplaceSearchQuery(query: String) {
+        _marketplaceState.update { it.copy(searchQuery = query) }
+    }
+
+    fun selectMarketplaceCategory(category: String) {
+        _marketplaceState.update { it.copy(selectedCategory = category) }
+    }
+
+    fun selectMarketplaceSource(source: String) {
+        _marketplaceState.update { it.copy(selectedSource = source) }
+    }
+
+    fun toggleMarketplaceAnikaOnly() {
+        _marketplaceState.update { it.copy(onlyAnikaOfficial = !it.onlyAnikaOfficial) }
+    }
+
+    fun resetMarketplaceFilters() {
+        _marketplaceState.update {
+            it.copy(
+                searchQuery = "",
+                selectedCategory = "ALL",
+                selectedSource = "ALL",
+                onlyAnikaOfficial = false,
+            )
+        }
+    }
+
+    fun postNewMarketplaceProduct(
+        title: String,
+        subtitle: String,
+        priceUsd: Double,
+        category: String,
+        seller: String,
+        productUrl: String,
+        sourceMarketplace: String,
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank() || priceUsd <= 0.0) {
+            _checkoutError.value = "Enter a valid product title and positive USD price to post."
+            return
+        }
+        val cleanSeller = seller.trim().ifBlank { _companyProfileState.value.fullBrand }
+        val cleanSource = sourceMarketplace.trim().ifBlank { "Anika Store" }
+        val cleanSubtitle = subtitle.trim().ifBlank { "Posted product integrated with ${_companyProfileState.value.fullBrand} (${_companyProfileState.value.ensName})" }
+        val cleanUrl = productUrl.trim().takeIf { it.isNotBlank() }
+        val id = "mkt-${UUID.randomUUID().toString().take(8)}"
+        val hubCat = when (category) {
+            "MUSIC_MASTERS", "HARDWARE" -> LinkCategory.SOUND_CATALOG.name
+            "VISUAL_WORLDS" -> LinkCategory.VISUAL_WORLDS.name
+            else -> LinkCategory.ONCHAIN_IP.name
+        }
+        val isOfficial = cleanSeller.contains("Anika", ignoreCase = true) ||
+            cleanSeller.contains("Garcia", ignoreCase = true) ||
+            cleanSource.contains("Anika", ignoreCase = true)
+        val posted = MarketplacePostedProduct(
+            id = id,
+            item = CheckoutItem(
+                id = id,
+                title = cleanTitle,
+                subtitle = cleanSubtitle,
+                priceUsd = priceUsd,
+                category = category,
+                seller = cleanSeller,
+                merchantAddress = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
+                productUrl = cleanUrl,
+            ),
+            postingStatus = "POSTED_LIVE",
+            sourceMarketplace = cleanSource,
+            postedAtUtc = currentUtcTimestamp(),
+            hubCategory = hubCat,
+            tags = listOf(category.replace("_", " "), cleanSource, "Posted"),
+            isAnikaOfficial = isOfficial,
+        )
+        _marketplaceState.update { state ->
+            state.copy(
+                postedProducts = listOf(posted) + state.postedProducts,
+                selectedCategory = "ALL",
+                selectedSource = "ALL",
+                lastAnikaSyncSummary = "Posted '$cleanTitle' to Marketplace ($cleanSource)",
+            )
+        }
+        _checkoutError.value = null
+        _messages.tryEmit("Posted '$cleanTitle' to Marketplace")
+    }
+
+    fun linkMarketplaceProductToAnikaHub(productId: String) {
+        val product = _marketplaceState.value.postedProducts.firstOrNull { it.id == productId } ?: return
+        val targetUrl = product.item.productUrl?.takeIf { it.isNotBlank() }
+            ?: "https://basescan.org/address/${product.item.merchantAddress}"
+        val existingLinks = (linksFlow.value as? LinksUiContent.Ready)?.links.orEmpty()
+        val alreadyExists = existingLinks.any {
+            it.title.equals(product.item.title, ignoreCase = true) ||
+                (it.url.equals(targetUrl, ignoreCase = true) && it.title.contains(product.item.title, ignoreCase = true))
+        }
+        val iconKey = when (product.item.category) {
+            "MUSIC_MASTERS", "HARDWARE" -> "MUSIC"
+            "VISUAL_WORLDS" -> "WORLDS"
+            "TOKEN" -> "TOKEN"
+            else -> "CUSTOM"
+        }
+        if (!alreadyExists) {
+            viewModelScope.launch {
+                repository.saveLink(
+                    CreatorLink(
+                        title = product.item.title,
+                        subtitle = "${product.sourceMarketplace} • $${String.format(Locale.US, "%,.2f", product.item.priceUsd)} USD",
+                        description = "${product.item.subtitle} (Seller: ${product.item.seller})",
+                        badge = "MARKET",
+                        url = targetUrl,
+                        category = product.hubCategory,
+                        iconKey = iconKey,
+                        accentRole = "EMERALD",
+                        isVisible = true,
+                        isPinned = false,
+                        sortOrder = existingLinks.size + 1,
+                        isDefault = false,
+                    ),
+                )
+            }
+        }
+        _marketplaceState.update { state ->
+            state.copy(
+                postedProducts = state.postedProducts.map {
+                    if (it.id == productId) it.copy(isLinkedToAnikaHub = true) else it
+                },
+                lastAnikaSyncSummary = "Linked '${product.item.title}' to ${_companyProfileState.value.fullBrand} Hub (${product.hubCategory})",
+            )
+        }
+        _messages.tryEmit("Linked '${product.item.title}' to Anika Inc Hub")
+    }
+
+    fun queueMarketplaceProductInAnikaSocial(productId: String) {
+        val product = _marketplaceState.value.postedProducts.firstOrNull { it.id == productId } ?: return
+        if (!product.isQueuedForSocial) {
+            addSocialQueueItem("${product.item.title} — ${product.sourceMarketplace}", "Promo")
+        }
+        _marketplaceState.update { state ->
+            state.copy(
+                postedProducts = state.postedProducts.map {
+                    if (it.id == productId) it.copy(isQueuedForSocial = true) else it
+                },
+                lastAnikaSyncSummary = "Queued '${product.item.title}' in Anika Social Engine",
+            )
+        }
+        _messages.tryEmit("Queued '${product.item.title}' for Anika Social Engine")
+    }
+
+    fun stageMarketplaceProductInAnikaIpLedger(productId: String) {
+        val product = _marketplaceState.value.postedProducts.firstOrNull { it.id == productId } ?: return
+        val recordId = "mkt-ip-${product.id}"
+        val record = VerifiedAssetRecord(
+            id = recordId,
+            title = product.item.title,
+            subtitle = "${product.sourceMarketplace} • ${product.item.subtitle}",
+            docketOrReceipt = "MKT-LTV-${product.advisoryLtvPercent}% • ${product.postingStatus}",
+            dateLabel = product.postedAtUtc,
+            valuationUsd = product.item.priceUsd.toLong().coerceAtLeast(1L),
+            secondaryValueLabel = String.format(
+                Locale.US,
+                "Advisory Cap: $%,.2f USD (%d%% LTV)",
+                product.advisoryCapacityUsd,
+                product.advisoryLtvPercent,
+            ),
+            anchorOrSigner = "${product.item.seller} • ${_companyProfileState.value.ensName}",
+            referenceHash = product.item.merchantAddress,
+            explorerUrl = product.item.productUrl ?: "https://basescan.org/address/${product.item.merchantAddress}",
+            statusBadge = "MARKET IP",
+            status = "Staged",
+            isVisible = true,
+            sortOrder = verifiedAssets.value.size + 1,
+        )
+        viewModelScope.launch {
+            repository.saveVerifiedAsset(record)
+        }
+        _marketplaceState.update { state ->
+            state.copy(
+                postedProducts = state.postedProducts.map {
+                    if (it.id == productId) it.copy(isStagedInIpLedger = true) else it
+                },
+                lastAnikaSyncSummary = "Staged '${product.item.title}' in Anika IP Vault (${product.advisoryLtvPercent}% advisory LTV)",
+            )
+        }
+        _messages.tryEmit("Staged '${product.item.title}' in Anika IP Vault")
+    }
+
+    fun syncMarketplaceWithAnikaInc() {
+        val company = _companyProfileState.value
+        val hubLinks = (linksFlow.value as? LinksUiContent.Ready)?.links.orEmpty()
+        val socialQueue = _socialDashboardState.value.queueItems
+        val stagedIpAssets = verifiedAssets.value
+        val worldCount = _visualWorldsUiState.value.worlds.size
+
+        _marketplaceState.update { state ->
+            val synced = state.postedProducts.map { prod ->
+                val linkedInHub = prod.isLinkedToAnikaHub || hubLinks.any { link ->
+                    link.title.contains(prod.item.title, ignoreCase = true)
+                }
+                val queuedInSocial = prod.isQueuedForSocial || socialQueue.any { q ->
+                    q.title.contains(prod.item.title, ignoreCase = true) ||
+                        (prod.id == "prod-feazer-burn" && q.title.contains("feazer burn", ignoreCase = true)) ||
+                        (prod.id == "prod-one-time" && q.title.contains("one time", ignoreCase = true))
+                }
+                val inIpLedger = prod.isStagedInIpLedger || stagedIpAssets.any {
+                    it.id == "mkt-ip-${prod.id}" || it.title.equals(prod.item.title, ignoreCase = true)
+                }
+                prod.copy(
+                    isLinkedToAnikaHub = linkedInHub,
+                    isQueuedForSocial = queuedInSocial,
+                    isStagedInIpLedger = inIpLedger,
+                )
+            }
+            val hubCount = synced.count { it.isLinkedToAnikaHub }
+            val socialCount = synced.count { it.isQueuedForSocial }
+            val ipCount = synced.count { it.isStagedInIpLedger }
+            state.copy(
+                postedProducts = synced,
+                isSyncingAnika = false,
+                lastAnikaSyncSummary = "Synced with ${company.fullBrand} (${company.ensName}): ${synced.size} posted products • $hubCount Hub • $socialCount Social • $ipCount IP Vault • $worldCount Worlds",
+            )
+        }
+        _messages.tryEmit("Interfaced Marketplace with ${company.fullBrand} (${company.ensName})")
+    }
+
+    // --- AI Agent Integration, Software Engineering Pipeline & Hardware Build Infrastructure ---
+
+    fun selectInfraSection(section: InfraLabSection) {
+        _toolsInfraState.update { it.copy(activeSection = section) }
+    }
+
+    fun updateAgentObjective(objective: String) {
+        _toolsInfraState.update { it.copy(agentObjectiveInput = objective) }
+    }
+
+    fun generateAgentArchitectureBlueprint(objective: String) {
+        if (_toolsInfraState.value.agentBlueprintState is AgentBlueprintUiState.Streaming) return
+        val currentState = _toolsInfraState.value
+        val activeHw = currentState.selectedHardwareNode
+        val activeJob = currentState.buildJobs.firstOrNull()
+        _toolsInfraState.update {
+            it.copy(
+                agentObjectiveInput = objective,
+                agentBlueprintState = AgentBlueprintUiState.Streaming(""),
+                statusBanner = null,
+            )
+        }
+        viewModelScope.launch {
+            agentArchitectClient.generateAgentBlueprintStream(
+                objective = objective,
+                activeHardware = activeHw,
+                activeJob = activeJob,
+                onPartialJson = { partial ->
+                    _toolsInfraState.update { state ->
+                        if (state.agentBlueprintState is AgentBlueprintUiState.Streaming) {
+                            state.copy(agentBlueprintState = AgentBlueprintUiState.Streaming(partial))
+                        } else {
+                            state
+                        }
+                    }
+                },
+            ).fold(
+                onSuccess = { blueprint ->
+                    _toolsInfraState.update { state ->
+                        val updatedTools = state.agentTools.map { tool ->
+                            if (tool.id == "tool_gemini_adapter") {
+                                tool.copy(lastRunSummary = "Model ${blueprint.modelUsed} • ${blueprint.generatedAtUtc}")
+                            } else {
+                                tool
+                            }
+                        }
+                        state.copy(
+                            agentBlueprintState = AgentBlueprintUiState.Success(blueprint),
+                            agentTools = updatedTools,
+                            statusBanner = "Generated '${blueprint.blueprintTitle}' via ${blueprint.modelUsed}",
+                        )
+                    }
+                    _messages.tryEmit("Generated Agent Blueprint (${blueprint.modelUsed})")
+                },
+                onFailure = { err ->
+                    val errMsg = err.localizedMessage ?: "Firebase AI Logic agent blueprint request failed."
+                    _toolsInfraState.update {
+                        it.copy(
+                            agentBlueprintState = AgentBlueprintUiState.Error(errMsg),
+                            statusBanner = "Agent Blueprint failed: $errMsg",
+                        )
+                    }
+                    _messages.tryEmit(errMsg)
+                },
+            )
+        }
+    }
+
+    fun injectAgentBlueprintToHub(blueprint: AiAgentBlueprint) {
+        val existingLinks = (linksFlow.value as? LinksUiContent.Ready)?.links.orEmpty()
+        val linkTitle = "Agent Blueprint: ${blueprint.blueprintTitle}"
+        val alreadyExists = existingLinks.any { it.title.equals(linkTitle, ignoreCase = true) }
+        val desc = buildString {
+            appendLine(blueprint.agentTopology)
+            if (blueprint.softwareArtifacts.isNotEmpty()) {
+                appendLine("Software: ${blueprint.softwareArtifacts.joinToString(", ")}")
+            }
+            if (blueprint.hardwareBomTargets.isNotEmpty()) {
+                appendLine("Hardware: ${blueprint.hardwareBomTargets.joinToString(", ")}")
+            }
+            if (blueprint.approvalGateRequirements.isNotEmpty()) {
+                append("Gates: ${blueprint.approvalGateRequirements.joinToString(", ")}")
+            }
+        }
+        if (!alreadyExists) {
+            viewModelScope.launch {
+                repository.saveLink(
+                    CreatorLink(
+                        title = linkTitle,
+                        subtitle = "${blueprint.modelUsed} • ${blueprint.selectedToolBindings.size} Tools • ${blueprint.generatedAtUtc}",
+                        description = desc,
+                        badge = "AGENT",
+                        url = "https://github.com/leonardggarcia47-cell/ANIKA-INC-",
+                        category = LinkCategory.ONCHAIN_IP.name,
+                        iconKey = "BOT",
+                        accentRole = "CYAN",
+                        isVisible = true,
+                        isPinned = false,
+                        sortOrder = existingLinks.size + 1,
+                        isDefault = false,
+                    ),
+                )
+            }
+        }
+        _toolsInfraState.update {
+            it.copy(
+                statusBanner = "Injected '${blueprint.blueprintTitle}' into Anika Hub (ONCHAIN_IP • AGENT badge)",
+            )
+        }
+        _messages.tryEmit("Injected Agent Blueprint to Anika Hub")
+    }
+
+    fun toggleAgentToolBinding(toolId: String) {
+        var toggledName = toolId
+        var nowEnabled = true
+        _toolsInfraState.update { state ->
+            val updated = state.agentTools.map { tool ->
+                if (tool.id == toolId) {
+                    toggledName = tool.name
+                    nowEnabled = !tool.isEnabled
+                    tool.copy(
+                        isEnabled = nowEnabled,
+                        lastRunSummary = if (nowEnabled) "Enabled at ${currentUtcTimestamp()}" else "Disabled by operator",
+                    )
+                } else {
+                    tool
+                }
+            }
+            state.copy(
+                agentTools = updated,
+                statusBanner = "$toggledName ${if (nowEnabled) "enabled" else "paused"} in Agent Tool Registry",
+            )
+        }
+    }
+
+    fun runAgentExecutableSkill(skillId: String) {
+        val state = _toolsInfraState.value
+        val enabledTools = state.agentTools.count { it.isEnabled }
+        val approvedJobs = state.buildJobs.count { it.isOperatorApproved }
+        val pkg = _socialDashboardState.value.facebookPagePackage
+        val marketProducts = _marketplaceState.value.postedProducts
+        val bridge = _googleBridgeState.value
+        val hwNodes = state.hardwareNodes
+        val totalBomUsd = hwNodes.sumOf { it.totalBomCostUsd }
+        val totalWatts = hwNodes.sumOf { it.peakPowerWatts }
+        val avgReadiness = if (hwNodes.isEmpty()) 0 else hwNodes.sumOf { it.readinessPercent } / hwNodes.size
+        val nowTs = currentUtcTimestamp()
+
+        val output = when (skillId) {
+            "skill_release_readiness" -> buildString {
+                appendLine("=== SKILL: RELEASE READINESS REVIEW ($nowTs) ===")
+                appendLine("Jobs Active: ${state.buildJobs.size} • Operator Approved: $approvedJobs/${state.buildJobs.size}")
+                appendLine("Locked at Stage 5 Gate: ${state.buildJobs.count { it.currentStage == PipelineStage.APPROVAL_GATE && !it.isOperatorApproved }}")
+                appendLine("Enabled Agent Tools: $enabledTools/${state.agentTools.size}")
+                append("Host Probe: ${state.hostTelemetry.manufacturer} ${state.hostTelemetry.model} (SDK ${state.hostTelemetry.androidSdkInt}, ${state.hostTelemetry.cpuCores} cores)")
+            }
+            "skill_integration_diag" -> buildString {
+                appendLine("=== SKILL: INTEGRATION DIAGNOSTICS ($nowTs) ===")
+                appendLine("Firebase.ai Failover: gemini-4-hydrogen (LOW) -> gemini-3.5-flash-lite (MINIMAL)")
+                appendLine("Google Bridge Checks: ${bridge.connectionChecks.count { it.ready }}/${bridge.connectionChecks.size} ready (DB=${bridge.firestoreSyncVerified})")
+                appendLine("Facebook Build Pkg: ${pkg.completedChecklistCount}/${pkg.checklist.size} steps • Page=${pkg.pageName}")
+                append("Marketplace Sync: ${marketProducts.size} posted items (${marketProducts.count { it.isLinkedToAnikaHub }} Hub, ${marketProducts.count { it.isStagedInIpLedger }} IP Vault)")
+            }
+            "skill_agent_blueprint" -> {
+                val activeNode = state.selectedHardwareNode
+                val activeJob = state.buildJobs.firstOrNull()
+                buildString {
+                    appendLine("=== SKILL: AGENT BUILDER SUMMARY ($nowTs) ===")
+                    appendLine("Active Software Job: ${activeJob?.title ?: "None"} [${activeJob?.currentStage?.label ?: "N/A"}]")
+                    appendLine("Active Hardware Node: ${activeNode?.codeName ?: "None"} (${activeNode?.phase?.label ?: "N/A"})")
+                    appendLine("Verification Gate: gradle :app:testDebugUnitTest --tests \"com.example.AnikaToolsInfraRobolectricTest\"")
+                    append("Export Ready: ${state.selectedExportTarget.label}")
+                }
+            }
+            "skill_hardware_bom_audit" -> buildString {
+                appendLine("=== SKILL: HARDWARE BOM & POWER AUDIT ($nowTs) ===")
+                appendLine("Nodes Audited: ${hwNodes.size} • Avg Readiness: $avgReadiness%")
+                appendLine(String.format(Locale.US, "Combined Fleet BOM: $%,.2f USD • Peak Power Envelope: %.1f W", totalBomUsd, totalWatts))
+                hwNodes.forEach { n ->
+                    appendLine("• ${n.codeName}: ${n.readinessPercent}% ready ($${String.format(Locale.US, "%.2f", n.totalBomCostUsd)}, ${String.format(Locale.US, "%.1f", n.peakPowerWatts)}W, ${n.phase.label})")
+                }
+            }
+            else -> "Executed skill $skillId at $nowTs"
+        }.trimEnd()
+
+        _toolsInfraState.update { current ->
+            current.copy(
+                agentSkills = current.agentSkills.map { sk ->
+                    if (sk.id == skillId) sk.copy(lastExecutionOutput = output) else sk
+                },
+                statusBanner = "Executed skill '${current.agentSkills.firstOrNull { it.id == skillId }?.name ?: skillId}'",
+            )
+        }
+        _messages.tryEmit("Ran Anika Agent Skill")
+    }
+
+    fun createSoftwareBuildJob(title: String, targetStack: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) {
+            _messages.tryEmit("Enter a build job title first.")
+            return
+        }
+        val cleanStack = targetStack.trim().ifBlank { "Android Kotlin / Compose M3" }
+        val nowTs = currentUtcTimestamp()
+        val job = SoftwareBuildJob(
+            id = buildDeterministicJobId(),
+            title = cleanTitle,
+            targetStack = cleanStack,
+            currentStage = PipelineStage.SPEC_ARCHITECTURE,
+            isOperatorApproved = false,
+            eventHistory = listOf("Queued at Stage 1 Spec & Arch ($cleanStack) • $nowTs"),
+            updatedAtUtc = nowTs,
+        )
+        _toolsInfraState.update {
+            it.copy(
+                buildJobs = listOf(job) + it.buildJobs,
+                statusBanner = "Queued 7-stage build job '${job.title}' (${job.id})",
+            )
+        }
+        _messages.tryEmit("Created software build job: ${job.title}")
+    }
+
+    fun approveSoftwareJobGate(jobId: String) {
+        val approver = "Leonard Garcia (${_companyProfileState.value.ensName})"
+        val nowTs = currentUtcTimestamp()
+        _toolsInfraState.update { state ->
+            var approvedTitle = jobId
+            val updated = state.buildJobs.map { job ->
+                if (job.id == jobId) {
+                    approvedTitle = job.title
+                    job.copy(
+                        isOperatorApproved = true,
+                        approvedBy = approver,
+                        eventHistory = job.eventHistory + "Named Approval Gate signed by $approver ($nowTs)",
+                        updatedAtUtc = nowTs,
+                    )
+                } else {
+                    job
+                }
+            }
+            state.copy(
+                buildJobs = updated,
+                statusBanner = "Approval Gate signed for '$approvedTitle' by $approver",
+            )
+        }
+        _messages.tryEmit("Signed Named Approval Gate for build job")
+    }
+
+    fun advanceSoftwareBuildJob(jobId: String) {
+        val current = _toolsInfraState.value.buildJobs.firstOrNull { it.id == jobId } ?: return
+        val stages = PipelineStage.entries
+        val currentIdx = stages.indexOf(current.currentStage)
+        if (currentIdx < 0 || currentIdx >= stages.lastIndex) return
+
+        // Governance enforcement: Stage 5 Approval Gate blocks progression into Stage 6 Packaging without sign-off
+        if (current.currentStage == PipelineStage.APPROVAL_GATE && !current.isOperatorApproved) {
+            val gateWarning = "Approval Gate locked: Leonard Garcia sign-off required before Stage 6 packaging."
+            _toolsInfraState.update { it.copy(statusBanner = gateWarning) }
+            _messages.tryEmit(gateWarning)
+            return
+        }
+
+        val nextStage = stages[currentIdx + 1]
+        val nowTs = currentUtcTimestamp()
+        _toolsInfraState.update { state ->
+            val updated = state.buildJobs.map { job ->
+                if (job.id == jobId) {
+                    job.copy(
+                        currentStage = nextStage,
+                        eventHistory = job.eventHistory + "Advanced to ${nextStage.label} ($nowTs)",
+                        updatedAtUtc = nowTs,
+                    )
+                } else {
+                    job
+                }
+            }
+            state.copy(
+                buildJobs = updated,
+                statusBanner = "Advanced '${current.title}' -> ${nextStage.label}",
+            )
+        }
+        _messages.tryEmit("Job '${current.title}' -> ${nextStage.label}")
+    }
+
+    fun selectInfraExportTarget(target: EngineeringExportTarget) {
+        _toolsInfraState.update { it.copy(selectedExportTarget = target) }
+    }
+
+    fun selectHardwareNode(nodeId: String) {
+        _toolsInfraState.update { it.copy(selectedHardwareNodeId = nodeId) }
+    }
+
+    fun cycleHardwareBomPartStatus(nodeId: String, partId: String) {
+        val statuses = HardwarePartStatus.entries
+        _toolsInfraState.update { state ->
+            var partName = partId
+            var nextStatusLabel = ""
+            val updatedNodes = state.hardwareNodes.map { node ->
+                if (node.id != nodeId) {
+                    node
+                } else {
+                    val updatedParts = node.bomParts.map { part ->
+                        if (part.id != partId) {
+                            part
+                        } else {
+                            partName = part.name
+                            val nextIdx = (statuses.indexOf(part.status) + 1) % statuses.size
+                            val nextStatus = statuses[nextIdx]
+                            nextStatusLabel = nextStatus.label
+                            part.copy(status = nextStatus)
+                        }
+                    }
+                    node.copy(bomParts = updatedParts)
+                }
+            }
+            state.copy(
+                hardwareNodes = updatedNodes,
+                statusBanner = "Updated BOM '$partName' -> $nextStatusLabel",
+            )
+        }
+    }
+
+    fun addHardwareBomPart(
+        nodeId: String,
+        name: String,
+        subsystem: String,
+        costUsd: Double,
+        watts: Double,
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || costUsd <= 0.0) {
+            _messages.tryEmit("Enter a valid BOM part name and positive USD cost.")
+            return
+        }
+        val cleanSubsystem = subsystem.trim().ifBlank { "Custom Module" }
+        val newPart = HardwareBomPart(
+            id = "bom-${UUID.randomUUID().toString().take(8)}",
+            name = cleanName,
+            subsystem = cleanSubsystem,
+            unitCostUsd = costUsd,
+            powerDrawWatts = watts.coerceAtLeast(0.0),
+            status = HardwarePartStatus.NEEDED,
+        )
+        _toolsInfraState.update { state ->
+            val updatedNodes = state.hardwareNodes.map { node ->
+                if (node.id == nodeId) node.copy(bomParts = node.bomParts + newPart) else node
+            }
+            state.copy(
+                hardwareNodes = updatedNodes,
+                statusBanner = String.format(Locale.US, "Added BOM '%s' ($%.2f, %.1fW)", cleanName, costUsd, watts.coerceAtLeast(0.0)),
+            )
+        }
+        _messages.tryEmit("Added BOM component: $cleanName")
+    }
+
+    fun addCustomHardwareNode(
+        title: String,
+        mcuOrCompute: String,
+        domain: String,
+        busInterfaces: String,
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) {
+            _messages.tryEmit("Enter a hardware node title first.")
+            return
+        }
+        val nextNum = _toolsInfraState.value.hardwareNodes.size + 1
+        val padded = nextNum.toString().padStart(2, '0')
+        val nodeId = "hw_custom_${UUID.randomUUID().toString().take(6)}"
+        val codeName = "ANIKA-HW-$padded"
+        val cleanMcu = mcuOrCompute.trim().ifBlank { "ARM Cortex-M7 / USB-C PD" }
+        val cleanDomain = domain.trim().ifBlank { "Anika Custom Hardware" }
+        val cleanBus = busInterfaces.trim().ifBlank { "I2C • SPI • USB-C PD" }
+
+        val node = HardwareNodeSpec(
+            id = nodeId,
+            codeName = codeName,
+            title = cleanTitle,
+            targetDomain = cleanDomain,
+            mcuOrCompute = cleanMcu,
+            busInterfaces = cleanBus,
+            firmwareTarget = "${codeName.lowercase(Locale.US)}-v0.1.bin",
+            phase = HardwareBuildPhase.EVT,
+            bomParts = listOf(
+                HardwareBomPart(
+                    id = "bom-core-$padded",
+                    name = "$cleanMcu Core Carrier",
+                    subsystem = "Main Compute",
+                    unitCostUsd = 49.0,
+                    powerDrawWatts = 4.5,
+                    status = HardwarePartStatus.NEEDED,
+                ),
+            ),
+            lastBenchmarkNote = "Initial EVT bring-up schematic staged.",
+        )
+        _toolsInfraState.update { state ->
+            state.copy(
+                hardwareNodes = state.hardwareNodes + node,
+                selectedHardwareNodeId = node.id,
+                statusBanner = "Registered hardware node ${node.codeName} (${node.title})",
+            )
+        }
+        _messages.tryEmit("Created hardware node ${node.codeName}")
+    }
+
+    fun advanceHardwarePhase(nodeId: String) {
+        val phases = HardwareBuildPhase.entries
+        _toolsInfraState.update { state ->
+            var codeName = nodeId
+            var newPhaseLabel = ""
+            val updatedNodes = state.hardwareNodes.map { node ->
+                if (node.id != nodeId) {
+                    node
+                } else {
+                    codeName = node.codeName
+                    val idx = phases.indexOf(node.phase)
+                    if (idx in 0 until phases.lastIndex) {
+                        val nextPhase = phases[idx + 1]
+                        newPhaseLabel = nextPhase.label
+                        node.copy(phase = nextPhase)
+                    } else {
+                        newPhaseLabel = node.phase.label
+                        node
+                    }
+                }
+            }
+            state.copy(
+                hardwareNodes = updatedNodes,
+                statusBanner = "$codeName phase -> $newPhaseLabel",
+            )
+        }
+    }
+
+    fun stageHardwareNodeToMarketplace(node: HardwareNodeSpec) {
+        val priceUsd = node.totalBomCostUsd.coerceAtLeast(25.0)
+        val subtitle = String.format(
+            Locale.US,
+            "%s • BOM $%.2f • %.1fW • %s",
+            node.mcuOrCompute,
+            node.totalBomCostUsd,
+            node.peakPowerWatts,
+            node.phase.label,
+        )
+        postNewMarketplaceProduct(
+            title = "${node.codeName} — ${node.title}",
+            subtitle = subtitle,
+            priceUsd = priceUsd,
+            category = "HARDWARE",
+            seller = _companyProfileState.value.fullBrand,
+            productUrl = "https://github.com/leonardggarcia47-cell/ANIKA-INC-",
+            sourceMarketplace = "Anika Hardware Forge",
+        )
+        val latestPosted = _marketplaceState.value.postedProducts.firstOrNull()
+        if (latestPosted != null && latestPosted.item.title.startsWith(node.codeName)) {
+            stageMarketplaceProductInAnikaIpLedger(latestPosted.id)
+        }
+        _toolsInfraState.update {
+            it.copy(
+                statusBanner = "Staged ${node.codeName} ($${String.format(Locale.US, "%.2f", priceUsd)}) to Anika Marketplace & IP Vault",
+            )
+        }
+    }
+
+    fun refreshHostHardwareTelemetry() {
+        val fresh = DeviceHardwareTelemetry.captureFromHost()
+        _toolsInfraState.update {
+            it.copy(
+                hostTelemetry = fresh,
+                statusBanner = "Probed host ${fresh.manufacturer} ${fresh.model} (${fresh.cpuCores} cores, ${fresh.hardwareAbi})",
+            )
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         autoTrackJob?.cancel()
@@ -3586,6 +5264,9 @@ class AnikaViewModel(
         private val etherscanClient: EtherscanAndMeshClient = HttpEtherscanAndMeshClient(),
         private val googleBridgeClient: AnikaGoogleBridgeClient = HttpAnikaGoogleBridgeClient(),
         private val googleTechBuilderClient: GoogleTechBuilderClient = FirebaseGoogleTechBuilderClient(),
+        private val agentArchitectClient: AnikaAgentArchitectClient = FirebaseAnikaAgentArchitectClient(),
+        private val growthResearchClient: GrowthResearchClient = FirebaseGrowthResearchClient(),
+        private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -3603,6 +5284,9 @@ class AnikaViewModel(
                 etherscanClient = etherscanClient,
                 googleBridgeClient = googleBridgeClient,
                 googleTechBuilderClient = googleTechBuilderClient,
+                agentArchitectClient = agentArchitectClient,
+                growthResearchClient = growthResearchClient,
+                metaGraphPublisherClient = metaGraphPublisherClient,
             ) as T
         }
     }

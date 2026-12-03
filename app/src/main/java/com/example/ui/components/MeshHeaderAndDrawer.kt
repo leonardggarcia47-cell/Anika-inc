@@ -16,11 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
@@ -85,8 +87,8 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_HUB, "Hub", null, Icons.Filled.Dashboard, "sidebar_hub"),
     SidebarNavEntry(AnikaRoutes.ROUTE_BROWSER_WALLET, "Browser Wallet", "WEB3", Icons.Filled.Language, "sidebar_browser_wallet"),
     SidebarNavEntry(AnikaRoutes.ROUTE_PREDICTIVE_AI, "Predictive AI", "ALPHA", Icons.Filled.QueryStats, "sidebar_predictive_ai"),
-    SidebarNavEntry(AnikaRoutes.ROUTE_ONLINE_CHECKOUT, "Online Buying", "CART", Icons.Filled.ShoppingCart, "sidebar_online_checkout"),
-    SidebarNavEntry(AnikaRoutes.ROUTE_AGENT_TRADING, "Agent Trading", "BOT", Icons.Filled.TrendingUp, "sidebar_agent_trading"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_ONLINE_CHECKOUT, "Marketplace", "SHOP", Icons.Filled.ShoppingCart, "sidebar_online_checkout"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_AGENT_TRADING, "Agent Trading", "BOT", Icons.AutoMirrored.Filled.TrendingUp, "sidebar_agent_trading"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GAS_OPTIMIZER, "Gas & Blob", "L2", Icons.Filled.LocalGasStation, "sidebar_gas_optimizer"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MEV_SCANNER, "MEV Shield", "RPC", Icons.Filled.Security, "sidebar_mev_scanner"),
     SidebarNavEntry(AnikaRoutes.ROUTE_AUTOMOTIVE_RWA, "Automotive RWA", "CARS", Icons.Filled.DirectionsCar, "sidebar_automotive_rwa"),
@@ -95,6 +97,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_SOUND_LAB, "Sound Lab", "432Hz", Icons.Filled.GraphicEq, "sidebar_sound_lab"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GEN5_CLOUD, "Gen-5 Cloud", "SYNC", Icons.Filled.CloudQueue, "sidebar_gen5_cloud"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GOOGLE_BRIDGE, "Google Bridge", "API", Icons.Filled.Hub, "sidebar_google_bridge"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB, "Build & Hardware", "FORGE", Icons.Filled.DeveloperBoard, "sidebar_engineering_lab"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

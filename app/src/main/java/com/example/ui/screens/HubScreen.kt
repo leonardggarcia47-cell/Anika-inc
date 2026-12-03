@@ -38,6 +38,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,15 +53,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.bridge.AdCampaignBlueprint
+import com.example.bridge.AdCodeTarget
+import com.example.bridge.GrowthResearchBlueprint
+import com.example.bridge.MuseCodeTarget
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.CreatorLink
+import com.example.data.model.CreatorProfile
 import com.example.data.model.LinkCategory
+import com.example.data.model.MusePartnershipPacket
+import com.example.data.model.SocialFollowerDashboardState
 import com.example.ui.AnikaUiState
 import com.example.ui.LinksUiContent
+import com.example.ui.components.AnikaProfileEditorDialog
 import com.example.ui.components.AnikaTopHeader
 import com.example.ui.components.CreatorLinkCard
 import com.example.ui.components.DataRevenueCounterWidget
 import com.example.ui.components.IdentityHeroCard
+import com.example.ui.components.MusePartnershipLanesSection
+import com.example.ui.components.SocialFollowerDashboardSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import com.example.wallet.DataRevenueWalletUiState
 
@@ -88,9 +102,41 @@ fun HubScreen(
     onDeleteLink: (CreatorLink) -> Unit,
     onResetDefaults: () -> Unit,
     onExploreWorlds: () -> Unit,
+    musePackets: List<MusePartnershipPacket> = MusePartnershipPacket.defaultPackets(),
+    socialDashboardState: SocialFollowerDashboardState = SocialFollowerDashboardState(),
+    onUpdateCompanyProfile: (CreatorProfile) -> Unit = {},
+    onToggleMuseChecklistItem: (String, String) -> Unit = { _, _ -> },
+    onUpdateMuseRoyaltySplit: (String, Double) -> Unit = { _, _ -> },
+    onUpdateMuseOutreachDraft: (String, String) -> Unit = { _, _ -> },
+    onSaveFacebookInstagramTotals: (Long, Long) -> Unit = { _, _ -> },
+    onUpdateSocialQueueItemStatus: (String, String) -> Unit = { _, _ -> },
+    onAddSocialQueueItem: (String, String) -> Unit = { _, _ -> },
+    onToggleFacebookChecklistStep: (String) -> Unit = {},
+    onSaveFacebookPagePackage: (String, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onInjectFacebookPackageToHub: () -> Unit = {},
+    onCheckFacebookPageAccess: () -> Unit = {},
+    onOpenExternalUrl: (String) -> Unit = {},
+    onRunHubBuildTool: (String) -> Unit = {},
+    onSaveMetaChannelTotals: ((Long, Long, Long) -> Unit)? = null,
+    onUpdateGrowthObjective: (String) -> Unit = {},
+    onRun2MGrowthResearch: (String) -> Unit = {},
+    onInject2MGrowthPlanToQueue: (GrowthResearchBlueprint) -> Unit = {},
+    onAddFacebookConnectionTarget: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
+    onAdvanceFacebookConnectionStatus: (String) -> Unit = {},
+    onSelectMuseCodeTarget: (MuseCodeTarget) -> Unit = {},
+    onUpdateMusePageIdInput: (String) -> Unit = {},
+    onApproveAllReadyPostsForMuse: () -> Unit = {},
+    onRunMuseBatchPublish: (String, String) -> Unit = { _, _ -> },
+    onUpdateAdTopic: (String) -> Unit = {},
+    onUpdateAdBudget: (Double) -> Unit = {},
+    onRunAdCampaign: (String, Double) -> Unit = { _, _ -> },
+    onSelectAdCodeTarget: (AdCodeTarget) -> Unit = {},
+    onInjectAdToQueue: (AdCampaignBlueprint) -> Unit = {},
+    onCopyText: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
+    var showProfileEditor by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -123,6 +169,7 @@ fun HubScreen(
                     onCopyEns = onCopyEns,
                     onOpenQrCard = onOpenQrCard,
                     onShareProfile = onShareProfile,
+                    onOpenEditProfile = { showProfileEditor = true },
                 )
             }
 
@@ -404,6 +451,47 @@ fun HubScreen(
                 }
             }
 
+            item(key = "muse_partnership_lanes") {
+                MusePartnershipLanesSection(
+                    packets = musePackets,
+                    onToggleChecklistItem = onToggleMuseChecklistItem,
+                    onUpdateRoyaltySplit = onUpdateMuseRoyaltySplit,
+                    onUpdateOutreachDraft = onUpdateMuseOutreachDraft,
+                    onCopyText = onCopyText,
+                )
+            }
+
+            item(key = "social_follower_dashboard") {
+                SocialFollowerDashboardSection(
+                    state = socialDashboardState,
+                    onSaveFacebookInstagramTotals = onSaveFacebookInstagramTotals,
+                    onUpdateQueueItemStatus = onUpdateSocialQueueItemStatus,
+                    onAddQueueItem = onAddSocialQueueItem,
+                    onCopyText = onCopyText,
+                    onToggleFacebookChecklistStep = onToggleFacebookChecklistStep,
+                    onSaveFacebookPagePackage = onSaveFacebookPagePackage,
+                    onInjectFacebookPackageToHub = onInjectFacebookPackageToHub,
+                    onCheckFacebookPageAccess = onCheckFacebookPageAccess,
+                    onOpenExternalUrl = onOpenExternalUrl,
+                    onRunHubBuildTool = onRunHubBuildTool,
+                    onSaveMetaChannelTotals = onSaveMetaChannelTotals,
+                    onUpdateGrowthObjective = onUpdateGrowthObjective,
+                    onRun2MGrowthResearch = onRun2MGrowthResearch,
+                    onInject2MGrowthPlanToQueue = onInject2MGrowthPlanToQueue,
+                    onAddFacebookConnectionTarget = onAddFacebookConnectionTarget,
+                    onAdvanceFacebookConnectionStatus = onAdvanceFacebookConnectionStatus,
+                    onSelectMuseCodeTarget = onSelectMuseCodeTarget,
+                    onUpdateMusePageIdInput = onUpdateMusePageIdInput,
+                    onApproveAllReadyPostsForMuse = onApproveAllReadyPostsForMuse,
+                    onRunMuseBatchPublish = onRunMuseBatchPublish,
+                    onUpdateAdTopic = onUpdateAdTopic,
+                    onUpdateAdBudget = onUpdateAdBudget,
+                    onRunAdCampaign = onRunAdCampaign,
+                    onSelectAdCodeTarget = onSelectAdCodeTarget,
+                    onInjectAdToQueue = onInjectAdToQueue,
+                )
+            }
+
             item(key = "footer") {
                 Column(
                     modifier = Modifier
@@ -424,6 +512,18 @@ fun HubScreen(
                     )
                 }
             }
+        }
+
+        if (showProfileEditor) {
+            AnikaProfileEditorDialog(
+                profile = uiState.profile,
+                onDismiss = { showProfileEditor = false },
+                onSaveProfile = { updated ->
+                    onUpdateCompanyProfile(updated)
+                    showProfileEditor = false
+                },
+                onCopyText = onCopyText,
+            )
         }
     }
 }

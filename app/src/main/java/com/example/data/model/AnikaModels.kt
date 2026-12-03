@@ -69,6 +69,12 @@ data class CreatorProfile(
     val ensName: String = "leonardg.base.eth",
     val networkLabel: String = "Base",
     val bio: String = "Independent music producer, animated story creator, and onchain architect uniting sound frequencies, visual worlds, and Base IP infrastructure.",
+    val whatAnikaIs: String = "releases, the Anika Nexus agent platform, and the Purple Monster Chronicles creative universe, run local- users connect to use supported tools and inspect public catalogs, operator, and",
+    val musicCatalogSummary: String = "An original catalog of 30 tracks on Suno as @anikainc, led by feazer burn and one time — both release-ready and made while the account was on a paid plan. Full-length production videos are built per track; nothing posts without Leonard's approval.",
+    val platformSummary: String = "Anika Nexus (com.anikainc.nexus.autonomous): a self-published agent platform built on AI Studio with zero-key Firebase AI Logic, App Check, and Credential Manager auth — no API secrets embedded. Its agent tools work under guardrails with a mandatory human-approval hold on live orders.",
+    val onchainRecordSummary: String = "Verified on-chain via Basescan: leonardg.base.eth holds 850,000,000 ANIKA — 85% of the token's 1B max supply — plus 22 other Anika-named tokens (~178M combined).",
+    val channels: String = "Suno @anikainc · Instagram @anika_inc_ · Spotify artist page · JumpStr (Anika Inc Distribution) · founder Instagram and Threads @leonardggarcia · Facebook garciaaudit.org",
+    val contactLine: String = "Leonard Garcia, founder — Anika Inc",
 )
 
 data class FrequencyTrack(

@@ -76,6 +76,7 @@ import com.example.ui.components.shareText
 import com.example.ui.screens.AdminDiagnosticScreen
 import com.example.ui.screens.AdvancedPredictiveAiScreen
 import com.example.ui.screens.AgentTradingScreen
+import com.example.ui.screens.AnikaToolsInfraScreen
 import com.example.ui.screens.AppLauncherHubScreen
 import com.example.ui.screens.AutomotiveRwaScreen
 import com.example.ui.screens.BrowserWalletScreen
@@ -115,6 +116,7 @@ object AnikaRoutes {
     const val ROUTE_SIDEBAR_AI = "sidebar_ai"
     const val ROUTE_GOOGLE_BRIDGE = "google_bridge"
     const val ROUTE_ADMIN_DIAGNOSTICS = "admin_diagnostics"
+    const val ROUTE_ENGINEERING_LAB = "engineering_lab"
 }
 
 private data class NavDestinationItem(
@@ -228,6 +230,10 @@ fun AnikaApp(
     val googlePartnershipConfig by viewModel.googlePartnershipConfig.collectAsStateWithLifecycle()
     val googleSettlementState by viewModel.googleSettlementState.collectAsStateWithLifecycle()
     val googleTechBuilderState by viewModel.googleTechBuilderState.collectAsStateWithLifecycle()
+    val visualWorldsState by viewModel.visualWorldsUiState.collectAsStateWithLifecycle()
+    val musePackets by viewModel.musePacketsState.collectAsStateWithLifecycle()
+    val socialDashboardState by viewModel.socialDashboardState.collectAsStateWithLifecycle()
+    val toolsInfraState by viewModel.toolsInfraState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
     val context = LocalContext.current
@@ -476,6 +482,39 @@ fun AnikaApp(
                                 onDeleteLink = viewModel::deleteLink,
                                 onResetDefaults = viewModel::resetToDefaultLinks,
                                 onExploreWorlds = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
+                                musePackets = musePackets,
+                                socialDashboardState = socialDashboardState,
+                                onUpdateCompanyProfile = viewModel::updateCompanyProfile,
+                                onToggleMuseChecklistItem = viewModel::toggleMuseChecklistItem,
+                                onUpdateMuseRoyaltySplit = viewModel::updateMuseRoyaltySplit,
+                                onUpdateMuseOutreachDraft = viewModel::updateMuseOutreachDraft,
+                                onSaveFacebookInstagramTotals = viewModel::saveFacebookInstagramTotals,
+                                onUpdateSocialQueueItemStatus = viewModel::updateSocialQueueItemStatus,
+                                onAddSocialQueueItem = viewModel::addSocialQueueItem,
+                                onToggleFacebookChecklistStep = viewModel::toggleFacebookChecklistStep,
+                                onSaveFacebookPagePackage = viewModel::updateFacebookPagePackage,
+                                onInjectFacebookPackageToHub = viewModel::applyFacebookPackageToHubLinks,
+                                onCheckFacebookPageAccess = viewModel::runFacebookPageAccessCheck,
+                                onOpenExternalUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onRunHubBuildTool = viewModel::runHubBuildTool,
+                                onSaveMetaChannelTotals = { fb, ig, msg ->
+                                    viewModel.saveMetaChannelTotals(fbViews = fb, igViews = ig, messengerViews = msg)
+                                },
+                                onUpdateGrowthObjective = viewModel::updateGrowthObjective,
+                                onRun2MGrowthResearch = viewModel::run2MGrowthResearchWithGemini,
+                                onInject2MGrowthPlanToQueue = viewModel::inject2MGrowthPlanToQueue,
+                                onAddFacebookConnectionTarget = viewModel::addFacebookConnectionTarget,
+                                onAdvanceFacebookConnectionStatus = viewModel::advanceFacebookConnectionStatus,
+                                onSelectMuseCodeTarget = viewModel::selectMuseCodeTarget,
+                                onUpdateMusePageIdInput = viewModel::updateMusePageIdInput,
+                                onApproveAllReadyPostsForMuse = viewModel::approveAllReadyPostsForMuse,
+                                onRunMuseBatchPublish = viewModel::runMuseBatchPublish,
+                                onCopyText = { label, content ->
+                                    copyToClipboard(context, label, content)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
                             )
                         }
 
@@ -539,6 +578,7 @@ fun AnikaApp(
                         }
 
                         composable(AnikaRoutes.ROUTE_ONLINE_CHECKOUT) {
+                            val marketplaceState by viewModel.marketplaceState.collectAsStateWithLifecycle()
                             OnlineCheckoutScreen(
                                 cartItems = checkoutCartState,
                                 lastReceipt = checkoutReceiptState,
@@ -570,6 +610,19 @@ fun AnikaApp(
                                     openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
                                 },
                                 onDismissError = viewModel::dismissCheckoutError,
+                                marketplaceState = marketplaceState,
+                                onSearchMarketplaceQuery = viewModel::updateMarketplaceSearchQuery,
+                                onSelectMarketplaceCategory = viewModel::selectMarketplaceCategory,
+                                onSelectMarketplaceSource = viewModel::selectMarketplaceSource,
+                                onToggleMarketplaceAnikaOnly = viewModel::toggleMarketplaceAnikaOnly,
+                                onResetMarketplaceFilters = viewModel::resetMarketplaceFilters,
+                                onPostMarketplaceProduct = viewModel::postNewMarketplaceProduct,
+                                onLinkProductToAnikaHub = viewModel::linkMarketplaceProductToAnikaHub,
+                                onQueueProductForSocial = viewModel::queueMarketplaceProductInAnikaSocial,
+                                onStageProductInIpLedger = viewModel::stageMarketplaceProductInAnikaIpLedger,
+                                onSyncMarketplaceWithAnika = viewModel::syncMarketplaceWithAnikaInc,
+                                onOpenAnikaHub = { navigateToRoute(AnikaRoutes.ROUTE_HUB) },
+                                onOpenWorldsAndIp = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
                             )
                         }
 
@@ -663,6 +716,15 @@ fun AnikaApp(
                                 onOpenAdminDiagnostics = {
                                     navController.navigate(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS)
                                 },
+                                visualWorldsState = visualWorldsState,
+                                onSelectVisualWorldFilter = viewModel::selectVisualWorldFilter,
+                                onSelectVisualWorldLayoutMode = viewModel::selectVisualWorldLayoutMode,
+                                onSelectVisualWorld = viewModel::selectVisualWorld,
+                                onToggleVisualWorldPlay = viewModel::toggleVisualWorldPlay,
+                                onChangeVisualWorldSpeed = viewModel::changeVisualWorldSpeed,
+                                onTuneVisualWorldFrequency = viewModel::tuneVisualWorldFrequency,
+                                onSyncFirebaseStorageCdn = viewModel::syncFirebaseStorageCdn,
+                                onAddCustomStorageAsset = viewModel::addCustomStorageAsset,
                             )
                         }
 
@@ -1008,6 +1070,35 @@ fun AnikaApp(
                                 onDismissSmokeTestError = viewModel::clearGeminiSmokeTestError,
                                 onNotifyMessage = viewModel::notifyMessage,
                                 onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_ENGINEERING_LAB) {
+                            AnikaToolsInfraScreen(
+                                state = toolsInfraState,
+                                onSelectSection = viewModel::selectInfraSection,
+                                onUpdateAgentObjective = viewModel::updateAgentObjective,
+                                onGenerateAgentBlueprint = viewModel::generateAgentArchitectureBlueprint,
+                                onInjectBlueprintToHub = viewModel::injectAgentBlueprintToHub,
+                                onToggleAgentTool = viewModel::toggleAgentToolBinding,
+                                onRunAgentSkill = viewModel::runAgentExecutableSkill,
+                                onCreateBuildJob = viewModel::createSoftwareBuildJob,
+                                onApproveJobGate = viewModel::approveSoftwareJobGate,
+                                onAdvanceBuildJob = viewModel::advanceSoftwareBuildJob,
+                                onSelectExportTarget = viewModel::selectInfraExportTarget,
+                                onSelectHardwareNode = viewModel::selectHardwareNode,
+                                onCycleHardwarePartStatus = viewModel::cycleHardwareBomPartStatus,
+                                onAddHardwareBomPart = viewModel::addHardwareBomPart,
+                                onAddCustomHardwareNode = viewModel::addCustomHardwareNode,
+                                onAdvanceHardwarePhase = viewModel::advanceHardwarePhase,
+                                onStageHardwareToMarketplace = viewModel::stageHardwareNodeToMarketplace,
+                                onRefreshHostTelemetry = viewModel::refreshHostHardwareTelemetry,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onOpenAnikaHub = { navigateToRoute(AnikaRoutes.ROUTE_HUB) },
+                                onOpenMarketplace = { navigateToRoute(AnikaRoutes.ROUTE_ONLINE_CHECKOUT) },
                             )
                         }
                     }

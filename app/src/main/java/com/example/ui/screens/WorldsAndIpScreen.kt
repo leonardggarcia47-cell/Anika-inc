@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +73,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +111,11 @@ import com.example.data.model.RecipeDeedEntry
 import com.example.data.model.VerifiableAssetOption
 import com.example.data.model.VerifiedAssetRecord
 import com.example.data.model.WorldProject
+import com.example.data.model.AnimatedVisualWorld
+import com.example.data.model.VisualWorldFilter
+import com.example.data.model.VisualWorldGridLayoutMode
+import com.example.data.model.VisualWorldsUiState
+import com.example.ui.components.AnimatedVisualWorldsGridSection
 import com.example.lending.BaseIpArchitectureBuilder
 import com.example.lending.BaseIpAssetNode
 import com.example.lending.BaseIpHierarchySnapshot
@@ -187,6 +196,15 @@ fun WorldsAndIpScreen(
     onClearCollateralError: () -> Unit = {},
     onSignSelectedIpAsset: () -> Unit = {},
     onOpenAdminDiagnostics: () -> Unit = {},
+    visualWorldsState: VisualWorldsUiState = VisualWorldsUiState(),
+    onSelectVisualWorldFilter: (VisualWorldFilter) -> Unit = {},
+    onSelectVisualWorldLayoutMode: (VisualWorldGridLayoutMode) -> Unit = {},
+    onSelectVisualWorld: (AnimatedVisualWorld?) -> Unit = {},
+    onToggleVisualWorldPlay: () -> Unit = {},
+    onChangeVisualWorldSpeed: (Float) -> Unit = {},
+    onTuneVisualWorldFrequency: (String?) -> Unit = {},
+    onSyncFirebaseStorageCdn: () -> Unit = {},
+    onAddCustomStorageAsset: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -263,18 +281,42 @@ fun WorldsAndIpScreen(
     }
     val numberFormatter = remember { NumberFormat.getNumberInstance(Locale.US) }
 
+    @OptIn(ExperimentalMaterial3Api::class)
+    val pullToRefreshState = rememberPullToRefreshState()
+
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
+        @OptIn(ExperimentalMaterial3Api::class)
+        PullToRefreshBox(
+            isRefreshing = visualWorldsState.isSyncingCdn,
+            onRefresh = onSyncFirebaseStorageCdn,
+            state = pullToRefreshState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = visualWorldsState.isSyncingCdn,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .testTag("visual_worlds_pull_refresh_indicator"),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = brand.emerald,
+                )
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 880.dp)
-                .testTag("worlds_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .testTag("visual_worlds_pull_to_refresh"),
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 880.dp)
+                    .align(Alignment.TopCenter)
+                    .testTag("worlds_list"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
             item(key = "worlds_header") {
                 Column {
                     Text(
@@ -355,6 +397,21 @@ fun WorldsAndIpScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "animated_visual_worlds_grid_showcase") {
+                AnimatedVisualWorldsGridSection(
+                    state = visualWorldsState,
+                    onSelectFilter = onSelectVisualWorldFilter,
+                    onSelectLayoutMode = onSelectVisualWorldLayoutMode,
+                    onSelectWorld = onSelectVisualWorld,
+                    onTogglePlay = onToggleVisualWorldPlay,
+                    onChangeSpeed = onChangeVisualWorldSpeed,
+                    onTuneFrequency = onTuneVisualWorldFrequency,
+                    onSyncCdn = onSyncFirebaseStorageCdn,
+                    onAddCustomAsset = onAddCustomStorageAsset,
+                    onCopyText = onCopyIdentifier,
+                )
             }
 
             items(
@@ -880,6 +937,7 @@ fun WorldsAndIpScreen(
                     },
                 )
             }
+        }
         }
     }
 
