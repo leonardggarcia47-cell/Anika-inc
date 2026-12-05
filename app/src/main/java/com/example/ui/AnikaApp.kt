@@ -511,6 +511,11 @@ fun AnikaApp(
                                 onUpdateMusePageIdInput = viewModel::updateMusePageIdInput,
                                 onApproveAllReadyPostsForMuse = viewModel::approveAllReadyPostsForMuse,
                                 onRunMuseBatchPublish = viewModel::runMuseBatchPublish,
+                                onUpdateAdTopic = viewModel::updateAdTopic,
+                                onUpdateAdBudget = viewModel::updateAdBudget,
+                                onRunAdCampaign = viewModel::runGeminiAdCampaign,
+                                onSelectAdCodeTarget = viewModel::selectAdCodeTarget,
+                                onInjectAdToQueue = viewModel::injectAdToQueue,
                                 onCopyText = { label, content ->
                                     copyToClipboard(context, label, content)
                                     viewModel.notifyMessage("Copied $label")

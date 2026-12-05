@@ -246,9 +246,21 @@ object MuseAdCodeGenerator {
     }
 
     fun buildAdCsvImport(bp: AdCampaignBlueprint): String {
+        fun csvCell(raw: String): String = "\"${raw.replace("\n", " ").replace("\"", "\"\"")}\""
         return buildString {
             appendLine("Campaign Name,Objective,Daily Budget,Target Audience,Headline,Primary Text,CTA,Estimated Reach")
-            appendLine("\"${bp.campaignTitle}\",\"ENGAGEMENT\",${bp.dailyBudgetUsd},\"${bp.targetAudience}\",\"${bp.adHeadline}\",\"${bp.primaryAdText.replace("\n", " ")}\",\"${bp.callToAction}\",\"${bp.estimatedReach}\"")
+            appendLine(
+                listOf(
+                    csvCell(bp.campaignTitle),
+                    csvCell("ENGAGEMENT"),
+                    bp.dailyBudgetUsd.toString(),
+                    csvCell(bp.targetAudience),
+                    csvCell(bp.adHeadline),
+                    csvCell(bp.primaryAdText),
+                    csvCell(bp.callToAction),
+                    csvCell(bp.estimatedReach),
+                ).joinToString(","),
+            )
         }
     }
 

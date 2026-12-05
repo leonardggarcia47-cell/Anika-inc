@@ -171,6 +171,7 @@ internal fun MuseGeminiAdCampaignSection(
                         enabled = !isStreaming,
                         modifier = Modifier
                             .weight(1.2f)
+                            .align(Alignment.CenterVertically)
                             .minimumInteractiveComponentSize()
                             .testTag("run_ad_campaign_btn"),
                     ) {
@@ -331,7 +332,9 @@ internal fun MuseGeminiAdCampaignSection(
                                             selected = state.selectedAdCodeTarget == target,
                                             onClick = { onSelectAdCodeTarget(target) },
                                             label = { Text(target.label) },
-                                            modifier = Modifier.minimumInteractiveComponentSize(),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("ad_code_target_${target.name}"),
                                         )
                                     }
                                 }
@@ -339,7 +342,9 @@ internal fun MuseGeminiAdCampaignSection(
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ad_generated_code_card"),
                                 ) {
                                     Text(
                                         text = generatedCode,
@@ -348,6 +353,12 @@ internal fun MuseGeminiAdCampaignSection(
                                         modifier = Modifier.padding(10.dp),
                                     )
                                 }
+
+                                Text(
+                                    text = "Approval Gate: Staged campaigns default to PAUSED with zero silent spend until Leonard approves in Meta Ads Manager.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -369,7 +380,8 @@ internal fun MuseGeminiAdCampaignSection(
                                         onClick = { onCopyText(state.selectedAdCodeTarget.fileName, generatedCode) },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .minimumInteractiveComponentSize(),
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("copy_ad_code_btn"),
                                     ) {
                                         Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))

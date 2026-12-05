@@ -5267,6 +5267,7 @@ class AnikaViewModel(
         private val agentArchitectClient: AnikaAgentArchitectClient = FirebaseAnikaAgentArchitectClient(),
         private val growthResearchClient: GrowthResearchClient = FirebaseGrowthResearchClient(),
         private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
+        private val adCampaignClient: AdCampaignClient = FirebaseAdCampaignClient(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -5287,6 +5288,7 @@ class AnikaViewModel(
                 agentArchitectClient = agentArchitectClient,
                 growthResearchClient = growthResearchClient,
                 metaGraphPublisherClient = metaGraphPublisherClient,
+                adCampaignClient = adCampaignClient,
             ) as T
         }
     }
