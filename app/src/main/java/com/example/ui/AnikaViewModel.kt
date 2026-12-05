@@ -177,6 +177,18 @@ import com.example.transparency.CommunityTransparencyClient
 import com.example.transparency.CommunityTransparencyUiState
 import com.example.transparency.HttpCommunityTransparencyClient
 import com.example.transparency.TransparencyTxCategory
+import com.example.musev6.FirebaseMuseArchitectureGeneratorClient
+import com.example.musev6.MuseArchitectureGeneratorClient
+import com.example.musev6.MuseAuditEvent
+import com.example.musev6.MuseCommandCenterTab
+import com.example.musev6.MuseEngineeringPipelineJob
+import com.example.musev6.MuseEventType
+import com.example.musev6.MuseExecutionLifecycle
+import com.example.musev6.MuseImplementationStatus
+import com.example.musev6.MusePendingApprovalGate
+import com.example.musev6.MuseV6CommandCenterUiState
+import com.example.musev6.MuseV6InventoryAnalyzer
+import com.example.musev6.MuseWorkflowStage
 import com.example.wallet.EtherscanTxSummary
 import com.example.wallet.MeshKeyPrefsStore
 import com.example.wallet.WalletVerificationClient
@@ -340,6 +352,7 @@ class AnikaViewModel(
     private val mp3ToWavConverter: Mp3ToWavConverterClient = Mp3ToWavConversionEngine(),
     private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
     private val communityTransparencyClient: CommunityTransparencyClient = HttpCommunityTransparencyClient(),
+    private val museV6ArchitectureClient: MuseArchitectureGeneratorClient = FirebaseMuseArchitectureGeneratorClient(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -470,6 +483,8 @@ class AnikaViewModel(
     )
 
     private val _transparencyLiveMeta = MutableStateFlow(TransparencyLiveMeta())
+
+    private val _museV6Meta = MutableStateFlow(MuseV6CommandCenterUiState())
 
     private var appContextRef: Context? = null
 
@@ -1303,6 +1318,20 @@ class AnikaViewModel(
         ),
     )
 
+    private val museV6RoomSnapshot = combine(
+        verifiedAssets,
+        ledgerEntries,
+        recipeDeeds,
+        _walletState,
+        _toolsInfraState,
+    ) { assets, ledger, deeds, wallet, infra ->
+        val holderAddr = wallet.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: AnikaSeedData.VALIDATOR_TREASURY_ADDRESS
+        Triple(assets.size, ledger.size, Triple(deeds.size, holderAddr, infra))
+    }
+
+    val museV6State: StateFlow<MuseV6CommandCenterUiState> = _museV6Meta.asStateFlow()
+
     private data class DataRevenueMeta(
         val partnerFeedUrl: String = "",
         val isSyncingFeed: Boolean = false,
@@ -1397,6 +1426,22 @@ class AnikaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+        }
+        viewModelScope.launch {
+            museV6RoomSnapshot.collect { (assetsCount, ledgerCount, inner) ->
+                val (deedsCount, holderAddr, infra) = inner
+                _museV6Meta.update { v6 ->
+                    val snapshot = MuseV6InventoryAnalyzer.buildInventorySnapshot(
+                        toolsInfraState = infra,
+                        v6Tools = v6.toolRegistry,
+                        verifiedAssetsCount = assetsCount,
+                        ledgerEntriesCount = ledgerCount,
+                        recipeDeedsCount = deedsCount,
+                        walletAddress = holderAddr,
+                    )
+                    v6.copy(inventorySnapshot = snapshot)
+                }
+            }
         }
     }
 
@@ -6471,6 +6516,618 @@ class AnikaViewModel(
         }
     }
 
+    // =========================================================================
+    // META MUSE v6.0 — COMMAND CENTER 2.0 & muse.architecture.generator
+    // =========================================================================
+
+    fun selectMuseV6Tab(tab: MuseCommandCenterTab) {
+        _museV6Meta.update { it.copy(activeTab = tab) }
+    }
+
+    fun updateMuseV6Objective(objective: String) {
+        _museV6Meta.update { it.copy(architectureObjectiveInput = objective) }
+    }
+
+    fun filterMuseV6ToolsByStatus(status: MuseImplementationStatus?) {
+        _museV6Meta.update { it.copy(toolStatusFilter = status) }
+    }
+
+    fun updateMuseV6ToolSearch(query: String) {
+        _museV6Meta.update { it.copy(toolSearchQuery = query) }
+    }
+
+    fun dismissMuseV6Error() {
+        _museV6Meta.update { it.copy(generationError = null) }
+    }
+
+    fun toggleMuseV6ToolEnabled(toolId: String) {
+        val tool = _museV6Meta.value.toolRegistry.firstOrNull { it.toolId == toolId } ?: return
+        val nextEnabled = !tool.isEnabled
+        val corrId = "corr-mv6-${UUID.randomUUID().toString().take(8)}"
+        val evtType = if (nextEnabled) MuseEventType.TOOL_REGISTERED else MuseEventType.TOOL_DISABLED
+        val evt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = corrId,
+            eventType = evtType,
+            actor = "Leonard Garcia (Operator)",
+            toolId = toolId,
+            lifecycle = MuseExecutionLifecycle.COMPLETED,
+            summary = if (nextEnabled) "Enabled ${tool.name}" else "Disabled ${tool.name}",
+            detail = "Owner-controlled tool availability updated via Tool Registry v6.",
+            timestampUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso(),
+            persistedToRoom = false,
+        )
+        _museV6Meta.update { current ->
+            current.copy(
+                toolRegistry = current.toolRegistry.map {
+                    if (it.toolId == toolId) it.copy(isEnabled = nextEnabled) else it
+                },
+                eventLog = (listOf(evt) + current.eventLog).take(60),
+                lastStatusMessage = evt.summary,
+            )
+        }
+    }
+
+    fun runMuseArchitectureGenerator(objectiveOverride: String? = null) {
+        if (_museV6Meta.value.isGeneratingArchitecture) return
+        val effectiveObjective = (objectiveOverride ?: _museV6Meta.value.architectureObjectiveInput)
+            .trim()
+            .ifBlank { MuseV6CommandCenterUiState.DEFAULT_ARCHITECT_OBJECTIVE }
+        val correlationId = "corr-arch-${UUID.randomUUID().toString().take(8)}"
+        val startUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+        val inventory = museV6State.value.inventorySnapshot
+
+        val createdEvt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = correlationId,
+            eventType = MuseEventType.TASK_CREATED,
+            actor = "Product Architect Agent",
+            toolId = "muse.architecture.generator",
+            lifecycle = MuseExecutionLifecycle.RUNNING,
+            summary = "Invoked muse.architecture.generator",
+            detail = effectiveObjective.take(160),
+            timestampUtc = startUtc,
+            persistedToRoom = false,
+        )
+
+        _museV6Meta.update { current ->
+            current.copy(
+                activeTab = MuseCommandCenterTab.ARCHITECT,
+                architectureObjectiveInput = effectiveObjective,
+                isGeneratingArchitecture = true,
+                streamingDraftPreview = "",
+                generationError = null,
+                toolRegistry = current.toolRegistry.map { tool ->
+                    if (tool.toolId == "muse.architecture.generator") {
+                        tool.copy(
+                            lastCorrelationId = correlationId,
+                            lastLifecycle = MuseExecutionLifecycle.RUNNING,
+                            lastRunSummary = "Streaming blueprint via Firebase.ai...",
+                        )
+                    } else {
+                        tool
+                    }
+                },
+                eventLog = (listOf(createdEvt) + current.eventLog).take(60),
+            )
+        }
+
+        viewModelScope.launch {
+            val result = museV6ArchitectureClient.generateArchitectureBlueprint(
+                objective = effectiveObjective,
+                inventory = inventory,
+                correlationId = correlationId,
+                onStreamingPreview = { partial ->
+                    _museV6Meta.update { it.copy(streamingDraftPreview = partial.takeLast(1200)) }
+                },
+            )
+            result.fold(
+                onSuccess = { blueprint ->
+                    val completedUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+                    val auditEntry = LedgerAuditEntry(
+                        transactionId = "mv6-arch-${blueprint.blueprintId}",
+                        seq = 0,
+                        block = 8453L,
+                        timestamp = completedUtc,
+                        sourceNode = "muse.architecture.generator",
+                        targetNode = blueprint.title.take(64),
+                        amountUsd = blueprint.registeredToolIds.size.toLong(),
+                        rail = "Meta Muse v6 • ${blueprint.modelUsed}",
+                        category = "MUSE_V6_ARCHITECTURE",
+                        status = blueprint.readinessStatus.code,
+                        txHash = correlationId,
+                        merkleProof = "${blueprint.assignedAgents.size} agents/${blueprint.intelligenceLayersUsed.size} layers",
+                    )
+                    runCatching { repository.upsertLedgerAuditEntries(listOf(auditEntry)) }
+
+                    val doneEvt = MuseAuditEvent(
+                        eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+                        correlationId = correlationId,
+                        eventType = MuseEventType.EXECUTION_COMPLETED,
+                        actor = "Product Architect Agent",
+                        toolId = "muse.architecture.generator",
+                        lifecycle = MuseExecutionLifecycle.COMPLETED,
+                        summary = "Generated '${blueprint.title}' (${blueprint.modelUsed})",
+                        detail = blueprint.truthfulnessAndStatusAudit.take(180),
+                        timestampUtc = completedUtc,
+                        persistedToRoom = true,
+                    )
+                    _museV6Meta.update { current ->
+                        current.copy(
+                            isGeneratingArchitecture = false,
+                            streamingDraftPreview = "",
+                            activeBlueprint = blueprint,
+                            blueprintHistory = (listOf(blueprint) + current.blueprintHistory).take(12),
+                            generationError = null,
+                            toolRegistry = current.toolRegistry.map { tool ->
+                                if (tool.toolId == "muse.architecture.generator") {
+                                    tool.copy(
+                                        lastCorrelationId = correlationId,
+                                        lastLifecycle = MuseExecutionLifecycle.COMPLETED,
+                                        lastRunSummary = "Generated '${blueprint.title}' via ${blueprint.modelUsed}",
+                                    )
+                                } else {
+                                    tool
+                                }
+                            },
+                            eventLog = (listOf(doneEvt) + current.eventLog).take(60),
+                            lastStatusMessage = "muse.architecture.generator completed: ${blueprint.title}",
+                        )
+                    }
+                    _messages.tryEmit("Meta Muse v6 blueprint generated: ${blueprint.title}")
+                },
+                onFailure = { err ->
+                    val errMsg = err.localizedMessage ?: "muse.architecture.generator execution failed."
+                    val failUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+                    val failAudit = LedgerAuditEntry(
+                        transactionId = "mv6-err-${UUID.randomUUID().toString().take(8)}",
+                        seq = 0,
+                        block = 8453L,
+                        timestamp = failUtc,
+                        sourceNode = "muse.architecture.generator",
+                        targetNode = "Architecture Generation Failed",
+                        amountUsd = 0L,
+                        rail = "Meta Muse v6 • Firebase AI",
+                        category = "MUSE_V6_ARCHITECTURE",
+                        status = "FAILED",
+                        txHash = correlationId,
+                        merkleProof = errMsg.take(80),
+                    )
+                    runCatching { repository.upsertLedgerAuditEntries(listOf(failAudit)) }
+                    val failEvt = MuseAuditEvent(
+                        eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+                        correlationId = correlationId,
+                        eventType = MuseEventType.EXECUTION_FAILED,
+                        actor = "Product Architect Agent",
+                        toolId = "muse.architecture.generator",
+                        lifecycle = MuseExecutionLifecycle.FAILED,
+                        summary = "muse.architecture.generator failed",
+                        detail = errMsg,
+                        timestampUtc = failUtc,
+                        persistedToRoom = true,
+                    )
+                    _museV6Meta.update { current ->
+                        current.copy(
+                            isGeneratingArchitecture = false,
+                            streamingDraftPreview = "",
+                            generationError = errMsg,
+                            toolRegistry = current.toolRegistry.map { tool ->
+                                if (tool.toolId == "muse.architecture.generator") {
+                                    tool.copy(
+                                        lastCorrelationId = correlationId,
+                                        lastLifecycle = MuseExecutionLifecycle.FAILED,
+                                        lastRunSummary = "Failed: $errMsg",
+                                    )
+                                } else {
+                                    tool
+                                }
+                            },
+                            eventLog = (listOf(failEvt) + current.eventLog).take(60),
+                            lastStatusMessage = errMsg,
+                        )
+                    }
+                    _messages.tryEmit(errMsg)
+                },
+            )
+        }
+    }
+
+    fun executeMuseV6Tool(toolId: String, context: Context? = appContextRef) {
+        val current = museV6State.value
+        val tool = current.toolRegistry.firstOrNull { it.toolId == toolId } ?: return
+        val correlationId = "corr-tool-${UUID.randomUUID().toString().take(8)}"
+        val nowUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+
+        if (!tool.isEnabled) {
+            _messages.tryEmit("${tool.name} is disabled by operator policy.")
+            return
+        }
+
+        if (tool.approvalRequired || tool.permissionTier.requiresExplicitApproval) {
+            val approvedGate = current.pendingApprovals.firstOrNull { it.toolId == toolId && it.isApproved }
+            if (approvedGate == null) {
+                val existingPending = current.pendingApprovals.any { it.toolId == toolId && !it.isApproved }
+                val newGate = if (existingPending) {
+                    null
+                } else {
+                    MusePendingApprovalGate(
+                        approvalId = "gate-${UUID.randomUUID().toString().take(8)}",
+                        correlationId = correlationId,
+                        toolId = toolId,
+                        actionTitle = "Authorize ${tool.name}",
+                        requestedBy = tool.authorizedAgents.firstOrNull() ?: "Meta Muse Agent",
+                        rationale = "Permission tier ${tool.permissionTier.code} requires explicit Leonard Garcia operator sign-off.",
+                        permissionTier = tool.permissionTier,
+                        requestedAtUtc = nowUtc,
+                    )
+                }
+                val gateEvt = MuseAuditEvent(
+                    eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+                    correlationId = correlationId,
+                    eventType = MuseEventType.APPROVAL_REQUESTED,
+                    actor = "Sentinel Security Gate",
+                    toolId = toolId,
+                    lifecycle = MuseExecutionLifecycle.REQUESTED,
+                    summary = "Approval required before executing ${tool.toolId}",
+                    detail = "Permission tier ${tool.permissionTier.code} blocked unapproved run.",
+                    timestampUtc = nowUtc,
+                    persistedToRoom = false,
+                )
+                _museV6Meta.update { s ->
+                    s.copy(
+                        pendingApprovals = if (newGate != null) listOf(newGate) + s.pendingApprovals else s.pendingApprovals,
+                        toolRegistry = s.toolRegistry.map { t ->
+                            if (t.toolId == toolId) {
+                                t.copy(
+                                    lastCorrelationId = correlationId,
+                                    lastLifecycle = MuseExecutionLifecycle.REQUESTED,
+                                    lastRunSummary = "Awaiting Leonard Garcia approval (${tool.permissionTier.code})",
+                                )
+                            } else {
+                                t
+                            }
+                        },
+                        eventLog = (listOf(gateEvt) + s.eventLog).take(60),
+                        lastStatusMessage = "Approval Gate triggered for ${tool.name}. Approve below before executing.",
+                    )
+                }
+                _messages.tryEmit("Approval required for ${tool.name} (${tool.permissionTier.code}).")
+                return
+            }
+        }
+
+        if (!tool.isLocalExecutable) {
+            val statusStr = tool.statuses.joinToString("/") { it.code }
+            val msg = "${tool.name} is [$statusStr]: ${tool.evidenceNote}"
+            val evt = MuseAuditEvent(
+                eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+                correlationId = correlationId,
+                eventType = MuseEventType.CONNECTOR_VERIFIED,
+                actor = "MuseTruthfulnessAudit",
+                toolId = toolId,
+                lifecycle = MuseExecutionLifecycle.FAILED,
+                summary = "Blocked non-live execution ($statusStr)",
+                detail = tool.evidenceNote,
+                timestampUtc = nowUtc,
+                persistedToRoom = false,
+            )
+            _museV6Meta.update { s ->
+                s.copy(
+                    toolRegistry = s.toolRegistry.map { t ->
+                        if (t.toolId == toolId) {
+                            t.copy(
+                                lastCorrelationId = correlationId,
+                                lastLifecycle = MuseExecutionLifecycle.FAILED,
+                                lastRunSummary = "Not executed ($statusStr) — external service required",
+                            )
+                        } else {
+                            t
+                        }
+                    },
+                    eventLog = (listOf(evt) + s.eventLog).take(60),
+                    lastDeterministicExecutionOutput = msg,
+                    lastStatusMessage = msg,
+                )
+            }
+            _messages.tryEmit(msg)
+            return
+        }
+
+        if (toolId == "muse.architecture.generator") {
+            runMuseArchitectureGenerator()
+            return
+        }
+
+        val linkedInfra = tool.linkedInfraToolId
+        if (linkedInfra != null && context != null && linkedInfra != "tool_approval_gate") {
+            triggerRegisteredInfraTool(linkedInfra, context)
+            val evt = MuseAuditEvent(
+                eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+                correlationId = correlationId,
+                eventType = MuseEventType.EXECUTION_COMPLETED,
+                actor = tool.authorizedAgents.firstOrNull() ?: "Meta Muse Operator",
+                toolId = toolId,
+                lifecycle = MuseExecutionLifecycle.COMPLETED,
+                summary = "Dispatched to $linkedInfra",
+                detail = "Executed via AnikaToolsInfraEngine with correlation ID $correlationId",
+                timestampUtc = nowUtc,
+                persistedToRoom = true,
+            )
+            _museV6Meta.update { s ->
+                s.copy(
+                    toolRegistry = s.toolRegistry.map { t ->
+                        if (t.toolId == toolId) {
+                            t.copy(
+                                lastCorrelationId = correlationId,
+                                lastLifecycle = MuseExecutionLifecycle.COMPLETED,
+                                lastRunSummary = "Dispatched via $linkedInfra [$correlationId]",
+                            )
+                        } else {
+                            t
+                        }
+                    },
+                    eventLog = (listOf(evt) + s.eventLog).take(60),
+                    lastDeterministicExecutionOutput = "${evt.summary} — ${evt.detail}",
+                    lastStatusMessage = "Executed ${tool.name}",
+                )
+            }
+            return
+        }
+
+        val (outputSummary, findings) = MuseV6InventoryAnalyzer.runDeterministicTool(
+            tool = tool,
+            state = current,
+            correlationId = correlationId,
+        )
+        val combinedDetail = if (findings.isEmpty()) outputSummary else "$outputSummary | ${findings.joinToString("; ")}"
+        val evt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = correlationId,
+            eventType = MuseEventType.EXECUTION_COMPLETED,
+            actor = tool.authorizedAgents.firstOrNull() ?: "Meta Muse Engine",
+            toolId = toolId,
+            lifecycle = MuseExecutionLifecycle.VERIFIED,
+            summary = "Verified execution: ${tool.toolId}",
+            detail = combinedDetail,
+            timestampUtc = nowUtc,
+            persistedToRoom = true,
+        )
+        viewModelScope.launch {
+            runCatching {
+                repository.upsertLedgerAuditEntries(
+                    listOf(
+                        LedgerAuditEntry(
+                            transactionId = "mv6-tool-${UUID.randomUUID().toString().take(8)}",
+                            seq = 0,
+                            block = 8453L,
+                            timestamp = nowUtc,
+                            sourceNode = tool.toolId,
+                            targetNode = tool.permissionTier.code,
+                            amountUsd = 1L,
+                            rail = "Meta Muse v6 Tool Engine",
+                            category = "MUSE_V6_TOOL_EXEC",
+                            status = "VERIFIED",
+                            txHash = correlationId,
+                            merkleProof = outputSummary.take(80),
+                        ),
+                    ),
+                )
+            }
+        }
+        _museV6Meta.update { s ->
+            s.copy(
+                toolRegistry = s.toolRegistry.map { t ->
+                    if (t.toolId == toolId) {
+                        t.copy(
+                            lastCorrelationId = correlationId,
+                            lastLifecycle = MuseExecutionLifecycle.VERIFIED,
+                            lastRunSummary = outputSummary,
+                        )
+                    } else {
+                        t
+                    }
+                },
+                eventLog = (listOf(evt) + s.eventLog).take(60),
+                lastDeterministicExecutionOutput = combinedDetail,
+                lastStatusMessage = outputSummary,
+            )
+        }
+        _messages.tryEmit("Verified ${tool.toolId}")
+    }
+
+    fun approveMuseV6Gate(approvalId: String) {
+        val gate = _museV6Meta.value.pendingApprovals.firstOrNull { it.approvalId == approvalId } ?: return
+        val nowUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+        val evt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = gate.correlationId,
+            eventType = MuseEventType.EXECUTION_COMPLETED,
+            actor = "Leonard Garcia (Operator)",
+            toolId = gate.toolId,
+            lifecycle = MuseExecutionLifecycle.ACCEPTED,
+            summary = "Operator approved gate for ${gate.toolId}",
+            detail = "Explicit sign-off recorded at $nowUtc",
+            timestampUtc = nowUtc,
+            persistedToRoom = true,
+        )
+        viewModelScope.launch {
+            runCatching {
+                repository.upsertLedgerAuditEntries(
+                    listOf(
+                        LedgerAuditEntry(
+                            transactionId = "mv6-gate-$approvalId",
+                            seq = 0,
+                            block = 8453L,
+                            timestamp = nowUtc,
+                            sourceNode = "Leonard Garcia",
+                            targetNode = gate.toolId,
+                            amountUsd = 1L,
+                            rail = "Meta Muse v6 Approval Gate",
+                            category = "MUSE_V6_APPROVAL",
+                            status = "APPROVED",
+                            txHash = gate.correlationId,
+                            merkleProof = gate.permissionTier.code,
+                        ),
+                    ),
+                )
+            }
+        }
+        _museV6Meta.update { current ->
+            current.copy(
+                pendingApprovals = current.pendingApprovals.map {
+                    if (it.approvalId == approvalId) it.copy(isApproved = true, resolvedAtUtc = nowUtc) else it
+                },
+                eventLog = (listOf(evt) + current.eventLog).take(60),
+                lastStatusMessage = "Approved ${gate.toolId} (${gate.correlationId})",
+            )
+        }
+        _messages.tryEmit("Approved ${gate.toolId}")
+    }
+
+    fun createMuseV6PipelineJob(title: String, targetDomain: String) {
+        val cleanTitle = title.trim().ifBlank { "Meta Muse v6 Feature Build" }
+        val cleanDomain = targetDomain.trim().ifBlank { "Autonomous Platform Core" }
+        val corrId = "corr-pipe-${UUID.randomUUID().toString().take(8)}"
+        val nowUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+        val newJob = MuseEngineeringPipelineJob(
+            jobId = "mv6-job-${UUID.randomUUID().toString().take(6)}",
+            correlationId = corrId,
+            title = cleanTitle,
+            targetDomain = cleanDomain,
+            assignedAgents = listOf("Product Architect Agent", "Backend Engineer Agent", "QA & Test Engineer Agent", "Security Reviewer Agent"),
+            currentStage = MuseWorkflowStage.RESEARCH,
+            isOperatorApproved = false,
+            stageEvidence = "Created in 10-Stage Engineering Factory @ $nowUtc",
+            status = MuseImplementationStatus.IN_DEVELOPMENT,
+        )
+        val evt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = corrId,
+            eventType = MuseEventType.TASK_CREATED,
+            actor = "Product Architect Agent",
+            toolId = "muse.reasoning.planner",
+            lifecycle = MuseExecutionLifecycle.QUEUED,
+            summary = "Created 10-stage job '$cleanTitle'",
+            detail = "Domain: $cleanDomain | Starts at Stage 1 (Research)",
+            timestampUtc = nowUtc,
+            persistedToRoom = false,
+        )
+        _museV6Meta.update { current ->
+            current.copy(
+                pipelineJobs = listOf(newJob) + current.pipelineJobs,
+                eventLog = (listOf(evt) + current.eventLog).take(60),
+                lastStatusMessage = "Queued 10-stage job: $cleanTitle",
+            )
+        }
+        _messages.tryEmit("Queued 10-stage job: $cleanTitle")
+    }
+
+    fun approveMuseV6PipelineGate(jobId: String) {
+        val job = _museV6Meta.value.pipelineJobs.firstOrNull { it.jobId == jobId } ?: return
+        val nowUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+        val evt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = job.correlationId,
+            eventType = MuseEventType.BUILD_VERIFIED,
+            actor = "Leonard Garcia (Operator)",
+            toolId = "tool_approval_gate",
+            lifecycle = MuseExecutionLifecycle.ACCEPTED,
+            summary = "Stage 8 Approval granted for '${job.title}'",
+            detail = "Unlocked Stage 9 (Deployment) & Stage 10 (Verification).",
+            timestampUtc = nowUtc,
+            persistedToRoom = true,
+        )
+        _museV6Meta.update { current ->
+            current.copy(
+                pipelineJobs = current.pipelineJobs.map {
+                    if (it.jobId == jobId) {
+                        it.copy(
+                            isOperatorApproved = true,
+                            approvedBy = "Leonard Garcia",
+                            approvedAtUtc = nowUtc,
+                            stageEvidence = "Stage 8 Operator Approval signed @ $nowUtc",
+                        )
+                    } else {
+                        it
+                    }
+                },
+                eventLog = (listOf(evt) + current.eventLog).take(60),
+                lastStatusMessage = "Stage 8 Approval granted for ${job.title}",
+            )
+        }
+        _messages.tryEmit("Stage 8 Approval granted for ${job.title}")
+    }
+
+    fun advanceMuseV6PipelineJob(jobId: String) {
+        val job = _museV6Meta.value.pipelineJobs.firstOrNull { it.jobId == jobId } ?: return
+        val stages = MuseWorkflowStage.entries
+        val currentIdx = stages.indexOf(job.currentStage)
+        if (currentIdx < 0 || currentIdx >= stages.lastIndex) {
+            _messages.tryEmit("${job.title} is already at Stage 10 (Verification).")
+            return
+        }
+        val nowUtc = MuseV6CommandCenterUiState.currentUtcTimestampIso()
+        if (job.currentStage == MuseWorkflowStage.APPROVAL && !job.isOperatorApproved) {
+            val alertEvt = MuseAuditEvent(
+                eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+                correlationId = job.correlationId,
+                eventType = MuseEventType.SECURITY_ALERT,
+                actor = "Security Reviewer Agent",
+                toolId = "tool_approval_gate",
+                lifecycle = MuseExecutionLifecycle.FAILED,
+                summary = "Blocked Stage 9 Promotion for '${job.title}'",
+                detail = "Stage 8 human operator approval is mandatory before Deployment.",
+                timestampUtc = nowUtc,
+                persistedToRoom = false,
+            )
+            _museV6Meta.update { current ->
+                current.copy(
+                    eventLog = (listOf(alertEvt) + current.eventLog).take(60),
+                    lastStatusMessage = "Blocked: Leonard Garcia must approve Stage 8 before Deployment.",
+                )
+            }
+            _messages.tryEmit("Stage 8 approval required before Deployment.")
+            return
+        }
+        val nextStage = stages[currentIdx + 1]
+        val nextStatus = when (nextStage) {
+            MuseWorkflowStage.VERIFICATION -> MuseImplementationStatus.VERIFIED
+            MuseWorkflowStage.DEPLOYMENT -> MuseImplementationStatus.DEPLOYED
+            MuseWorkflowStage.SECURITY_REVIEW, MuseWorkflowStage.APPROVAL -> MuseImplementationStatus.TESTED
+            MuseWorkflowStage.CODE_GENERATION, MuseWorkflowStage.TESTING -> MuseImplementationStatus.IMPLEMENTED
+            else -> MuseImplementationStatus.IN_DEVELOPMENT
+        }
+        val evt = MuseAuditEvent(
+            eventId = "evt-${UUID.randomUUID().toString().take(8)}",
+            correlationId = job.correlationId,
+            eventType = if (nextStage == MuseWorkflowStage.VERIFICATION) MuseEventType.BUILD_VERIFIED else MuseEventType.EXECUTION_COMPLETED,
+            actor = job.assignedAgents.firstOrNull() ?: "Meta Muse Factory",
+            toolId = "muse.reasoning.planner",
+            lifecycle = if (nextStage == MuseWorkflowStage.VERIFICATION) MuseExecutionLifecycle.VERIFIED else MuseExecutionLifecycle.COMPLETED,
+            summary = "'${job.title}' -> Stage ${nextStage.stageNumber}: ${nextStage.label}",
+            detail = "Transitioned from ${job.currentStage.label} to ${nextStage.label}.",
+            timestampUtc = nowUtc,
+            persistedToRoom = nextStage == MuseWorkflowStage.VERIFICATION,
+        )
+        _museV6Meta.update { current ->
+            current.copy(
+                pipelineJobs = current.pipelineJobs.map {
+                    if (it.jobId == jobId) {
+                        it.copy(
+                            currentStage = nextStage,
+                            status = nextStatus,
+                            stageEvidence = "Completed ${job.currentStage.label}; active at Stage ${nextStage.stageNumber} (${nextStage.label}) @ $nowUtc",
+                        )
+                    } else {
+                        it
+                    }
+                },
+                eventLog = (listOf(evt) + current.eventLog).take(60),
+                lastStatusMessage = "${job.title} -> Stage ${nextStage.stageNumber} (${nextStage.label})",
+            )
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         autoTrackJob?.cancel()
@@ -6512,6 +7169,7 @@ class AnikaViewModel(
         private val mp3ToWavConverter: Mp3ToWavConverterClient = Mp3ToWavConversionEngine(),
         private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
         private val communityTransparencyClient: CommunityTransparencyClient = HttpCommunityTransparencyClient(),
+        private val museV6ArchitectureClient: MuseArchitectureGeneratorClient = FirebaseMuseArchitectureGeneratorClient(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -6540,6 +7198,7 @@ class AnikaViewModel(
                 mp3ToWavConverter = mp3ToWavConverter,
                 wavPreviewPlayer = wavPreviewPlayer,
                 communityTransparencyClient = communityTransparencyClient,
+                museV6ArchitectureClient = museV6ArchitectureClient,
             ) as T
         }
     }

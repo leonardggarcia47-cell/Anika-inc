@@ -181,6 +181,14 @@ fun AppLauncherHubScreen(
             route = "community_transparency",
             isHot = true,
         ),
+        BuiltInAppItem(
+            id = "muse_v6",
+            title = "Meta Muse v6",
+            subtitle = "Architecture Gen & Command 2.0",
+            icon = Icons.Filled.AutoAwesome,
+            route = "muse_v6_command_center",
+            isHot = true,
+        ),
     )
 
     LazyVerticalGrid(

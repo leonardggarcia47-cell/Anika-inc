@@ -102,6 +102,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_GOOGLE_BRIDGE, "Google Bridge", "API", Icons.Filled.Hub, "sidebar_google_bridge"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB, "Build & Hardware", "FORGE", Icons.Filled.DeveloperBoard, "sidebar_engineering_lab"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB_GRID, "Engineering Lab Grid", "TOOLS", Icons.Filled.Build, "sidebar_eng_lab_grid"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER, "Meta Muse v6.0", "v6.0", Icons.Filled.AutoAwesome, "sidebar_muse_v6"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

@@ -89,6 +89,7 @@ import com.example.ui.screens.EngineeringLabScreen
 import com.example.ui.screens.Gen5CloudPortalScreen
 import com.example.ui.screens.GoogleBridgeScreen
 import com.example.ui.screens.HubScreen
+import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
 import com.example.ui.screens.WorldsAndIpScreen
@@ -121,6 +122,7 @@ object AnikaRoutes {
     const val ROUTE_ENGINEERING_LAB = "engineering_lab"
     const val ROUTE_ENGINEERING_LAB_GRID = "engineering_lab_grid"
     const val ROUTE_COMMUNITY_TRANSPARENCY = "community_transparency"
+    const val ROUTE_MUSE_V6_COMMAND_CENTER = "muse_v6_command_center"
 }
 
 private data class NavDestinationItem(
@@ -239,6 +241,7 @@ fun AnikaApp(
     val socialDashboardState by viewModel.socialDashboardState.collectAsStateWithLifecycle()
     val toolsInfraState by viewModel.toolsInfraState.collectAsStateWithLifecycle()
     val communityTransparencyState by viewModel.communityTransparencyState.collectAsStateWithLifecycle()
+    val museV6State by viewModel.museV6State.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
     val context = LocalContext.current
@@ -1194,6 +1197,29 @@ fun AnikaApp(
                                 },
                                 onOpenVaultManagement = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
                                 onOpenMeshKeysConfig = activeMeshViewModel::openConfigureMeshDialog,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER) {
+                            MuseV6CommandCenterScreen(
+                                state = museV6State,
+                                onSelectTab = viewModel::selectMuseV6Tab,
+                                onUpdateObjective = viewModel::updateMuseV6Objective,
+                                onRunArchitectureGenerator = viewModel::runMuseArchitectureGenerator,
+                                onDismissError = viewModel::dismissMuseV6Error,
+                                onExecuteTool = { toolId -> viewModel.executeMuseV6Tool(toolId, context) },
+                                onToggleToolEnabled = viewModel::toggleMuseV6ToolEnabled,
+                                onFilterToolStatus = viewModel::filterMuseV6ToolsByStatus,
+                                onUpdateToolSearch = viewModel::updateMuseV6ToolSearch,
+                                onApproveGate = viewModel::approveMuseV6Gate,
+                                onCreatePipelineJob = viewModel::createMuseV6PipelineJob,
+                                onApprovePipelineGate = viewModel::approveMuseV6PipelineGate,
+                                onAdvancePipelineJob = viewModel::advanceMuseV6PipelineJob,
+                                onNavigateRoute = navigateToRoute,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
                             )
                         }
                     }
