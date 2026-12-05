@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeveloperBoard
@@ -98,6 +99,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_GEN5_CLOUD, "Gen-5 Cloud", "SYNC", Icons.Filled.CloudQueue, "sidebar_gen5_cloud"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GOOGLE_BRIDGE, "Google Bridge", "API", Icons.Filled.Hub, "sidebar_google_bridge"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB, "Build & Hardware", "FORGE", Icons.Filled.DeveloperBoard, "sidebar_engineering_lab"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB_GRID, "Engineering Lab Grid", "TOOLS", Icons.Filled.Build, "sidebar_eng_lab_grid"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
@@ -161,6 +162,14 @@ fun AppLauncherHubScreen(
             subtitle = "AI Agents, SWE & Hardware",
             icon = Icons.Filled.Build,
             route = "engineering_lab",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "eng_lab_grid",
+            title = "Engineering Lab",
+            subtitle = "Tool Grid & Trigger Dispatch",
+            icon = Icons.Filled.DeveloperBoard,
+            route = "engineering_lab_grid",
             isHot = true,
         ),
     )

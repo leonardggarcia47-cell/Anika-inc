@@ -5,7 +5,22 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.audio.AudioConversionConfig
+import com.example.audio.AudioConversionRecord
+import com.example.audio.AudioOutputFormat
+import com.example.audio.BitDepthOption
+import com.example.audio.ChannelOption
+import com.example.audio.ConversionProgressState
+import com.example.audio.ConversionStatus
+import com.example.audio.ConvertedWavPreviewPlayer
+import com.example.audio.ExportedStemArtifact
 import com.example.audio.FrequencyTonePlayer
+import com.example.audio.HarmonicStemExporterTool
+import com.example.audio.ImportedAudioFileInfo
+import com.example.audio.Mp3ToWavConversionEngine
+import com.example.audio.Mp3ToWavConverterClient
+import com.example.audio.SampleRateOption
+import com.example.ui.screens.AudioConverterUiState
 import com.example.bridge.AgentBlueprintUiState
 import com.example.bridge.AgentExecutableSkill
 import com.example.bridge.AgentToolBinding
@@ -58,6 +73,9 @@ import com.example.bridge.MuseBatchPublishReport
 import com.example.bridge.MuseCodeTarget
 import com.example.bridge.PipelineStage
 import com.example.bridge.SoftwareBuildJob
+import com.example.bridge.SunoCatalogAuditClient
+import com.example.bridge.SunoCatalogAuditTool
+import com.example.bridge.TrackReleaseAuditResult
 import com.example.bridge.buildDeterministicJobId
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
@@ -112,6 +130,8 @@ import com.example.wallet.AgentWalletPolicy
 import com.example.wallet.AutomatedRebalancePlan
 import com.example.wallet.BaseGasEstimate
 import com.example.wallet.BaseGasOptimizerEngine
+import com.example.wallet.BaseWalletTelemetryClient
+import com.example.wallet.BaseWalletTelemetryTool
 import com.example.wallet.ExpertTraderStrategyMode
 import com.example.wallet.MevOpportunity
 import com.example.wallet.MarketPrediction
@@ -148,8 +168,10 @@ import com.example.wallet.LeonardGarciaRegistry
 import com.example.wallet.SelfPublisherConfig
 import com.example.wallet.ToolSmokeTestReport
 import com.example.wallet.TradingSkillGeneratorClient
+import com.example.wallet.AnikaOperatorTools
 import com.example.wallet.WalletVerificationClient
 import com.example.widget.DataRevenueAppWidgetProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -185,10 +207,25 @@ data class GoogleSettlementUiState(
     val lastMessage: String? = null,
 )
 
+enum class SoundLabSection(val label: String) {
+    FREQUENCY_LAB("Resonance & Suno"),
+    AUDIO_CONVERTER("MP3 -> WAV Converter"),
+}
+
 data class SoundLabState(
+    val activeSection: SoundLabSection = SoundLabSection.FREQUENCY_LAB,
     val selectedHz: Int = 432,
     val pulse92BpmEnabled: Boolean = true,
     val isPlaying: Boolean = false,
+    val isExportingStem: Boolean = false,
+    val lastExportedStem: ExportedStemArtifact? = null,
+    val stemExportError: String? = null,
+    val sunoTrackTitleInput: String = "feazer burn",
+    val sunoLyricsNotesInput: String = "Deep male lead vocals (Leonard), high-register female rap (Nevaeh) & melodic hooks (Sara), 432 Hz / 92 BPM",
+    val isAuditingSunoTrack: Boolean = false,
+    val lastSunoAuditResult: TrackReleaseAuditResult? = null,
+    val sunoAuditError: String? = null,
+    val audioConverter: AudioConverterUiState = AudioConverterUiState(),
 )
 
 data class WalletVerificationUiState(
@@ -285,6 +322,11 @@ class AnikaViewModel(
     private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
     private val adCampaignClient: AdCampaignClient = FirebaseAdCampaignClient(),
     private val metaAdsExecutorClient: MetaAdsExecutorClient = HttpMetaAdsExecutorClient(),
+    private val baseWalletTelemetryTool: BaseWalletTelemetryClient = BaseWalletTelemetryTool(),
+    private val harmonicStemExporterTool: HarmonicStemExporterTool = HarmonicStemExporterTool(),
+    private val sunoCatalogAuditTool: SunoCatalogAuditClient = SunoCatalogAuditTool(),
+    private val mp3ToWavConverter: Mp3ToWavConverterClient = Mp3ToWavConversionEngine(),
+    private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -5174,6 +5216,42 @@ class AnikaViewModel(
                     appendLine("• ${n.codeName}: ${n.readinessPercent}% ready ($${String.format(Locale.US, "%.2f", n.totalBomCostUsd)}, ${String.format(Locale.US, "%.1f", n.peakPowerWatts)}W, ${n.phase.label})")
                 }
             }
+            "skill_multidomain_build_validation" -> {
+                val baseSnap = state.baseWalletAuditSnapshot
+                val baseSummary = if (baseSnap != null) {
+                    val liveCount = baseSnap.contractReports.count { it.hasLiveBytecode }
+                    "Block #${baseSnap.blockNumber} • ${baseSnap.ethBalance} ETH • $liveCount/${baseSnap.contractReports.size} live"
+                } else {
+                    "Pending telemetry run (${state.baseAuditAddressInput.take(10)}…)"
+                }
+                val sound = soundLabState.value
+                val wavSummary = sound.lastExportedStem?.let {
+                    "${it.file.name} (${it.frequencyHz} Hz, ${it.fileSizeBytes} bytes)"
+                } ?: "No WAV stem exported yet (${sound.selectedHz} Hz staged)"
+                val sunoSummary = sound.lastSunoAuditResult?.let {
+                    "${it.trackTitle}: ${it.releaseReadyScore}/100 (${it.modelUsed})"
+                } ?: "Pending Suno release audit"
+                buildString {
+                    appendLine("=== SKILL: MULTI-DOMAIN BUILD VALIDATION ($nowTs) ===")
+                    appendLine("Tier: SAFE_BUILD • Enabled Tools: $enabledTools/${state.agentTools.size}")
+                    appendLine("1. Base 8453 Telemetry: $baseSummary")
+                    appendLine("2. Sound Lab WAV Stem: $wavSummary")
+                    appendLine("3. MP3-to-WAV Engine: ${sound.audioConverter.conversionHistory.count { it.status == ConversionStatus.COMPLETED }} validated WAVs")
+                    appendLine("4. Suno Catalog Audit: $sunoSummary")
+                    append("5. 7-Stage Pipeline: $approvedJobs/${state.buildJobs.size} operator approved")
+                }
+            }
+            "skill_audio_mp3_wav_pipeline" -> {
+                val conv = soundLabState.value.audioConverter
+                val completed = conv.conversionHistory.count { it.status == ConversionStatus.COMPLETED && it.validatedWav }
+                val latest = conv.latestCompletedRecord
+                buildString {
+                    appendLine("=== SKILL: MP3-TO-WAV MASTERING AUDIT ($nowTs) ===")
+                    appendLine("Converter Config: ${conv.config.sampleRate.label} • ${conv.config.bitDepth.label} • ${conv.config.channels.label}")
+                    appendLine("Queued Inputs: ${conv.importedFiles.size} • Validated Outputs: $completed/${conv.conversionHistory.size}")
+                    append("Latest Master: ${latest?.outputFileName ?: "None yet"} • Stem=${soundLabState.value.lastExportedStem?.file?.name ?: "None"}")
+                }
+            }
             else -> "Executed skill $skillId at $nowTs"
         }.trimEnd()
 
@@ -5465,10 +5543,698 @@ class AnikaViewModel(
         }
     }
 
+    fun updateBaseAuditAddress(address: String) {
+        _toolsInfraState.update { it.copy(baseAuditAddressInput = address) }
+    }
+
+    fun runBaseWalletAndContractAudit(
+        walletAddress: String = _toolsInfraState.value.baseAuditAddressInput,
+    ) {
+        if (_toolsInfraState.value.isAuditingBaseWallet) return
+        val targetAddr = walletAddress.trim().ifBlank { AnikaSeedData.VALIDATOR_TREASURY_ADDRESS }
+        _toolsInfraState.update {
+            it.copy(
+                baseAuditAddressInput = targetAddr,
+                isAuditingBaseWallet = true,
+                baseWalletAuditError = null,
+            )
+        }
+        viewModelScope.launch {
+            baseWalletTelemetryTool.runFullWalletAndContractAudit(targetAddr).fold(
+                onSuccess = { snapshot ->
+                    val liveContracts = snapshot.contractReports.count { it.hasLiveBytecode }
+                    _toolsInfraState.update { state ->
+                        val updatedTools = state.agentTools.map { tool ->
+                            if (tool.id == "tool_base_wallet_telemetry") {
+                                tool.copy(
+                                    lastRunSummary = "Block #${snapshot.blockNumber} • ${snapshot.ethBalance} ETH • $liveContracts/${snapshot.contractReports.size} live",
+                                )
+                            } else {
+                                tool
+                            }
+                        }
+                        state.copy(
+                            isAuditingBaseWallet = false,
+                            baseWalletAuditSnapshot = snapshot,
+                            baseWalletAuditError = null,
+                            agentTools = updatedTools,
+                            statusBanner = "Audited Base 8453 (${snapshot.ethBalance} ETH, nonce ${snapshot.transactionNonce}, $liveContracts/${snapshot.contractReports.size} contracts live)",
+                        )
+                    }
+                    _messages.tryEmit("Base 8453 audit complete ($liveContracts/${snapshot.contractReports.size} live contracts)")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Base 8453 RPC telemetry audit failed."
+                    _toolsInfraState.update {
+                        it.copy(
+                            isAuditingBaseWallet = false,
+                            baseWalletAuditError = msg,
+                            statusBanner = "Base 8453 audit failed: $msg",
+                        )
+                    }
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun updateSunoTrackInputs(title: String, notes: String) {
+        soundLabState.value = soundLabState.value.copy(
+            sunoTrackTitleInput = title,
+            sunoLyricsNotesInput = notes,
+        )
+    }
+
+    fun exportHarmonicWavStem(
+        context: Context,
+        trackSlug: String = soundLabState.value.sunoTrackTitleInput,
+        durationSeconds: Int = 12,
+    ) {
+        if (soundLabState.value.isExportingStem) return
+        val current = soundLabState.value
+        soundLabState.value = current.copy(
+            isExportingStem = true,
+            stemExportError = null,
+        )
+        viewModelScope.launch {
+            harmonicStemExporterTool.exportWavStem(
+                context = context,
+                trackSlug = trackSlug,
+                frequencyHz = current.selectedHz,
+                bpm = 92,
+                durationSeconds = durationSeconds,
+                enablePulseEnvelope = current.pulse92BpmEnabled,
+            ).fold(
+                onSuccess = { artifact ->
+                    soundLabState.value = soundLabState.value.copy(
+                        isExportingStem = false,
+                        lastExportedStem = artifact,
+                        stemExportError = null,
+                    )
+                    _toolsInfraState.update { state ->
+                        state.copy(
+                            agentTools = state.agentTools.map { t ->
+                                if (t.id == "tool_harmonic_wav_exporter") {
+                                    t.copy(lastRunSummary = "${artifact.file.name} (${artifact.fileSizeBytes} bytes)")
+                                } else {
+                                    t
+                                }
+                            },
+                        )
+                    }
+                    _messages.tryEmit("Exported WAV stem: ${artifact.file.name}")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Failed to export harmonic WAV stem."
+                    soundLabState.value = soundLabState.value.copy(
+                        isExportingStem = false,
+                        stemExportError = msg,
+                    )
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun runSunoTrackReleaseAudit() {
+        val current = soundLabState.value
+        if (current.isAuditingSunoTrack) return
+        val title = current.sunoTrackTitleInput.trim().ifBlank { "feazer burn" }
+        val notes = current.sunoLyricsNotesInput.trim()
+        soundLabState.value = current.copy(
+            sunoTrackTitleInput = title,
+            isAuditingSunoTrack = true,
+            sunoAuditError = null,
+        )
+        viewModelScope.launch {
+            sunoCatalogAuditTool.auditTrackForRelease(
+                trackTitle = title,
+                lyricsOrNotes = notes,
+                frequencyHz = current.selectedHz,
+                bpm = 92,
+            ).fold(
+                onSuccess = { result ->
+                    soundLabState.value = soundLabState.value.copy(
+                        isAuditingSunoTrack = false,
+                        lastSunoAuditResult = result,
+                        sunoAuditError = null,
+                    )
+                    _toolsInfraState.update { state ->
+                        state.copy(
+                            agentTools = state.agentTools.map { t ->
+                                if (t.id == "tool_suno_release_auditor") {
+                                    t.copy(lastRunSummary = "${result.trackTitle}: ${result.releaseReadyScore}/100 (${result.modelUsed})")
+                                } else {
+                                    t
+                                }
+                            },
+                        )
+                    }
+                    _messages.tryEmit("Suno audit ready: ${result.releaseReadyScore}/100 (${result.modelUsed})")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Suno track release audit failed."
+                    soundLabState.value = soundLabState.value.copy(
+                        isAuditingSunoTrack = false,
+                        sunoAuditError = msg,
+                    )
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    private var audioConversionJob: Job? = null
+
+    fun selectSoundLabSection(section: SoundLabSection) {
+        soundLabState.value = soundLabState.value.copy(activeSection = section)
+    }
+
+    fun importAudioSafUris(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val imported = mutableListOf<ImportedAudioFileInfo>()
+            var lastError: String? = null
+            for (uri in uris) {
+                mp3ToWavConverter.inspectSafUri(context, uri).fold(
+                    onSuccess = { info -> imported.add(info) },
+                    onFailure = { err ->
+                        lastError = err.localizedMessage ?: "Failed to inspect audio URI."
+                    },
+                )
+            }
+            soundLabState.update { state ->
+                val conv = state.audioConverter
+                val merged = (conv.importedFiles + imported).distinctBy { it.sourceUri ?: it.localFilePath ?: it.id }
+                state.copy(
+                    audioConverter = conv.copy(
+                        importedFiles = merged,
+                        lastError = lastError,
+                        statusMessage = if (imported.isNotEmpty()) {
+                            "Imported ${imported.size} local audio file(s) via SAF."
+                        } else {
+                            conv.statusMessage
+                        },
+                    ),
+                )
+            }
+            if (imported.isNotEmpty()) {
+                _messages.tryEmit("Imported ${imported.size} audio file(s)")
+            } else if (lastError != null) {
+                _messages.tryEmit(lastError!!)
+            }
+        }
+    }
+
+    fun importHarmonicStemIntoConverter(context: Context, artifact: ExportedStemArtifact) {
+        viewModelScope.launch {
+            mp3ToWavConverter.inspectLocalFile(context, artifact.file).fold(
+                onSuccess = { info ->
+                    soundLabState.update { state ->
+                        val conv = state.audioConverter
+                        state.copy(
+                            activeSection = SoundLabSection.AUDIO_CONVERTER,
+                            audioConverter = conv.copy(
+                                importedFiles = (conv.importedFiles + info).distinctBy { it.localFilePath ?: it.id },
+                                lastError = null,
+                                statusMessage = "Loaded Sound Lab stem ${artifact.file.name} into converter queue.",
+                            ),
+                        )
+                    }
+                    _messages.tryEmit("Loaded ${artifact.file.name} into MP3-to-WAV converter")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Unable to read Sound Lab stem."
+                    soundLabState.update { state ->
+                        state.copy(audioConverter = state.audioConverter.copy(lastError = msg))
+                    }
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun removeImportedAudioFile(fileId: String) {
+        soundLabState.update { state ->
+            val conv = state.audioConverter
+            state.copy(
+                audioConverter = conv.copy(
+                    importedFiles = conv.importedFiles.filterNot { it.id == fileId },
+                    lastError = null,
+                ),
+            )
+        }
+    }
+
+    fun clearImportedAudioQueue() {
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    importedFiles = emptyList(),
+                    lastError = null,
+                ),
+            )
+        }
+    }
+
+    fun updateAudioConverterFormat(format: AudioOutputFormat) {
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    config = state.audioConverter.config.copy(outputFormat = format),
+                ),
+            )
+        }
+    }
+
+    fun updateAudioConverterSampleRate(sampleRate: SampleRateOption) {
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    config = state.audioConverter.config.copy(sampleRate = sampleRate),
+                ),
+            )
+        }
+    }
+
+    fun updateAudioConverterBitDepth(bitDepth: BitDepthOption) {
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    config = state.audioConverter.config.copy(bitDepth = bitDepth),
+                ),
+            )
+        }
+    }
+
+    fun updateAudioConverterChannels(channels: ChannelOption) {
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    config = state.audioConverter.config.copy(channels = channels),
+                ),
+            )
+        }
+    }
+
+    fun startBatchAudioConversion(context: Context) {
+        val snapshot = soundLabState.value.audioConverter
+        if (snapshot.progress.isConverting) return
+        val queue = snapshot.importedFiles
+        if (queue.isEmpty()) {
+            soundLabState.update { state ->
+                state.copy(
+                    audioConverter = state.audioConverter.copy(
+                        lastError = "Import at least one MP3 or audio file first.",
+                    ),
+                )
+            }
+            return
+        }
+
+        val config = snapshot.config
+        audioConversionJob = viewModelScope.launch {
+            val total = queue.size
+            var completedCount = 0
+            for ((index, input) in queue.withIndex()) {
+                val fileNumber = index + 1
+                soundLabState.update { state ->
+                    state.copy(
+                        audioConverter = state.audioConverter.copy(
+                            progress = ConversionProgressState(
+                                isConverting = true,
+                                currentFileIndex = fileNumber,
+                                totalFiles = total,
+                                currentFileName = input.displayName,
+                                progressFraction = index.toFloat() / total.toFloat(),
+                                stageLabel = "Starting ${input.displayName}…",
+                            ),
+                            lastError = null,
+                            statusMessage = null,
+                        ),
+                    )
+                }
+
+                try {
+                    val result = mp3ToWavConverter.convertSingleFile(
+                        context = context,
+                        input = input,
+                        config = config,
+                        onProgress = { fileFrac, stage ->
+                            val overallFrac = (index.toFloat() + fileFrac.coerceIn(0f, 1f)) / total.toFloat()
+                            soundLabState.update { state ->
+                                state.copy(
+                                    audioConverter = state.audioConverter.copy(
+                                        progress = ConversionProgressState(
+                                            isConverting = true,
+                                            currentFileIndex = fileNumber,
+                                            totalFiles = total,
+                                            currentFileName = input.displayName,
+                                            progressFraction = overallFrac.coerceIn(0f, 1f),
+                                            stageLabel = stage,
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
+                    )
+
+                    result.fold(
+                        onSuccess = { record ->
+                            completedCount++
+                            recordAudioConversionAudit(record)
+                            soundLabState.update { state ->
+                                val conv = state.audioConverter
+                                state.copy(
+                                    audioConverter = conv.copy(
+                                        conversionHistory = listOf(record) + conv.conversionHistory,
+                                        lastError = null,
+                                    ),
+                                )
+                            }
+                            updateConverterInfraToolSummary(
+                                "${record.outputFileName} (${record.sampleRateHz}Hz/${record.bitDepth}b)",
+                            )
+                        },
+                        onFailure = { err ->
+                            val errMsg = err.localizedMessage ?: "Conversion failed for ${input.displayName}"
+                            val failedRecord = AudioConversionRecord(
+                                id = "wav-fail-${UUID.randomUUID().toString().take(8)}",
+                                sourceFileName = input.displayName,
+                                outputFileName = "${input.displayName.substringBeforeLast('.')}.wav",
+                                outputFilePath = "",
+                                sampleRateHz = config.sampleRate.hz,
+                                bitDepth = config.bitDepth.bits,
+                                channels = config.channels.count,
+                                durationMs = input.durationMs,
+                                outputSizeBytes = 0L,
+                                status = ConversionStatus.FAILED,
+                                validatedWav = false,
+                                timestampUtc = currentUtcTimestamp(),
+                                auditTxId = "anika-wav-err-${UUID.randomUUID().toString().take(8)}",
+                                errorMessage = errMsg,
+                            )
+                            recordAudioConversionAudit(failedRecord)
+                            soundLabState.update { state ->
+                                val conv = state.audioConverter
+                                state.copy(
+                                    audioConverter = conv.copy(
+                                        conversionHistory = listOf(failedRecord) + conv.conversionHistory,
+                                        lastError = errMsg,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                } catch (_: CancellationException) {
+                    val cancelRecord = AudioConversionRecord(
+                        id = "wav-cancel-${UUID.randomUUID().toString().take(8)}",
+                        sourceFileName = input.displayName,
+                        outputFileName = "${input.displayName.substringBeforeLast('.')}.wav",
+                        outputFilePath = "",
+                        sampleRateHz = config.sampleRate.hz,
+                        bitDepth = config.bitDepth.bits,
+                        channels = config.channels.count,
+                        durationMs = input.durationMs,
+                        outputSizeBytes = 0L,
+                        status = ConversionStatus.CANCELLED,
+                        validatedWav = false,
+                        timestampUtc = currentUtcTimestamp(),
+                        auditTxId = "anika-wav-cancel-${UUID.randomUUID().toString().take(8)}",
+                        errorMessage = "Cancelled by operator; partial output discarded.",
+                    )
+                    recordAudioConversionAudit(cancelRecord)
+                    soundLabState.update { state ->
+                        val conv = state.audioConverter
+                        state.copy(
+                            audioConverter = conv.copy(
+                                progress = ConversionProgressState(isConverting = false, stageLabel = "Cancelled"),
+                                conversionHistory = listOf(cancelRecord) + conv.conversionHistory,
+                                statusMessage = "Conversion cancelled cleanly; source preserved.",
+                            ),
+                        )
+                    }
+                    _messages.tryEmit("Conversion cancelled cleanly")
+                    return@launch
+                }
+            }
+
+            soundLabState.update { state ->
+                val conv = state.audioConverter
+                state.copy(
+                    audioConverter = conv.copy(
+                        progress = ConversionProgressState(
+                            isConverting = false,
+                            currentFileIndex = total,
+                            totalFiles = total,
+                            progressFraction = 1f,
+                            stageLabel = "Complete",
+                        ),
+                        statusMessage = if (completedCount > 0) {
+                            "Converted & validated $completedCount/$total audio file(s) to WAV."
+                        } else {
+                            conv.statusMessage
+                        },
+                    ),
+                )
+            }
+            if (completedCount > 0) {
+                _messages.tryEmit("Validated $completedCount WAV conversion(s)")
+            }
+        }
+    }
+
+    fun cancelAudioConversion() {
+        audioConversionJob?.cancel()
+        audioConversionJob = null
+    }
+
+    fun previewConvertedWav(record: AudioConversionRecord) {
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    activePreviewRecordId = record.id,
+                    lastError = null,
+                ),
+            )
+        }
+        wavPreviewPlayer.play(
+            wavFile = record.outputFile,
+            onFinished = {
+                soundLabState.update { state ->
+                    if (state.audioConverter.activePreviewRecordId == record.id) {
+                        state.copy(audioConverter = state.audioConverter.copy(activePreviewRecordId = null))
+                    } else {
+                        state
+                    }
+                }
+            },
+            onError = { err ->
+                soundLabState.update { state ->
+                    state.copy(
+                        audioConverter = state.audioConverter.copy(
+                            activePreviewRecordId = null,
+                            lastError = err,
+                        ),
+                    )
+                }
+                _messages.tryEmit(err)
+            },
+        )
+    }
+
+    fun stopConvertedWavPreview() {
+        wavPreviewPlayer.stop()
+        soundLabState.update { state ->
+            state.copy(audioConverter = state.audioConverter.copy(activePreviewRecordId = null))
+        }
+    }
+
+    fun exportConvertedWavToSafUri(
+        context: Context,
+        record: AudioConversionRecord,
+        destinationUri: Uri,
+    ) {
+        viewModelScope.launch {
+            mp3ToWavConverter.exportWavToSafUri(context, record.outputFile, destinationUri).fold(
+                onSuccess = { bytes ->
+                    val exportAudit = LedgerAuditEntry(
+                        transactionId = "anika-wav-exp-${UUID.randomUUID().toString().take(8)}",
+                        seq = 0,
+                        block = 8453L,
+                        timestamp = currentUtcTimestamp(),
+                        sourceNode = record.outputFileName,
+                        targetNode = destinationUri.toString().take(90),
+                        amountUsd = bytes,
+                        rail = "SAF Document Export",
+                        category = "AUDIO_CONVERSION_EXPORT",
+                        status = "EXPORTED",
+                        txHash = record.auditTxId,
+                        merkleProof = "RIFF-PCM-${record.sampleRateHz}Hz-${record.bitDepth}bit",
+                    )
+                    repository.upsertLedgerAuditEntries(listOf(exportAudit))
+                    soundLabState.update { state ->
+                        state.copy(
+                            audioConverter = state.audioConverter.copy(
+                                statusMessage = "Exported ${record.outputFileName} (${bytes / 1024} KB) via SAF.",
+                                lastError = null,
+                            ),
+                        )
+                    }
+                    _messages.tryEmit("Exported ${record.outputFileName} via SAF")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "SAF WAV export failed."
+                    soundLabState.update { state ->
+                        state.copy(audioConverter = state.audioConverter.copy(lastError = msg))
+                    }
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun sendConvertedWavToSunoAudit(record: AudioConversionRecord) {
+        val title = record.sourceFileName.substringBeforeLast('.').ifBlank { record.outputFileName }
+        val manifest = AnikaOperatorTools.buildAudioMasterManifestSummary(
+            sourceName = record.sourceFileName,
+            sampleRateHz = record.sampleRateHz,
+            bitDepth = record.bitDepth,
+            channels = record.channels,
+            durationMs = record.durationMs,
+            outputPath = record.outputFilePath,
+        )
+        soundLabState.update { state ->
+            state.copy(
+                activeSection = SoundLabSection.FREQUENCY_LAB,
+                sunoTrackTitleInput = title,
+                sunoLyricsNotesInput = "$manifest • Validated RIFF PCM ready for RouteNote/JumpStr DSP release",
+            )
+        }
+        runSunoTrackReleaseAudit()
+    }
+
+    fun computeConvertedWavRoyaltySplit(record: AudioConversionRecord) {
+        val splits = AnikaOperatorTools.computeRoyaltyBreakdown(
+            grossRevenueUsd = 100.0,
+            agreements = _syncedAgreementsForRevenue.value,
+        )
+        val summary = buildString {
+            appendLine("AnikaOperatorTools Split (${record.outputFileName}):")
+            splits.take(3).forEach { alloc ->
+                appendLine("• ${alloc.partnerName}: ${alloc.royaltyPercent}% ($${String.format(Locale.US, "%.2f", alloc.allocationUsd)} per $100) -> ${alloc.settlementRail}")
+            }
+        }.trimEnd()
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(lastRoyaltySummary = summary),
+            )
+        }
+        _messages.tryEmit("Calculated AnikaOperatorTools royalty split for ${record.outputFileName}")
+    }
+
+    fun clearAudioConversionHistory() {
+        stopConvertedWavPreview()
+        soundLabState.update { state ->
+            state.copy(
+                audioConverter = state.audioConverter.copy(
+                    conversionHistory = emptyList(),
+                    lastRoyaltySummary = null,
+                    statusMessage = "Cleared local conversion history.",
+                ),
+            )
+        }
+    }
+
+    fun triggerRegisteredInfraTool(toolId: String, context: Context) {
+        val tool = _toolsInfraState.value.agentTools.firstOrNull { it.id == toolId } ?: return
+        if (!tool.isEnabled) {
+            _messages.tryEmit("${tool.name} is paused. Enable it before triggering.")
+            return
+        }
+        val nowTs = currentUtcTimestamp()
+        when (toolId) {
+            "tool_base_wallet_telemetry" -> runBaseWalletAndContractAudit()
+            "tool_harmonic_wav_exporter" -> exportHarmonicWavStem(context)
+            "tool_suno_release_auditor" -> runSunoTrackReleaseAudit()
+            "tool_mp3_to_wav_converter" -> {
+                val conv = soundLabState.value.audioConverter
+                if (conv.importedFiles.isNotEmpty() && !conv.progress.isConverting) {
+                    startBatchAudioConversion(context)
+                } else {
+                    val stem = soundLabState.value.lastExportedStem
+                    if (stem != null && stem.file.exists()) {
+                        importHarmonicStemIntoConverter(context, stem)
+                    }
+                    updateConverterInfraToolSummary("Engine Ready • ${conv.config.sampleRate.label} / ${conv.config.bitDepth.label} @ $nowTs")
+                    _messages.tryEmit("MP3-to-WAV Native Audio Engine armed (${conv.config.sampleRate.label}, ${conv.config.bitDepth.label})")
+                }
+            }
+            "tool_pipeline_orchestrator" -> runAgentExecutableSkill("skill_release_readiness")
+            "tool_job_store" -> {
+                val jobsCount = _toolsInfraState.value.buildJobs.size
+                updateAgentToolLastSummary(toolId, "Room v11 Synced ($jobsCount jobs) @ $nowTs")
+                _messages.tryEmit("Verified Persistent Job Store ($jobsCount jobs)")
+            }
+            "tool_approval_gate" -> {
+                val locked = _toolsInfraState.value.buildJobs.count {
+                    it.currentStage == PipelineStage.APPROVAL_GATE && !it.isOperatorApproved
+                }
+                updateAgentToolLastSummary(toolId, "Gate Active ($locked awaiting Leonard Garcia) @ $nowTs")
+                _messages.tryEmit("Named Approval Gate checked ($locked locked)")
+            }
+            "tool_integration_registry" -> runAgentExecutableSkill("skill_integration_diag")
+            "tool_gemini_adapter" -> generateAgentArchitectureBlueprint(_toolsInfraState.value.agentObjectiveInput)
+            "tool_github_ci_hw" -> {
+                refreshHostHardwareTelemetry()
+                runAgentExecutableSkill("skill_hardware_bom_audit")
+            }
+            else -> {
+                updateAgentToolLastSummary(toolId, "Triggered @ $nowTs")
+                _messages.tryEmit("Triggered ${tool.name}")
+            }
+        }
+    }
+
+    private fun updateAgentToolLastSummary(toolId: String, summary: String) {
+        _toolsInfraState.update { state ->
+            state.copy(
+                agentTools = state.agentTools.map { t ->
+                    if (t.id == toolId) t.copy(lastRunSummary = summary) else t
+                },
+                statusBanner = summary,
+            )
+        }
+    }
+
+    private fun updateConverterInfraToolSummary(summary: String) {
+        updateAgentToolLastSummary("tool_mp3_to_wav_converter", summary)
+    }
+
+    private suspend fun recordAudioConversionAudit(record: AudioConversionRecord) {
+        val entry = LedgerAuditEntry(
+            transactionId = record.auditTxId,
+            seq = 0,
+            block = 8453L,
+            timestamp = record.timestampUtc,
+            sourceNode = record.sourceFileName,
+            targetNode = record.outputFileName,
+            amountUsd = record.outputSizeBytes,
+            rail = "Audio Studio • MediaCodec/RIFF WAV",
+            category = "AUDIO_CONVERSION",
+            status = record.status.label,
+            txHash = record.outputFilePath.ifBlank { record.id },
+            merkleProof = "${record.sampleRateHz}Hz/${record.bitDepth}b/${record.channels}ch/valid=${record.validatedWav}",
+        )
+        runCatching { repository.upsertLedgerAuditEntries(listOf(entry)) }
+    }
+
     override fun onCleared() {
         super.onCleared()
         autoTrackJob?.cancel()
+        audioConversionJob?.cancel()
         tonePlayer.stop()
+        wavPreviewPlayer.stop()
     }
 
     private data class ModalTuple(
@@ -5498,6 +6264,11 @@ class AnikaViewModel(
         private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
         private val adCampaignClient: AdCampaignClient = FirebaseAdCampaignClient(),
         private val metaAdsExecutorClient: MetaAdsExecutorClient = HttpMetaAdsExecutorClient(),
+        private val baseWalletTelemetryTool: BaseWalletTelemetryClient = BaseWalletTelemetryTool(),
+        private val harmonicStemExporterTool: HarmonicStemExporterTool = HarmonicStemExporterTool(),
+        private val sunoCatalogAuditTool: SunoCatalogAuditClient = SunoCatalogAuditTool(),
+        private val mp3ToWavConverter: Mp3ToWavConverterClient = Mp3ToWavConversionEngine(),
+        private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -5520,6 +6291,11 @@ class AnikaViewModel(
                 metaGraphPublisherClient = metaGraphPublisherClient,
                 adCampaignClient = adCampaignClient,
                 metaAdsExecutorClient = metaAdsExecutorClient,
+                baseWalletTelemetryTool = baseWalletTelemetryTool,
+                harmonicStemExporterTool = harmonicStemExporterTool,
+                sunoCatalogAuditTool = sunoCatalogAuditTool,
+                mp3ToWavConverter = mp3ToWavConverter,
+                wavPreviewPlayer = wavPreviewPlayer,
             ) as T
         }
     }

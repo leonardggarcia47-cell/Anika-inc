@@ -73,6 +73,7 @@ import com.example.ui.SmartContractSkillUiState
 import com.example.ui.WalletVerificationUiState
 import com.example.ui.components.SmartContractDeploySkillCard
 import com.example.ui.theme.LocalAnikaBrandColors
+import com.example.wallet.BaseWalletAuditSnapshot
 import com.example.wallet.ContractTemplateType
 import com.example.wallet.IntegratedTokenSpec
 import com.example.wallet.LeonardContractSpec
@@ -119,6 +120,10 @@ fun BrowserWalletScreen(
     onExecuteContractSkillDeploy: () -> Unit = {},
     onSyncContractSkillToCloud: (SmartContractDeploySkill) -> Unit = {},
     onDismissContractSkillFeedback: () -> Unit = {},
+    baseWalletAuditSnapshot: BaseWalletAuditSnapshot? = null,
+    isAuditingBaseWallet: Boolean = false,
+    baseWalletAuditError: String? = null,
+    onRunBaseWalletAudit: (String) -> Unit = {},
 ) {
     val brand = LocalAnikaBrandColors.current
     var selectedTab by rememberSaveable { mutableStateOf(BrowserWalletTab.WALLET_TOKENS) }
@@ -337,6 +342,111 @@ fun BrowserWalletScreen(
                                     Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Add All to Coinbase")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, brand.cyan.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("bw_base_telemetry_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "BASE 8453 READ-ONLY TELEMETRY",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = brand.cyan,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "Queries live ETH balance, nonce & bytecode across all 7 Anika contracts.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Badge(containerColor = brand.cyanContainer) {
+                                    Text(
+                                        text = "READ",
+                                        color = brand.cyan,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = { onRunBaseWalletAudit(targetAddressInput) },
+                                enabled = !isAuditingBaseWallet,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("bw_run_base_audit_btn"),
+                            ) {
+                                if (isAuditingBaseWallet) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Querying Base 8453 RPC…")
+                                } else {
+                                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Run Read-Only Base Audit")
+                                }
+                            }
+                            baseWalletAuditError?.let { err ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("bw_base_audit_error_card"),
+                                ) {
+                                    Text(
+                                        text = err,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+                            baseWalletAuditSnapshot?.let { snap ->
+                                val liveContracts = snap.contractReports.count { it.hasLiveBytecode }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = brand.emeraldContainer.copy(alpha = 0.5f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("bw_base_audit_result_card"),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "Block #${snap.blockNumber} • ${snap.ethBalance} ETH • Nonce ${snap.transactionNonce}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = brand.emerald,
+                                        )
+                                        Text(
+                                            text = "Verified Bytecode: $liveContracts/${snap.contractReports.size} contracts live • ${snap.auditedAtUtc}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontFamily = FontFamily.Monospace,
+                                        )
+                                    }
                                 }
                             }
                         }

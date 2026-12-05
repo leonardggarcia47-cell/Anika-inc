@@ -84,6 +84,7 @@ import com.example.bridge.InfraLabSection
 import com.example.bridge.PipelineStage
 import com.example.bridge.SoftwareBuildJob
 import com.example.ui.theme.LocalAnikaBrandColors
+import com.example.wallet.BaseWalletAuditSnapshot
 import java.util.Locale
 
 @Composable
@@ -106,9 +107,12 @@ fun AnikaToolsInfraScreen(
     onAdvanceHardwarePhase: (String) -> Unit = {},
     onStageHardwareToMarketplace: (HardwareNodeSpec) -> Unit = {},
     onRefreshHostTelemetry: () -> Unit = {},
+    onUpdateBaseAuditAddress: (String) -> Unit = {},
+    onRunBaseWalletAudit: (String) -> Unit = {},
     onCopyText: (String, String) -> Unit = { _, _ -> },
     onOpenAnikaHub: () -> Unit = {},
     onOpenMarketplace: () -> Unit = {},
+    onOpenToolGrid: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -269,6 +273,14 @@ fun AnikaToolsInfraScreen(
                             ) {
                                 Text("Marketplace")
                             }
+                            OutlinedButton(
+                                onClick = onOpenToolGrid,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("infra_open_tool_grid_btn"),
+                            ) {
+                                Text("Tool Grid")
+                            }
                         }
                     }
                 }
@@ -284,6 +296,18 @@ fun AnikaToolsInfraScreen(
                             onGenerateBlueprint = onGenerateAgentBlueprint,
                             onInjectBlueprintToHub = onInjectBlueprintToHub,
                             onCopyText = onCopyText,
+                        )
+                    }
+
+                    item(key = "base_wallet_telemetry_audit") {
+                        BaseWalletTelemetryAuditCard(
+                            addressInput = state.baseAuditAddressInput,
+                            isAuditing = state.isAuditingBaseWallet,
+                            snapshot = state.baseWalletAuditSnapshot,
+                            errorMessage = state.baseWalletAuditError,
+                            onAddressChange = onUpdateBaseAuditAddress,
+                            onRunAudit = { onRunBaseWalletAudit(state.baseAuditAddressInput) },
+                            onCopyReport = onCopyText,
                         )
                     }
 
@@ -1400,6 +1424,190 @@ private fun HardwareNodeWorkbenchCard(
                         .testTag("add_bom_part_btn"),
                 ) {
                     Text("Add")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BaseWalletTelemetryAuditCard(
+    addressInput: String,
+    isAuditing: Boolean,
+    snapshot: BaseWalletAuditSnapshot?,
+    errorMessage: String?,
+    onAddressChange: (String) -> Unit,
+    onRunAudit: () -> Unit,
+    onCopyReport: (String, String) -> Unit,
+) {
+    val brand = LocalAnikaBrandColors.current
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("base_wallet_telemetry_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = brand.emerald)
+                    Column {
+                        Text(
+                            text = "BASE L2 (8453) • CONTRACT & WALLET AUDIT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = brand.emerald,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "Live Balance, Nonce & 7 Anika Contract Bytecode",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Badge(containerColor = brand.cyanContainer) {
+                    Text(
+                        text = "READ RPC",
+                        color = brand.cyan,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = addressInput,
+                onValueChange = onAddressChange,
+                label = { Text("Treasury / Wallet Address (Base Mainnet)") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("base_audit_address_input"),
+            )
+
+            Button(
+                onClick = onRunAudit,
+                enabled = !isAuditing,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("run_base_audit_btn"),
+            ) {
+                if (isAuditing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Auditing Base Mainnet (8453)…")
+                } else {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Run Base 8453 Audit")
+                }
+            }
+
+            errorMessage?.let { err ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("base_audit_error_card"),
+                ) {
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+
+            snapshot?.let { snap ->
+                val liveCount = snap.contractReports.count { it.hasLiveBytecode }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("base_audit_result_card"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${snap.ensName} • Block #${snap.blockNumber}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = brand.emerald,
+                                )
+                                Text(
+                                    text = "ETH: ${snap.ethBalance.toPlainString()} • Nonce: ${snap.transactionNonce} • Contracts Live: $liveCount/${snap.contractReports.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val summary = buildString {
+                                        appendLine("Base 8453 Audit (${snap.auditedAtUtc})")
+                                        appendLine("Address: ${snap.walletAddress} (${snap.ensName})")
+                                        appendLine("Block: ${snap.blockNumber} | ETH: ${snap.ethBalance.toPlainString()} | Nonce: ${snap.transactionNonce}")
+                                        snap.contractReports.forEach { c ->
+                                            appendLine("- ${c.contractName} [${c.tag}]: ${if (c.hasLiveBytecode) "LIVE (${c.bytecodeSizeBytes}B)" else "NO CODE"} (${c.address})")
+                                        }
+                                    }
+                                    onCopyReport("Base 8453 Audit", summary)
+                                },
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            ) {
+                                Icon(Icons.Filled.ContentCopy, contentDescription = "Copy Base audit")
+                            }
+                        }
+                        HorizontalDivider(color = brand.cardBorder)
+                        snap.contractReports.forEach { report ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${report.contractName} (${report.tag})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = if (report.hasLiveBytecode) "LIVE • ${report.bytecodeSizeBytes}B" else "NO CODE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = if (report.hasLiveBytecode) brand.emerald else brand.amber,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

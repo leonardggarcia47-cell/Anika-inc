@@ -60,17 +60,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.net.Uri
+import androidx.compose.material.icons.filled.Transform
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.audio.AudioConversionRecord
+import com.example.audio.AudioOutputFormat
+import com.example.audio.BitDepthOption
+import com.example.audio.ChannelOption
+import com.example.audio.ExportedStemArtifact
+import com.example.audio.SampleRateOption
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.FrequencyTrack
+import com.example.ui.SoundLabSection
 import com.example.ui.SoundLabState
 import com.example.ui.theme.LocalAnikaBrandColors
 import com.example.wallet.AnikaIntegrationToolkit
@@ -85,6 +100,26 @@ fun SoundLabScreen(
     onTogglePlayback: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onCopySnippet: (label: String, content: String) -> Unit = { _, _ -> },
+    onUpdateSunoInputs: (title: String, notes: String) -> Unit = { _, _ -> },
+    onExportWavStem: (trackSlug: String) -> Unit = {},
+    onRunSunoAudit: () -> Unit = {},
+    onSelectSoundSection: (SoundLabSection) -> Unit = {},
+    onImportAudioSafUris: (List<Uri>) -> Unit = {},
+    onImportHarmonicStemToConverter: (ExportedStemArtifact) -> Unit = {},
+    onRemoveImportedAudioFile: (String) -> Unit = {},
+    onClearImportedAudioQueue: () -> Unit = {},
+    onSelectAudioOutputFormat: (AudioOutputFormat) -> Unit = {},
+    onSelectAudioSampleRate: (SampleRateOption) -> Unit = {},
+    onSelectAudioBitDepth: (BitDepthOption) -> Unit = {},
+    onSelectAudioChannels: (ChannelOption) -> Unit = {},
+    onStartAudioConversion: () -> Unit = {},
+    onCancelAudioConversion: () -> Unit = {},
+    onPreviewConvertedWav: (AudioConversionRecord) -> Unit = {},
+    onStopWavPreview: () -> Unit = {},
+    onExportConvertedWav: (AudioConversionRecord, Uri) -> Unit = { _, _ -> },
+    onSendConvertedWavToSunoAudit: (AudioConversionRecord) -> Unit = {},
+    onComputeConvertedWavRoyaltySplit: (AudioConversionRecord) -> Unit = {},
+    onClearAudioConversionHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -102,18 +137,77 @@ fun SoundLabScreen(
         label = "wave_phase",
     )
 
-    BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        LazyColumn(
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 880.dp)
-                .testTag("sound_lab_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            SoundLabSection.entries.forEach { sec ->
+                FilterChip(
+                    selected = soundLab.activeSection == sec,
+                    onClick = { onSelectSoundSection(sec) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (sec == SoundLabSection.AUDIO_CONVERTER) {
+                                Icons.Filled.Transform
+                            } else {
+                                Icons.Filled.GraphicEq
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = { Text(sec.label) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("sound_tab_${sec.name}"),
+                )
+            }
+        }
+
+        if (soundLab.activeSection == SoundLabSection.AUDIO_CONVERTER) {
+            AudioConverterScreen(
+                state = soundLab.audioConverter,
+                activeHarmonicStem = soundLab.lastExportedStem,
+                onImportSafUris = onImportAudioSafUris,
+                onImportHarmonicStem = onImportHarmonicStemToConverter,
+                onRemoveImportedFile = onRemoveImportedAudioFile,
+                onClearImportedQueue = onClearImportedAudioQueue,
+                onSelectOutputFormat = onSelectAudioOutputFormat,
+                onSelectSampleRate = onSelectAudioSampleRate,
+                onSelectBitDepth = onSelectAudioBitDepth,
+                onSelectChannels = onSelectAudioChannels,
+                onStartConversion = onStartAudioConversion,
+                onCancelConversion = onCancelAudioConversion,
+                onPreviewRecord = onPreviewConvertedWav,
+                onStopPreview = onStopWavPreview,
+                onExportWavToUri = onExportConvertedWav,
+                onSendToSunoAudit = onSendConvertedWavToSunoAudit,
+                onComputeOperatorRoyaltySplit = onComputeConvertedWavRoyaltySplit,
+                onClearHistory = onClearAudioConversionHistory,
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 880.dp)
+                    .testTag("sound_lab_list"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
             item(key = "sound_header") {
                 Column {
                     Text(
@@ -318,6 +412,293 @@ fun SoundLabScreen(
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                             )
+                        }
+                    }
+                }
+            }
+
+            item(key = "harmonic_wav_stem_exporter") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, brand.cyan.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wav_stem_exporter_card"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "HARMONIC STEM SYNTHESIZER",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = brand.cyan,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "Export 16-Bit WAV Master Stem (${soundLab.selectedHz} Hz • 92 BPM)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Badge(containerColor = brand.cyanContainer) {
+                                Text(
+                                    text = "PCM WAV",
+                                    color = brand.cyan,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Renders a 12-second 44.1 kHz mono RIFF .wav stem using the active ${soundLab.selectedHz} Hz fundamental + 0.5x sub-harmonic into private app storage.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = { onExportWavStem(soundLab.sunoTrackTitleInput) },
+                            enabled = !soundLab.isExportingStem,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("export_wav_stem_btn"),
+                        ) {
+                            if (soundLab.isExportingStem) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Synthesizing WAV Stem…")
+                            } else {
+                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Export ${soundLab.selectedHz} Hz WAV Stem")
+                            }
+                        }
+
+                        soundLab.stemExportError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+
+                        soundLab.lastExportedStem?.let { artifact ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("wav_stem_result_card"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = artifact.file.name,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = brand.emerald,
+                                        )
+                                        Text(
+                                            text = "${artifact.frequencyHz} Hz • ${artifact.bpm} BPM • ${artifact.durationSeconds}s • ${artifact.fileSizeBytes / 1024} KB",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                        )
+                                        Text(
+                                            text = artifact.file.absolutePath,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onCopySnippet(artifact.file.name, artifact.file.absolutePath) },
+                                        modifier = Modifier.minimumInteractiveComponentSize(),
+                                    ) {
+                                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy WAV path", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { onImportHarmonicStemToConverter(artifact) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("export_stem_to_converter_btn"),
+                            ) {
+                                Icon(Icons.Filled.Transform, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Send Stem to MP3-to-WAV Converter")
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "suno_catalog_release_auditor") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, brand.violet.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("suno_catalog_audit_card"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "FIREBASE.AI • SUNO RELEASE AUDITOR",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = brand.violet,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "DSP & Vocal Register Audit (@anikainc)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Badge(containerColor = brand.violetContainer) {
+                                Text(
+                                    text = "GEMINI",
+                                    color = brand.violet,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = soundLab.sunoTrackTitleInput,
+                            onValueChange = { onUpdateSunoInputs(it, soundLab.sunoLyricsNotesInput) },
+                            label = { Text("Track Title (e.g. feazer burn / one time)") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("suno_track_title_input"),
+                        )
+
+                        OutlinedTextField(
+                            value = soundLab.sunoLyricsNotesInput,
+                            onValueChange = { onUpdateSunoInputs(soundLab.sunoTrackTitleInput, it) },
+                            label = { Text("Vocal Arrangement & Lyrics / Distribution Notes") },
+                            minLines = 2,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("suno_notes_input"),
+                        )
+
+                        Button(
+                            onClick = onRunSunoAudit,
+                            enabled = !soundLab.isAuditingSunoTrack,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("run_suno_audit_btn"),
+                        ) {
+                            if (soundLab.isAuditingSunoTrack) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Auditing Release Readiness…")
+                            } else {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Audit Release Readiness (Gemini)")
+                            }
+                        }
+
+                        soundLab.sunoAuditError?.let { err ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("suno_audit_error_card"),
+                            ) {
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                        }
+
+                        soundLab.lastSunoAuditResult?.let { audit ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("suno_audit_result_card"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "${audit.trackTitle} • Score ${audit.releaseReadyScore}/100",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = brand.emerald,
+                                        )
+                                        Text(
+                                            text = audit.modelUsed,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = brand.cyan,
+                                        )
+                                    }
+                                    Text(
+                                        text = "Vocal Check: ${audit.vocalArrangementCheck}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Text(
+                                        text = "3s Reels Hook: \"${audit.socialHookLine}\"",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = brand.cyan,
+                                    )
+                                    audit.dspMetadataChecklist.forEach { item ->
+                                        Text(
+                                            text = "• $item",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -582,6 +963,7 @@ fun SoundLabScreen(
                     onClick = { onOpenUrl(track.url) },
                 )
             }
+        }
         }
     }
 }

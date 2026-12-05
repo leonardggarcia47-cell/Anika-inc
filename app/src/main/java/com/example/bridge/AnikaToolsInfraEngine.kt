@@ -2,6 +2,8 @@ package com.example.bridge
 
 import android.os.Build
 import android.util.Log
+import com.example.data.model.AnikaSeedData
+import com.example.wallet.BaseWalletAuditSnapshot
 import com.example.wallet.GoogleWeeklySettlementEngine
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -204,6 +206,10 @@ data class AnikaToolsInfraUiState(
     val selectedHardwareNodeId: String = "hw_audio_dsp_01",
     val hostTelemetry: DeviceHardwareTelemetry = DeviceHardwareTelemetry.captureFromHost(),
     val selectedExportTarget: EngineeringExportTarget = EngineeringExportTarget.FIREBASE_AI_AGENT,
+    val baseAuditAddressInput: String = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
+    val isAuditingBaseWallet: Boolean = false,
+    val baseWalletAuditSnapshot: BaseWalletAuditSnapshot? = null,
+    val baseWalletAuditError: String? = null,
     val statusBanner: String? = null,
 ) {
     val selectedHardwareNode: HardwareNodeSpec?
@@ -263,6 +269,34 @@ data class AnikaToolsInfraUiState(
                 permissionTier = "READ",
                 endpointOrModule = "gradle :app:testDebugUnitTest",
             ),
+            AgentToolBinding(
+                id = "tool_base_wallet_telemetry",
+                name = "Base Wallet & Contract Telemetry",
+                role = "Audits live ETH balance, nonce, and deployed bytecode across all 7 Anika contracts on Base 8453",
+                permissionTier = "READ",
+                endpointOrModule = "BaseWalletTelemetryTool.runFullWalletAndContractAudit()",
+            ),
+            AgentToolBinding(
+                id = "tool_harmonic_wav_exporter",
+                name = "432/528 Hz WAV Stem Exporter",
+                role = "Renders 16-bit PCM mono master stems at 432/528 Hz and 92 BPM directly to device storage",
+                permissionTier = "SAFE_BUILD",
+                endpointOrModule = "HarmonicStemExporterTool.exportWavStem()",
+            ),
+            AgentToolBinding(
+                id = "tool_suno_release_auditor",
+                name = "Suno & DSP Release Auditor",
+                role = "Validates vocal registers, 432/528 Hz specs, and RouteNote/JumpStr metadata via Firebase.ai",
+                permissionTier = "SAFE_BUILD",
+                endpointOrModule = "SunoCatalogAuditTool.auditTrackForRelease()",
+            ),
+            AgentToolBinding(
+                id = "tool_mp3_to_wav_converter",
+                name = "MP3-to-WAV Native Audio Engine",
+                role = "MediaExtractor + MediaCodec streaming decoder with 16/24-bit PCM RIFF/WAV writer & SAF export",
+                permissionTier = "SAFE_BUILD",
+                endpointOrModule = "Mp3ToWavConversionEngine.convertSingleFile()",
+            ),
         )
 
         fun defaultAgentSkills(): List<AgentExecutableSkill> = listOf(
@@ -289,6 +323,27 @@ data class AnikaToolsInfraUiState(
                 name = "Hardware BOM & Power Audit",
                 description = "Validates USB-C PD thermal/power budgets and procurement readiness across all hardware nodes.",
                 requiredTools = listOf("GitHub CI & Hardware Probe", "Persistent Job Store"),
+            ),
+            AgentExecutableSkill(
+                id = "skill_multidomain_build_validation",
+                name = "Multi-domain Build Validation",
+                description = "Validates Base 8453 wallet/contract telemetry, Sound Lab 432/528 Hz WAV stem & Suno readiness, and 7-stage Approval Gates.",
+                requiredTools = listOf(
+                    "Base Wallet & Contract Telemetry",
+                    "432/528 Hz WAV Stem Exporter",
+                    "Suno & DSP Release Auditor",
+                    "Pipeline Orchestrator",
+                ),
+            ),
+            AgentExecutableSkill(
+                id = "skill_audio_mp3_wav_pipeline",
+                name = "MP3-to-WAV Mastering Audit",
+                description = "Verifies local MediaCodec MP3 decoding, 16/24-bit RIFF/WAV integrity, Sound Lab conversion history, and Suno audit linkage.",
+                requiredTools = listOf(
+                    "MP3-to-WAV Native Audio Engine",
+                    "432/528 Hz WAV Stem Exporter",
+                    "Suno & DSP Release Auditor",
+                ),
             ),
         )
 

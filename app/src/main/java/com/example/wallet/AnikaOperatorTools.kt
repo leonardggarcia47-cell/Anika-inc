@@ -144,4 +144,36 @@ object AnikaOperatorTools {
             )
         }
     }
+
+    fun estimateWavMasterOutputSizeBytes(
+        durationMs: Long,
+        sampleRateHz: Int,
+        bitDepth: Int,
+        channels: Int,
+    ): Long {
+        val safeSec = (durationMs.coerceAtLeast(0L) / 1000.0)
+        val bytesPerSec = sampleRateHz.toDouble() * channels.toDouble() * (bitDepth / 8.0)
+        return 44L + (safeSec * bytesPerSec).toLong()
+    }
+
+    fun buildAudioMasterManifestSummary(
+        sourceName: String,
+        sampleRateHz: Int,
+        bitDepth: Int,
+        channels: Int,
+        durationMs: Long,
+        outputPath: String,
+    ): String {
+        val chLabel = if (channels == 1) "Mono" else "Stereo"
+        return String.format(
+            Locale.US,
+            "Anika Master WAV • Source=%s | PCM %d-bit %d Hz %s | %.2fs | Path=%s",
+            sourceName,
+            bitDepth,
+            sampleRateHz,
+            chLabel,
+            durationMs / 1000.0,
+            outputPath,
+        )
+    }
 }

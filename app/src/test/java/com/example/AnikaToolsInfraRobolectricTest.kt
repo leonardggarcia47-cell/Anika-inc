@@ -107,8 +107,14 @@ class AnikaToolsInfraRobolectricTest {
     @Test
     fun infraStateDefaults_andTemplateExporter_areConsistent() {
         val state = AnikaToolsInfraUiState()
-        assertEquals(6, state.agentTools.size)
-        assertEquals(4, state.agentSkills.size)
+        assertEquals(10, state.agentTools.size)
+        assertTrue(state.agentTools.any { it.id == "tool_base_wallet_telemetry" })
+        assertTrue(state.agentTools.any { it.id == "tool_harmonic_wav_exporter" })
+        assertTrue(state.agentTools.any { it.id == "tool_suno_release_auditor" })
+        assertTrue(state.agentTools.any { it.id == "tool_mp3_to_wav_converter" })
+        assertEquals(6, state.agentSkills.size)
+        assertTrue(state.agentSkills.any { it.id == "skill_audio_mp3_wav_pipeline" })
+        assertTrue(state.agentSkills.any { it.id == "skill_multidomain_build_validation" })
         assertEquals(3, state.buildJobs.size)
         assertEquals(4, state.hardwareNodes.size)
         assertNotNull(state.selectedHardwareNode)
@@ -289,13 +295,18 @@ class AnikaToolsInfraRobolectricTest {
             }
         }
 
-        // 2. Toggle tool + run all 4 executable skills
+        // 2. Toggle tool + run all 5 executable skills
         vm.toggleAgentToolBinding("tool_pipeline_orchestrator")
         assertFalse(vm.toolsInfraState.value.agentTools.first { it.id == "tool_pipeline_orchestrator" }.isEnabled)
         vm.toolsInfraState.value.agentSkills.forEach { skill ->
             vm.runAgentExecutableSkill(skill.id)
         }
         assertTrue(vm.toolsInfraState.value.agentSkills.all { !it.lastExecutionOutput.isNullOrBlank() })
+        val multiDomainOutput = vm.toolsInfraState.value.agentSkills
+            .first { it.id == "skill_multidomain_build_validation" }
+            .lastExecutionOutput.orEmpty()
+        assertTrue(multiDomainOutput.contains("MULTI-DOMAIN BUILD VALIDATION"))
+        assertTrue(multiDomainOutput.contains("Base 8453 Telemetry"))
 
         // 3. Honest error propagation
         shouldFail = true

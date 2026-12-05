@@ -84,6 +84,7 @@ import com.example.ui.screens.GasOptimizerScreen
 import com.example.ui.screens.MevScannerScreen
 import com.example.ui.screens.OnlineCheckoutScreen
 import com.example.ui.screens.CloudAuthUserInfo
+import com.example.ui.screens.EngineeringLabScreen
 import com.example.ui.screens.Gen5CloudPortalScreen
 import com.example.ui.screens.GoogleBridgeScreen
 import com.example.ui.screens.HubScreen
@@ -117,6 +118,7 @@ object AnikaRoutes {
     const val ROUTE_GOOGLE_BRIDGE = "google_bridge"
     const val ROUTE_ADMIN_DIAGNOSTICS = "admin_diagnostics"
     const val ROUTE_ENGINEERING_LAB = "engineering_lab"
+    const val ROUTE_ENGINEERING_LAB_GRID = "engineering_lab_grid"
 }
 
 private data class NavDestinationItem(
@@ -540,6 +542,40 @@ fun AnikaApp(
                                     copyToClipboard(context, label, content)
                                     viewModel.notifyMessage("Copied $label to clipboard")
                                 },
+                                onUpdateSunoInputs = viewModel::updateSunoTrackInputs,
+                                onExportWavStem = { slug ->
+                                    viewModel.exportHarmonicWavStem(context = context, trackSlug = slug)
+                                },
+                                onRunSunoAudit = viewModel::runSunoTrackReleaseAudit,
+                                onSelectSoundSection = viewModel::selectSoundLabSection,
+                                onImportAudioSafUris = { uris ->
+                                    viewModel.importAudioSafUris(context = context, uris = uris)
+                                },
+                                onImportHarmonicStemToConverter = { artifact ->
+                                    viewModel.importHarmonicStemIntoConverter(context = context, artifact = artifact)
+                                },
+                                onRemoveImportedAudioFile = viewModel::removeImportedAudioFile,
+                                onClearImportedAudioQueue = viewModel::clearImportedAudioQueue,
+                                onSelectAudioOutputFormat = viewModel::updateAudioConverterFormat,
+                                onSelectAudioSampleRate = viewModel::updateAudioConverterSampleRate,
+                                onSelectAudioBitDepth = viewModel::updateAudioConverterBitDepth,
+                                onSelectAudioChannels = viewModel::updateAudioConverterChannels,
+                                onStartAudioConversion = {
+                                    viewModel.startBatchAudioConversion(context = context)
+                                },
+                                onCancelAudioConversion = viewModel::cancelAudioConversion,
+                                onPreviewConvertedWav = viewModel::previewConvertedWav,
+                                onStopWavPreview = viewModel::stopConvertedWavPreview,
+                                onExportConvertedWav = { record, destUri ->
+                                    viewModel.exportConvertedWavToSafUri(
+                                        context = context,
+                                        record = record,
+                                        destinationUri = destUri,
+                                    )
+                                },
+                                onSendConvertedWavToSunoAudit = viewModel::sendConvertedWavToSunoAudit,
+                                onComputeConvertedWavRoyaltySplit = viewModel::computeConvertedWavRoyaltySplit,
+                                onClearAudioConversionHistory = viewModel::clearAudioConversionHistory,
                             )
                         }
 
@@ -918,6 +954,12 @@ fun AnikaApp(
                                     }
                                 },
                                 onDismissContractSkillFeedback = activeMeshViewModel::dismissContractSkillFeedback,
+                                baseWalletAuditSnapshot = toolsInfraState.baseWalletAuditSnapshot,
+                                isAuditingBaseWallet = toolsInfraState.isAuditingBaseWallet,
+                                baseWalletAuditError = toolsInfraState.baseWalletAuditError,
+                                onRunBaseWalletAudit = { address ->
+                                    viewModel.runBaseWalletAndContractAudit(address)
+                                },
                             )
                         }
 
@@ -1102,12 +1144,28 @@ fun AnikaApp(
                                 onAdvanceHardwarePhase = viewModel::advanceHardwarePhase,
                                 onStageHardwareToMarketplace = viewModel::stageHardwareNodeToMarketplace,
                                 onRefreshHostTelemetry = viewModel::refreshHostHardwareTelemetry,
+                                onUpdateBaseAuditAddress = viewModel::updateBaseAuditAddress,
+                                onRunBaseWalletAudit = viewModel::runBaseWalletAndContractAudit,
                                 onCopyText = { label, value ->
                                     copyToClipboard(context, label, value)
                                     viewModel.notifyMessage("Copied $label")
                                 },
                                 onOpenAnikaHub = { navigateToRoute(AnikaRoutes.ROUTE_HUB) },
                                 onOpenMarketplace = { navigateToRoute(AnikaRoutes.ROUTE_ONLINE_CHECKOUT) },
+                                onOpenToolGrid = { navigateToRoute(AnikaRoutes.ROUTE_ENGINEERING_LAB_GRID) },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_ENGINEERING_LAB_GRID) {
+                            EngineeringLabScreen(
+                                state = toolsInfraState,
+                                onTriggerTool = { toolId -> viewModel.triggerRegisteredInfraTool(toolId, context) },
+                                onToggleTool = viewModel::toggleAgentToolBinding,
+                                onOpenBuildForge = { navigateToRoute(AnikaRoutes.ROUTE_ENGINEERING_LAB) },
+                                onOpenAudioConverter = {
+                                    viewModel.selectSoundLabSection(SoundLabSection.AUDIO_CONVERTER)
+                                    navigateToRoute(AnikaRoutes.ROUTE_SOUND_LAB)
+                                },
                             )
                         }
                     }
