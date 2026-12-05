@@ -13,15 +13,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.bridge.AdCampaignBlueprint
@@ -47,13 +53,19 @@ import com.example.bridge.AdCodeTarget
 import com.example.bridge.MuseAdCodeGenerator
 import com.example.data.model.SocialFollowerDashboardState
 import com.example.ui.theme.LocalAnikaBrandColors
+import java.text.NumberFormat
+import java.util.Locale
 
 @Composable
 internal fun MuseGeminiAdCampaignSection(
     state: SocialFollowerDashboardState,
     onUpdateAdTopic: (String) -> Unit,
     onUpdateAdBudget: (Double) -> Unit,
+    onUpdateAdAccountId: (String) -> Unit,
     onRunAdCampaign: (String, Double) -> Unit,
+    onApproveAdCampaign: () -> Unit,
+    onExecuteAdCampaign: (String, String) -> Unit,
+    onRecordAdAttribution: (Double, Long, Long, Long, Double) -> Unit,
     onSelectAdCodeTarget: (AdCodeTarget) -> Unit,
     onInjectAdToQueue: (AdCampaignBlueprint) -> Unit,
     onCopyText: (String, String) -> Unit,
@@ -61,6 +73,7 @@ internal fun MuseGeminiAdCampaignSection(
     val brand = LocalAnikaBrandColors.current
     val isStreaming = state.adCampaignState is AdCampaignUiState.Streaming
     var budgetInput by remember(state.adBudgetInput) { mutableStateOf(state.adBudgetInput.toString()) }
+    var runtimeAdsToken by remember { mutableStateOf("") }
 
     val generatedCode = remember(state.selectedAdCodeTarget, state.adCampaignState) {
         val blueprint = (state.adCampaignState as? AdCampaignUiState.Success)?.blueprint
@@ -72,6 +85,7 @@ internal fun MuseGeminiAdCampaignSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 1. Gemini Campaign Builder & Meta Execution Card
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -111,7 +125,7 @@ internal fun MuseGeminiAdCampaignSection(
                 }
 
                 Text(
-                    text = "Build high-converting multi-platform ad creatives, 3-second hold hooks, and budget allocation models for Anika Inc music releases ('feazer burn', 'one time') and Visual Worlds toward 2M views.",
+                    text = "Build high-converting multi-platform ad creatives, 3-second hold hooks, and PAUSED-safe Meta Marketing API staging for Anika Inc music releases ('feazer burn', 'one time') and Visual Worlds.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -257,7 +271,10 @@ internal fun MuseGeminiAdCampaignSection(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, brand.violet.copy(alpha = 0.5f)),
+                            border = BorderStroke(
+                                1.dp,
+                                if (bp.isApprovedByLeonard) brand.emerald else brand.violet.copy(alpha = 0.5f),
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("ad_campaign_result_card"),
@@ -275,19 +292,29 @@ internal fun MuseGeminiAdCampaignSection(
                                         text = bp.campaignTitle,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = brand.violet,
+                                        color = if (bp.isApprovedByLeonard) brand.emerald else brand.violet,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Badge(containerColor = brand.emeraldContainer) {
+                                    Badge(
+                                        containerColor = if (bp.isApprovedByLeonard) brand.emeraldContainer else brand.violetContainer,
+                                    ) {
                                         Text(
-                                            text = "\$${bp.dailyBudgetUsd}/day • ${bp.estimatedReach}",
-                                            color = brand.emerald,
+                                            text = if (bp.isApprovedByLeonard) "LEONARD APPROVED" else "NEEDS APPROVAL",
+                                            color = if (bp.isApprovedByLeonard) brand.emerald else brand.violet,
                                             style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            modifier = Modifier
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                .testTag("ad_approval_status_badge"),
                                         )
                                     }
                                 }
 
+                                Text(
+                                    text = "\$${bp.dailyBudgetUsd}/day • ${bp.estimatedReach}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = brand.cyan,
+                                )
                                 Text(text = bp.objectiveSummary, style = MaterialTheme.typography.bodySmall)
 
                                 AdBulletBlock("3-Second Hold Hooks", bp.hookOptions, brand.cyan)
@@ -317,6 +344,116 @@ internal fun MuseGeminiAdCampaignSection(
                                             color = brand.emerald,
                                             fontWeight = FontWeight.Bold,
                                         )
+                                    }
+                                }
+
+                                // Leonard Approval Gate & Meta Marketing API Runner
+                                HorizontalDivider(color = brand.cardBorder)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(Icons.Filled.Lock, contentDescription = null, tint = brand.emerald, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "Leonard Approval Gate & Campaign Execution",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = onApproveAdCampaign,
+                                    enabled = !bp.isApprovedByLeonard,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("approve_ad_campaign_btn"),
+                                ) {
+                                    Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (bp.isApprovedByLeonard) "Approved by Leonard Garcia" else "Approve Campaign (Leonard Gate)")
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedTextField(
+                                        value = state.adAccountIdInput,
+                                        onValueChange = onUpdateAdAccountId,
+                                        label = { Text("Ad Account ID (act_...)") },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("ad_account_id_input"),
+                                    )
+                                    OutlinedTextField(
+                                        value = runtimeAdsToken,
+                                        onValueChange = { runtimeAdsToken = it },
+                                        label = { Text("Runtime Ads Token") },
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("ad_token_input"),
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { onExecuteAdCampaign(state.adAccountIdInput, runtimeAdsToken) },
+                                    enabled = !state.isExecutingAdCampaign,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("execute_ad_campaign_btn"),
+                                ) {
+                                    if (state.isExecutingAdCampaign) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Executing Meta Ads Runner…")
+                                    } else {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Stage / Execute PAUSED Campaign")
+                                    }
+                                }
+
+                                state.lastAdExecutionReport?.let { exec ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            when (exec.status) {
+                                                "EXECUTED_PAUSED" -> brand.emerald
+                                                "BLOCKED_UNAPPROVED", "FAILED" -> MaterialTheme.colorScheme.error
+                                                else -> brand.cyan
+                                            },
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("ad_execution_report_card"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                                        ) {
+                                            Text(
+                                                text = "${exec.modeLabel} • ${exec.status}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (exec.status == "BLOCKED_UNAPPROVED" || exec.status == "FAILED") {
+                                                    MaterialTheme.colorScheme.error
+                                                } else {
+                                                    brand.emerald
+                                                },
+                                            )
+                                            Text(text = exec.summary, style = MaterialTheme.typography.bodySmall)
+                                        }
                                     }
                                 }
 
@@ -354,12 +491,6 @@ internal fun MuseGeminiAdCampaignSection(
                                     )
                                 }
 
-                                Text(
-                                    text = "Approval Gate: Staged campaigns default to PAUSED with zero silent spend until Leonard approves in Meta Ads Manager.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -394,6 +525,141 @@ internal fun MuseGeminiAdCampaignSection(
                 }
             }
         }
+
+        // 2. Analytics & Revenue Attribution Card (Phase 5)
+        val attr = state.adAttributionMetrics
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ad_attribution_card"),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.Analytics, contentDescription = null, tint = brand.emerald)
+                    Text(
+                        text = "Ad Analytics & Revenue Attribution",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AttributionMetricPill("SPEND", formatUsd(attr.trackedSpendUsd), brand.cyan, Modifier.weight(1f))
+                    AttributionMetricPill(
+                        "VIEWS",
+                        NumberFormat.getNumberInstance(Locale.US).format(attr.attributedViews),
+                        brand.violet,
+                        Modifier.weight(1f),
+                    )
+                    AttributionMetricPill("REVENUE", formatUsd(attr.attributedRevenueUsd), brand.emerald, Modifier.weight(1f))
+                    AttributionMetricPill("ROAS", "${"%.2f".format(Locale.US, attr.roasMultiplier)}x", brand.emerald, Modifier.weight(1f))
+                }
+
+                Text(
+                    text = "CPM: ${formatUsd(attr.cpmUsd)} • CTR: ${"%.2f".format(Locale.US, attr.ctrPercent)}% • Clicks: ${attr.attributedClicks} • Conversions: ${attr.attributedConversions}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                OutlinedButton(
+                    onClick = { onRecordAdAttribution(25.0, 10_000L, 420L, 18L, 60.0) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("record_ad_attribution_btn"),
+                ) {
+                    Text("Log Campaign Batch (\$25 Spend • 10K Views • \$60 Revenue)")
+                }
+            }
+        }
+
+        // 3. Security & Audit Log Feed (Phase 6)
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, brand.cardBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ad_audit_log_card"),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.Security, contentDescription = null, tint = brand.cyan)
+                    Text(
+                        text = "Ad Governance & Security Audit Log (${state.adAuditLog.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (state.adAuditLog.isEmpty()) {
+                    Text(
+                        text = "Zero tokens stored on disk. Actions (Gemini generation, Leonard approval, PAUSED staging, attribution) are logged here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    state.adAuditLog.take(6).forEach { entry ->
+                        Text(
+                            text = "[${entry.action}] ${entry.detail}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttributionMetricPill(
+    label: String,
+    value: String,
+    accent: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -419,4 +685,8 @@ private fun AdBulletBlock(
             )
         }
     }
+}
+
+private fun formatUsd(amount: Double): String {
+    return NumberFormat.getCurrencyInstance(Locale.US).format(amount)
 }

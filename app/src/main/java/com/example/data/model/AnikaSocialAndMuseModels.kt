@@ -1,7 +1,10 @@
 package com.example.data.model
 
+import com.example.bridge.AdAttributionMetrics
+import com.example.bridge.AdAuditLogEntry
 import com.example.bridge.AdCampaignUiState
 import com.example.bridge.AdCodeTarget
+import com.example.bridge.AdExecutionReport
 import com.example.bridge.GrowthResearchUiState
 import com.example.bridge.MuseBatchPublishReport
 import com.example.bridge.MuseCodeTarget
@@ -260,8 +263,13 @@ data class SocialFollowerDashboardState(
     val lastInjectedHubToolOutput: String? = null,
     val adTopicInput: String = "Anika Inc 432 Hz track release ('feazer burn' & 'one time') & 2M viewer growth campaign",
     val adBudgetInput: Double = 50.0,
+    val adAccountIdInput: String = "",
     val adCampaignState: AdCampaignUiState = AdCampaignUiState.Idle,
     val selectedAdCodeTarget: AdCodeTarget = AdCodeTarget.META_ADS_JSON,
+    val isExecutingAdCampaign: Boolean = false,
+    val lastAdExecutionReport: AdExecutionReport? = null,
+    val adAttributionMetrics: AdAttributionMetrics = AdAttributionMetrics(),
+    val adAuditLog: List<AdAuditLogEntry> = emptyList(),
 ) {
     val metaCombinedFollowers: Long
         get() = platforms

@@ -513,7 +513,11 @@ fun AnikaApp(
                                 onRunMuseBatchPublish = viewModel::runMuseBatchPublish,
                                 onUpdateAdTopic = viewModel::updateAdTopic,
                                 onUpdateAdBudget = viewModel::updateAdBudget,
+                                onUpdateAdAccountId = viewModel::updateAdAccountId,
                                 onRunAdCampaign = viewModel::runGeminiAdCampaign,
+                                onApproveAdCampaign = viewModel::approveActiveAdCampaign,
+                                onExecuteAdCampaign = viewModel::executeMetaAdCampaign,
+                                onRecordAdAttribution = viewModel::recordAdAttributionEvent,
                                 onSelectAdCodeTarget = viewModel::selectAdCodeTarget,
                                 onInjectAdToQueue = viewModel::injectAdToQueue,
                                 onCopyText = { label, content ->

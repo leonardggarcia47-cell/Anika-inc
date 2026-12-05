@@ -31,11 +31,16 @@ import com.example.bridge.GoogleBackgroundCheckScheduler
 import com.example.bridge.GoogleTechBuildPlan
 import com.example.bridge.GoogleTechBuilderClient
 import com.example.bridge.GoogleTechBuilderUiState
+import com.example.bridge.AdAttributionMetrics
+import com.example.bridge.AdAuditLogEntry
 import com.example.bridge.AdCampaignBlueprint
 import com.example.bridge.AdCampaignClient
 import com.example.bridge.AdCampaignUiState
 import com.example.bridge.AdCodeTarget
+import com.example.bridge.AdExecutionReport
 import com.example.bridge.FirebaseAdCampaignClient
+import com.example.bridge.HttpMetaAdsExecutorClient
+import com.example.bridge.MetaAdsExecutorClient
 import com.example.bridge.GrowthResearchBlueprint
 import com.example.bridge.GrowthResearchClient
 import com.example.bridge.GrowthResearchUiState
@@ -279,6 +284,7 @@ class AnikaViewModel(
     private val growthResearchClient: GrowthResearchClient = FirebaseGrowthResearchClient(),
     private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
     private val adCampaignClient: AdCampaignClient = FirebaseAdCampaignClient(),
+    private val metaAdsExecutorClient: MetaAdsExecutorClient = HttpMetaAdsExecutorClient(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -3940,6 +3946,26 @@ class AnikaViewModel(
         _socialDashboardState.update { it.copy(selectedAdCodeTarget = target) }
     }
 
+    fun updateAdAccountId(accountId: String) {
+        _socialDashboardState.update { it.copy(adAccountIdInput = accountId) }
+    }
+
+    private fun appendAdAudit(
+        current: List<AdAuditLogEntry>,
+        action: String,
+        actor: String,
+        detail: String,
+    ): List<AdAuditLogEntry> {
+        val entry = AdAuditLogEntry(
+            id = "ad_audit_${System.nanoTime()}",
+            timestampUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+            action = action,
+            actor = actor,
+            detail = detail,
+        )
+        return (listOf(entry) + current).take(25)
+    }
+
     fun runGeminiAdCampaign(
         topic: String = _socialDashboardState.value.adTopicInput,
         budget: Double = _socialDashboardState.value.adBudgetInput,
@@ -3969,19 +3995,214 @@ class AnikaViewModel(
             result.fold(
                 onSuccess = { blueprint ->
                     _socialDashboardState.update {
-                        it.copy(adCampaignState = AdCampaignUiState.Success(blueprint))
+                        it.copy(
+                            adCampaignState = AdCampaignUiState.Success(blueprint),
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "GENERATED_GEMINI",
+                                actor = blueprint.modelUsed,
+                                detail = "Generated '${blueprint.campaignTitle}' (\$${blueprint.dailyBudgetUsd}/day, unapproved).",
+                            ),
+                        )
                     }
                     notifyMessage("Ad campaign blueprint ready: ${blueprint.campaignTitle} (${blueprint.modelUsed})")
                 },
                 onFailure = { err ->
                     val message = err.localizedMessage ?: "Unable to complete Gemini ad campaign generation."
                     _socialDashboardState.update {
-                        it.copy(adCampaignState = AdCampaignUiState.Error(message))
+                        it.copy(
+                            adCampaignState = AdCampaignUiState.Error(message),
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "GENERATION_ERROR",
+                                actor = "Gemini",
+                                detail = message,
+                            ),
+                        )
                     }
                     notifyMessage(message)
                 },
             )
         }
+    }
+
+    fun approveActiveAdCampaign() {
+        val currentState = _socialDashboardState.value
+        val success = currentState.adCampaignState as? AdCampaignUiState.Success ?: return
+        val approvedBlueprint = success.blueprint.copy(isApprovedByLeonard = true)
+        _socialDashboardState.update {
+            it.copy(
+                adCampaignState = AdCampaignUiState.Success(approvedBlueprint),
+                adAuditLog = appendAdAudit(
+                    it.adAuditLog,
+                    action = "LEONARD_APPROVED",
+                    actor = "Leonard Garcia",
+                    detail = "Signed off creative & \$${approvedBlueprint.dailyBudgetUsd}/day budget for '${approvedBlueprint.campaignTitle}'.",
+                ),
+            )
+        }
+        notifyMessage("Leonard approved '${approvedBlueprint.campaignTitle}' for Meta Ads staging/execution")
+    }
+
+    fun executeMetaAdCampaign(
+        adAccountId: String = _socialDashboardState.value.adAccountIdInput,
+        runtimeAdsToken: String,
+    ) {
+        val currentState = _socialDashboardState.value
+        val success = currentState.adCampaignState as? AdCampaignUiState.Success
+        if (success == null) {
+            notifyMessage("Generate an ad campaign blueprint first")
+            return
+        }
+        val blueprint = success.blueprint
+        val ts = GoogleWeeklySettlementEngine.currentUtcTimestampIso()
+        // Non-negotiable security gate: block unapproved campaign execution
+        if (!blueprint.isApprovedByLeonard) {
+            val report = AdExecutionReport(
+                executedAtUtc = ts,
+                modeLabel = "Approval Gate Blocked",
+                campaignTitle = blueprint.campaignTitle,
+                remoteCampaignId = null,
+                status = "BLOCKED_UNAPPROVED",
+                summary = "Blocked: Leonard's explicit approval is required before staging or dispatching '${blueprint.campaignTitle}'.",
+            )
+            _socialDashboardState.update {
+                it.copy(
+                    lastAdExecutionReport = report,
+                    adAuditLog = appendAdAudit(
+                        it.adAuditLog,
+                        action = "BLOCKED_UNAPPROVED",
+                        actor = "Security Gate",
+                        detail = report.summary,
+                    ),
+                )
+            }
+            notifyMessage(report.summary)
+            return
+        }
+
+        val cleanAccount = adAccountId.trim()
+        val cleanToken = runtimeAdsToken.trim()
+        if (cleanAccount.isBlank() || cleanToken.isBlank()) {
+            val stagedReport = AdExecutionReport(
+                executedAtUtc = ts,
+                modeLabel = "Guided Safe Staging (PAUSED)",
+                campaignTitle = blueprint.campaignTitle,
+                remoteCampaignId = null,
+                status = "STAGED_PAUSED",
+                summary = "Staged '${blueprint.campaignTitle}' as PAUSED (\$${blueprint.dailyBudgetUsd}/day). Enter Ad Account ID + runtime token for live Meta Marketing API call.",
+            )
+            _socialDashboardState.update {
+                it.copy(
+                    adAccountIdInput = cleanAccount,
+                    lastAdExecutionReport = stagedReport,
+                    adAuditLog = appendAdAudit(
+                        it.adAuditLog,
+                        action = "STAGED_PAUSED",
+                        actor = "Muse Ad Runner",
+                        detail = stagedReport.summary,
+                    ),
+                )
+            }
+            notifyMessage("Staged campaign safely in PAUSED state")
+            return
+        }
+
+        _socialDashboardState.update {
+            it.copy(
+                adAccountIdInput = cleanAccount,
+                isExecutingAdCampaign = true,
+            )
+        }
+        viewModelScope.launch {
+            val result = metaAdsExecutorClient.createPausedCampaign(
+                adAccountId = cleanAccount,
+                accessToken = cleanToken,
+                blueprint = blueprint,
+            )
+            result.fold(
+                onSuccess = { remoteId ->
+                    val report = AdExecutionReport(
+                        executedAtUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                        modeLabel = "Live Meta Marketing API (PAUSED)",
+                        campaignTitle = blueprint.campaignTitle,
+                        remoteCampaignId = remoteId,
+                        status = "EXECUTED_PAUSED",
+                        summary = "Created PAUSED campaign '$remoteId' on $cleanAccount (\$${blueprint.dailyBudgetUsd}/day).",
+                    )
+                    _socialDashboardState.update {
+                        it.copy(
+                            isExecutingAdCampaign = false,
+                            lastAdExecutionReport = report,
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "EXECUTED_META_API",
+                                actor = "Leonard Garcia",
+                                detail = report.summary,
+                            ),
+                        )
+                    }
+                    notifyMessage("Meta Ads campaign created in PAUSED mode ($remoteId)")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Meta Marketing API execution failed."
+                    val report = AdExecutionReport(
+                        executedAtUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                        modeLabel = "Meta Marketing API Error",
+                        campaignTitle = blueprint.campaignTitle,
+                        remoteCampaignId = null,
+                        status = "FAILED",
+                        summary = msg,
+                    )
+                    _socialDashboardState.update {
+                        it.copy(
+                            isExecutingAdCampaign = false,
+                            lastAdExecutionReport = report,
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "EXECUTION_FAILED",
+                                actor = "Meta Marketing API",
+                                detail = msg,
+                            ),
+                        )
+                    }
+                    notifyMessage(msg)
+                },
+            )
+        }
+    }
+
+    fun recordAdAttributionEvent(
+        spendDeltaUsd: Double,
+        viewsDelta: Long,
+        clicksDelta: Long,
+        conversionsDelta: Long,
+        revenueDeltaUsd: Double,
+    ) {
+        if (spendDeltaUsd < 0.0 || viewsDelta < 0L || clicksDelta < 0L || conversionsDelta < 0L || revenueDeltaUsd < 0.0) {
+            notifyMessage("Attribution metrics must be non-negative")
+            return
+        }
+        _socialDashboardState.update { state ->
+            val current = state.adAttributionMetrics
+            val updated = current.copy(
+                trackedSpendUsd = current.trackedSpendUsd + spendDeltaUsd,
+                attributedViews = current.attributedViews + viewsDelta,
+                attributedClicks = current.attributedClicks + clicksDelta,
+                attributedConversions = current.attributedConversions + conversionsDelta,
+                attributedRevenueUsd = current.attributedRevenueUsd + revenueDeltaUsd,
+            )
+            state.copy(
+                adAttributionMetrics = updated,
+                adAuditLog = appendAdAudit(
+                    state.adAuditLog,
+                    action = "ATTRIBUTION_LOGGED",
+                    actor = "Attribution Tracker",
+                    detail = "+\$$spendDeltaUsd spend, +$viewsDelta views, +\$$revenueDeltaUsd revenue (ROAS ${"%.2f".format(Locale.US, updated.roasMultiplier)}x).",
+                ),
+            )
+        }
+        notifyMessage("Recorded ad spend & revenue attribution metrics")
     }
 
     fun injectAdToQueue(blueprint: AdCampaignBlueprint) {
@@ -3996,7 +4217,7 @@ class AnikaViewModel(
                         title = "${blueprint.campaignTitle} — Ad Creative",
                         kind = "Reel",
                         postTo = "Facebook + Instagram Ads",
-                        status = "Approved",
+                        status = if (blueprint.isApprovedByLeonard) "Approved" else "Ready",
                         hookLine = blueprint.hookOptions.firstOrNull() ?: blueprint.adHeadline,
                         captionDraft = "${blueprint.primaryAdText}\n\nCTA: ${blueprint.callToAction} #AnikaInc #Ads",
                         nextAction = "Deploy campaign via Meta Ads Manager or Muse Ad Dispatcher with \$${blueprint.dailyBudgetUsd}/day budget.",
@@ -4004,9 +4225,17 @@ class AnikaViewModel(
                     ),
                 )
             }
-            state.copy(queueItems = updatedQueue)
+            state.copy(
+                queueItems = updatedQueue,
+                adAuditLog = appendAdAudit(
+                    state.adAuditLog,
+                    action = "INJECTED_TO_QUEUE",
+                    actor = "Muse Queue",
+                    detail = "Added '${blueprint.campaignTitle}' (${if (blueprint.isApprovedByLeonard) "Approved" else "Ready"}).",
+                ),
+            )
         }
-        notifyMessage("Injected ad campaign creative into approved Muse queue")
+        notifyMessage("Injected ad campaign creative into Muse queue")
     }
 
     fun addFacebookConnectionTarget(
@@ -5268,6 +5497,7 @@ class AnikaViewModel(
         private val growthResearchClient: GrowthResearchClient = FirebaseGrowthResearchClient(),
         private val metaGraphPublisherClient: MetaGraphPublisherClient = HttpMetaGraphPublisherClient(),
         private val adCampaignClient: AdCampaignClient = FirebaseAdCampaignClient(),
+        private val metaAdsExecutorClient: MetaAdsExecutorClient = HttpMetaAdsExecutorClient(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -5289,6 +5519,7 @@ class AnikaViewModel(
                 growthResearchClient = growthResearchClient,
                 metaGraphPublisherClient = metaGraphPublisherClient,
                 adCampaignClient = adCampaignClient,
+                metaAdsExecutorClient = metaAdsExecutorClient,
             ) as T
         }
     }

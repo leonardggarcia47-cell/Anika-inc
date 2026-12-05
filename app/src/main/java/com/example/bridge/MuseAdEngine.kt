@@ -1,8 +1,6 @@
 package com.example.bridge
 
 import android.util.Log
-import com.example.data.model.FacebookPageBuildPackage
-import com.example.data.model.SocialPostingQueueItem
 import com.example.wallet.GoogleWeeklySettlementEngine
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -15,11 +13,18 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.Locale
 
 private const val AD_TAG = "MuseAdEngine"
@@ -60,6 +65,41 @@ data class AdCampaignBlueprint(
     val dailyBudgetUsd: Double,
     val estimatedReach: String,
     val generatedAtUtc: String,
+    val isApprovedByLeonard: Boolean = false,
+)
+
+data class AdExecutionReport(
+    val executedAtUtc: String,
+    val modeLabel: String,
+    val campaignTitle: String,
+    val remoteCampaignId: String?,
+    val status: String, // PAUSED_STAGED, EXECUTED_PAUSED, BLOCKED_UNAPPROVED, FAILED
+    val summary: String,
+)
+
+data class AdAttributionMetrics(
+    val trackedSpendUsd: Double = 0.0,
+    val attributedViews: Long = 0L,
+    val attributedClicks: Long = 0L,
+    val attributedConversions: Long = 0L,
+    val attributedRevenueUsd: Double = 0.0,
+) {
+    val cpmUsd: Double
+        get() = if (attributedViews > 0L) (trackedSpendUsd / attributedViews.toDouble()) * 1000.0 else 0.0
+
+    val ctrPercent: Double
+        get() = if (attributedViews > 0L) (attributedClicks.toDouble() / attributedViews.toDouble()) * 100.0 else 0.0
+
+    val roasMultiplier: Double
+        get() = if (trackedSpendUsd > 0.0) attributedRevenueUsd / trackedSpendUsd else 0.0
+}
+
+data class AdAuditLogEntry(
+    val id: String,
+    val timestampUtc: String,
+    val action: String, // GENERATED_GEMINI, LEONARD_APPROVED, EXECUTED_META_API, STAGED_PAUSED, BLOCKED_UNAPPROVED, INJECTED_TO_QUEUE, ATTRIBUTION_LOGGED
+    val actor: String,
+    val detail: String,
 )
 
 sealed interface AdCampaignUiState {
@@ -75,6 +115,75 @@ interface AdCampaignClient {
         targetBudgetUsd: Double,
         onPartialJson: (String) -> Unit,
     ): Result<AdCampaignBlueprint>
+}
+
+interface MetaAdsExecutorClient {
+    suspend fun createPausedCampaign(
+        adAccountId: String,
+        accessToken: String,
+        blueprint: AdCampaignBlueprint,
+    ): Result<String>
+}
+
+class HttpMetaAdsExecutorClient : MetaAdsExecutorClient {
+    override suspend fun createPausedCampaign(
+        adAccountId: String,
+        accessToken: String,
+        blueprint: AdCampaignBlueprint,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val rawAccount = adAccountId.trim()
+        val normalizedAccount = if (rawAccount.startsWith("act_")) rawAccount else "act_$rawAccount"
+        val cleanToken = accessToken.trim()
+        if (rawAccount.isBlank() || cleanToken.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Provide a Meta Ad Account ID (act_...) and ephemeral Access Token."),
+            )
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            val endpoint = URL(
+                "https://graph.facebook.com/v21.0/${URLEncoder.encode(normalizedAccount, "UTF-8")}/campaigns",
+            )
+            conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                setRequestProperty("Authorization", "Bearer $cleanToken")
+            }
+            val dailyBudgetCents = (blueprint.dailyBudgetUsd * 100.0).toLong().coerceAtLeast(100L)
+            val body = buildString {
+                append("name=").append(URLEncoder.encode(blueprint.campaignTitle, "UTF-8"))
+                append("&objective=OUTCOME_ENGAGEMENT")
+                append("&status=PAUSED")
+                append("&special_ad_categories=").append(URLEncoder.encode("[]", "UTF-8"))
+                append("&daily_budget=").append(dailyBudgetCents)
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(body)
+                writer.flush()
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code in 200..299) {
+                val id = runCatching { JSONObject(responseText).optString("id") }.getOrNull().orEmpty()
+                Result.success(id.ifBlank { "meta-ad-$code" })
+            } else {
+                val errMsg = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Meta Marketing API HTTP $code"
+                Result.failure(IllegalStateException(errMsg))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Meta Marketing API request failed.", e))
+        } finally {
+            conn?.disconnect()
+        }
+    }
 }
 
 class FirebaseAdCampaignClient : AdCampaignClient {
@@ -137,7 +246,7 @@ class FirebaseAdCampaignClient : AdCampaignClient {
         block: suspend (model: GenerativeModel, modelId: String) -> T,
     ): T {
         try {
-            return kotlinx.coroutines.withTimeout(AD_PRIMARY_TIMEOUT_MS) {
+            return withTimeout(AD_PRIMARY_TIMEOUT_MS) {
                 block(primaryModel, "gemini-4-hydrogen")
             }
         } catch (e: TimeoutCancellationException) {
@@ -149,7 +258,7 @@ class FirebaseAdCampaignClient : AdCampaignClient {
             if (!isTransientFailure(e)) throw e
             Log.w(AD_TAG, "Primary model hit transient error; falling back to gemini-3.5-flash-lite", e)
         }
-        return kotlinx.coroutines.withTimeout(AD_FALLBACK_TIMEOUT_MS) {
+        return withTimeout(AD_FALLBACK_TIMEOUT_MS) {
             block(fallbackModel, "gemini-3.5-flash-lite")
         }
     }
@@ -210,6 +319,7 @@ class FirebaseAdCampaignClient : AdCampaignClient {
                     dailyBudgetUsd = targetBudgetUsd,
                     estimatedReach = json.optString("estimatedReach", "50K - 120K 3s video views / day"),
                     generatedAtUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                    isApprovedByLeonard = false,
                 ),
             )
         } catch (e: TimeoutCancellationException) {
@@ -230,6 +340,8 @@ object MuseAdCodeGenerator {
         return JSONObject().apply {
             put("campaign_name", bp.campaignTitle)
             put("objective", "OUTCOME_ENGAGEMENT")
+            put("status", "PAUSED")
+            put("leonard_approved", bp.isApprovedByLeonard)
             put("daily_budget_usd", bp.dailyBudgetUsd)
             put("buying_type", "AUCTION")
             put("target_audience", bp.targetAudience)
@@ -248,7 +360,7 @@ object MuseAdCodeGenerator {
     fun buildAdCsvImport(bp: AdCampaignBlueprint): String {
         fun csvCell(raw: String): String = "\"${raw.replace("\n", " ").replace("\"", "\"\"")}\""
         return buildString {
-            appendLine("Campaign Name,Objective,Daily Budget,Target Audience,Headline,Primary Text,CTA,Estimated Reach")
+            appendLine("Campaign Name,Objective,Daily Budget,Target Audience,Headline,Primary Text,CTA,Estimated Reach,Approved")
             appendLine(
                 listOf(
                     csvCell(bp.campaignTitle),
@@ -259,6 +371,7 @@ object MuseAdCodeGenerator {
                     csvCell(bp.primaryAdText),
                     csvCell(bp.callToAction),
                     csvCell(bp.estimatedReach),
+                    csvCell(if (bp.isApprovedByLeonard) "YES" else "PENDING"),
                 ).joinToString(","),
             )
         }
@@ -284,7 +397,7 @@ object MuseAdCodeGenerator {
                     "access_token": ACCESS_TOKEN
                 }
 
-                print("Deploying ad campaign to Meta Ads Manager...")
+                print("Deploying ad campaign to Meta Ads Manager (PAUSED safety state)...")
                 # res = requests.post(URL, data=payload)
                 print("Campaign blueprint staged successfully. Daily budget: \$${bp.dailyBudgetUsd}")
             """.trimIndent()
@@ -295,7 +408,7 @@ object MuseAdCodeGenerator {
                 const adAccountId = process.env.META_AD_ACCOUNT_ID || "act_123456789";
 
                 async function deployCampaign() {
-                  console.log("Staging ad campaign: ${bp.campaignTitle}");
+                  console.log("Staging ad campaign (PAUSED): ${bp.campaignTitle}");
                   console.log("Daily Budget: \$${bp.dailyBudgetUsd} | Target: ${bp.targetAudience}");
                   console.log("Primary Headline: ${bp.adHeadline}");
                 }
