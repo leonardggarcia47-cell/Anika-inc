@@ -169,11 +169,23 @@ import com.example.wallet.SelfPublisherConfig
 import com.example.wallet.ToolSmokeTestReport
 import com.example.wallet.TradingSkillGeneratorClient
 import com.example.wallet.AnikaOperatorTools
+import com.example.transparency.AnikaMarketPriceStatus
+import com.example.transparency.AnikaTokenValuationTelemetry
+import com.example.transparency.ArchitectureLayer
+import com.example.transparency.CommunityTransparencyAggregator
+import com.example.transparency.CommunityTransparencyClient
+import com.example.transparency.CommunityTransparencyUiState
+import com.example.transparency.HttpCommunityTransparencyClient
+import com.example.transparency.TransparencyTxCategory
+import com.example.wallet.EtherscanTxSummary
+import com.example.wallet.MeshKeyPrefsStore
 import com.example.wallet.WalletVerificationClient
 import com.example.widget.DataRevenueAppWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -327,6 +339,7 @@ class AnikaViewModel(
     private val sunoCatalogAuditTool: SunoCatalogAuditClient = SunoCatalogAuditTool(),
     private val mp3ToWavConverter: Mp3ToWavConverterClient = Mp3ToWavConversionEngine(),
     private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
+    private val communityTransparencyClient: CommunityTransparencyClient = HttpCommunityTransparencyClient(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -439,6 +452,24 @@ class AnikaViewModel(
 
     private val _toolsInfraState = MutableStateFlow(AnikaToolsInfraUiState())
     val toolsInfraState: StateFlow<AnikaToolsInfraUiState> = _toolsInfraState.asStateFlow()
+
+    private data class TransparencyLiveMeta(
+        val isRefreshing: Boolean = false,
+        val selectedLayer: ArchitectureLayer = ArchitectureLayer.CHAIN_INDEXING,
+        val selectedFilter: TransparencyTxCategory = TransparencyTxCategory.ALL,
+        val showArchitectureDiagram: Boolean = true,
+        val tokenTelemetry: AnikaTokenValuationTelemetry = AnikaTokenValuationTelemetry(),
+        val vaultBytecodeVerified: Boolean = false,
+        val vaultBytecodeBytes: Int = 0,
+        val liveEtherscanTxs: List<EtherscanTxSummary> = emptyList(),
+        val verifyingTxHash: String? = null,
+        val verifiedTxReceipt: BaseTxVerificationResult? = null,
+        val etherscanV2Configured: Boolean = MeshKeyPrefsStore.readBuildConfigEtherscanKey().isNotBlank(),
+        val lastSyncedUtc: String? = null,
+        val errorMessage: String? = null,
+    )
+
+    private val _transparencyLiveMeta = MutableStateFlow(TransparencyLiveMeta())
 
     private var appContextRef: Context? = null
 
@@ -1187,6 +1218,21 @@ class AnikaViewModel(
     private val _ipCollateralState = MutableStateFlow(IpCollateralUiState())
     val ipCollateralState: StateFlow<IpCollateralUiState> = _ipCollateralState.asStateFlow()
 
+    private val transparencyVaultCombined = combine(
+        _ipCollateralState,
+        verifiedAssets,
+        baseIpHierarchy,
+    ) { collateral, assets, hierarchy ->
+        Triple(collateral, assets, hierarchy)
+    }
+
+    private val transparencyLedgerCombined = combine(
+        ledgerEntries,
+        repository.onchainDeploymentsFlow,
+    ) { ledger, deployments ->
+        ledger to deployments
+    }
+
     private var autoTrackJob: Job? = null
     private var lastSyncedEthDecimal: Double = 0.000146014992788754
 
@@ -1196,6 +1242,66 @@ class AnikaViewModel(
         )
     )
     val walletState: StateFlow<WalletVerificationUiState> = _walletState.asStateFlow()
+
+    val communityTransparencyState: StateFlow<CommunityTransparencyUiState> = combine(
+        _transparencyLiveMeta,
+        transparencyVaultCombined,
+        transparencyLedgerCombined,
+        _walletState,
+    ) { live, vaultTriple, ledgerPair, wallet ->
+        val (collateral, assets, hierarchy) = vaultTriple
+        val (ledger, deployments) = ledgerPair
+        val holderAddr = wallet.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: AnikaSeedData.VALIDATOR_TREASURY_ADDRESS
+        val vaultSnap = CommunityTransparencyAggregator.buildVaultSnapshot(
+            ipCollateralState = collateral,
+            verifiedAssets = assets,
+            baseIpHierarchy = hierarchy,
+            vaultBytecodeVerified = live.vaultBytecodeVerified,
+            vaultBytecodeBytes = live.vaultBytecodeBytes,
+        )
+        val aggregatedTxs = CommunityTransparencyAggregator.aggregateTransactions(
+            liveEtherscanTxs = live.liveEtherscanTxs,
+            onchainDeployments = deployments,
+            ledgerEntries = ledger,
+        )
+        CommunityTransparencyUiState(
+            isRefreshing = live.isRefreshing,
+            activeHolderAddress = holderAddr,
+            selectedArchitectureLayer = live.selectedLayer,
+            selectedTxFilter = live.selectedFilter,
+            showArchitectureDiagram = live.showArchitectureDiagram,
+            tokenTelemetry = live.tokenTelemetry.copy(treasuryAddress = holderAddr),
+            vaultSnapshot = vaultSnap,
+            transactions = aggregatedTxs,
+            verifyingTxHash = live.verifyingTxHash,
+            verifiedTxReceipt = live.verifiedTxReceipt,
+            baseBlockNumber = live.tokenTelemetry.blockNumber,
+            etherscanV2Configured = live.etherscanV2Configured,
+            lastSyncedUtc = live.lastSyncedUtc,
+            errorMessage = live.errorMessage,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = CommunityTransparencyUiState(
+            vaultSnapshot = CommunityTransparencyAggregator.buildVaultSnapshot(
+                ipCollateralState = IpCollateralUiState(),
+                verifiedAssets = AnikaSeedData.initialVerifiedAssetRecords,
+                baseIpHierarchy = BaseIpArchitectureBuilder.buildSnapshot(
+                    verifiedAssets = AnikaSeedData.initialVerifiedAssetRecords,
+                    recipeDeeds = AnikaSeedData.initialRecipeDeedRegistry,
+                ),
+                vaultBytecodeVerified = false,
+                vaultBytecodeBytes = 0,
+            ),
+            transactions = CommunityTransparencyAggregator.aggregateTransactions(
+                liveEtherscanTxs = emptyList(),
+                onchainDeployments = emptyList(),
+                ledgerEntries = AnikaSeedData.initialLedgerAuditEntries,
+            ),
+        ),
+    )
 
     private data class DataRevenueMeta(
         val partnerFeedUrl: String = "",
@@ -6229,6 +6335,142 @@ class AnikaViewModel(
         runCatching { repository.upsertLedgerAuditEntries(listOf(entry)) }
     }
 
+    fun selectTransparencyArchitectureLayer(layer: ArchitectureLayer) {
+        _transparencyLiveMeta.update { it.copy(selectedLayer = layer) }
+    }
+
+    fun toggleTransparencyArchitectureDiagram() {
+        _transparencyLiveMeta.update { it.copy(showArchitectureDiagram = !it.showArchitectureDiagram) }
+    }
+
+    fun selectTransparencyTxFilter(category: TransparencyTxCategory) {
+        _transparencyLiveMeta.update { it.copy(selectedFilter = category) }
+    }
+
+    fun dismissTransparencyVerification() {
+        _transparencyLiveMeta.update { it.copy(verifiedTxReceipt = null, verifyingTxHash = null) }
+    }
+
+    fun clearTransparencyError() {
+        _transparencyLiveMeta.update { it.copy(errorMessage = null) }
+    }
+
+    fun verifyTransparencyTransaction(txHash: String) {
+        if (_transparencyLiveMeta.value.verifyingTxHash != null) return
+        _transparencyLiveMeta.update { it.copy(verifyingTxHash = txHash, errorMessage = null) }
+        viewModelScope.launch {
+            val rpcOverride = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+            baseRpcClient.verifyTransaction(txHash = txHash, customRpcUrl = rpcOverride).fold(
+                onSuccess = { result ->
+                    _transparencyLiveMeta.update {
+                        it.copy(verifyingTxHash = null, verifiedTxReceipt = result)
+                    }
+                    _messages.tryEmit("RPC verification: ${result.statusLabel} (${result.txHash.take(10)}...)")
+                },
+                onFailure = { err ->
+                    val msg = err.message ?: "Unable to verify tx receipt on Base RPC."
+                    _transparencyLiveMeta.update {
+                        it.copy(verifyingTxHash = null, errorMessage = msg)
+                    }
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun refreshCommunityTransparency(context: Context? = null) {
+        if (_transparencyLiveMeta.value.isRefreshing) return
+        val effectiveContext = context ?: appContextRef
+        val (meshCfg, rawEtherscanKey) = MeshKeyPrefsStore.loadConfig(effectiveContext)
+        val customRpc = meshCfg.customRpcUrl.ifBlank {
+            _ethPriceState.value.customRpcUrl
+        }.takeIf { it.isNotBlank() }
+        val holderAddr = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: AnikaSeedData.VALIDATOR_TREASURY_ADDRESS
+
+        _transparencyLiveMeta.update {
+            it.copy(
+                isRefreshing = true,
+                etherscanV2Configured = rawEtherscanKey.isNotBlank(),
+                errorMessage = null,
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    val tokenDeferred = async {
+                        communityTransparencyClient.fetchLiveTokenValuation(
+                            holderAddress = holderAddr,
+                            customRpcUrl = customRpc,
+                        )
+                    }
+                    val vaultDeferred = async {
+                        communityTransparencyClient.verifyVaultBytecode(
+                            vaultAddress = AnikaSeedData.IP_VAULT_ADDRESS,
+                            customRpcUrl = customRpc,
+                        )
+                    }
+                    val txsDeferred = async {
+                        if (rawEtherscanKey.isNotBlank()) {
+                            etherscanClient.fetchEtherscanV2TxHistory(
+                                address = holderAddr,
+                                etherscanApiKey = rawEtherscanKey,
+                                limit = 25,
+                            )
+                        } else {
+                            Result.success(emptyList())
+                        }
+                    }
+
+                    val tokenRes = tokenDeferred.await()
+                    val vaultRes = vaultDeferred.await()
+                    val txsRes = txsDeferred.await()
+
+                    val syncedUtc = CommunityTransparencyAggregator.currentUtcTimestampIso()
+                    val combinedErrors = listOfNotNull(
+                        tokenRes.exceptionOrNull()?.message?.let { "\$ANIKA RPC: $it" },
+                        vaultRes.exceptionOrNull()?.message?.let { "VAULT RPC: $it" },
+                        txsRes.exceptionOrNull()?.message?.let { "Etherscan V2: $it" },
+                    ).joinToString(" • ").takeIf { it.isNotBlank() }
+
+                    _transparencyLiveMeta.update { current ->
+                        val nextToken = tokenRes.getOrElse {
+                            current.tokenTelemetry.copy(
+                                treasuryAddress = holderAddr,
+                                priceStatus = AnikaMarketPriceStatus.RPC_ERROR,
+                                priceStatusMessage = it.message ?: "Unable to reach Base 8453 RPC.",
+                            )
+                        }
+                        val (vaultCodeOk, vaultBytes) = vaultRes.getOrElse {
+                            current.vaultBytecodeVerified to current.vaultBytecodeBytes
+                        }
+                        val nextLiveTxs = txsRes.getOrElse { current.liveEtherscanTxs }
+                        current.copy(
+                            isRefreshing = false,
+                            tokenTelemetry = nextToken,
+                            vaultBytecodeVerified = vaultCodeOk,
+                            vaultBytecodeBytes = vaultBytes,
+                            liveEtherscanTxs = nextLiveTxs,
+                            etherscanV2Configured = rawEtherscanKey.isNotBlank(),
+                            lastSyncedUtc = syncedUtc,
+                            errorMessage = combinedErrors,
+                        )
+                    }
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _transparencyLiveMeta.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = t.message ?: "Transparency dashboard sync failed.",
+                    )
+                }
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         autoTrackJob?.cancel()
@@ -6269,6 +6511,7 @@ class AnikaViewModel(
         private val sunoCatalogAuditTool: SunoCatalogAuditClient = SunoCatalogAuditTool(),
         private val mp3ToWavConverter: Mp3ToWavConverterClient = Mp3ToWavConversionEngine(),
         private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
+        private val communityTransparencyClient: CommunityTransparencyClient = HttpCommunityTransparencyClient(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -6296,6 +6539,7 @@ class AnikaViewModel(
                 sunoCatalogAuditTool = sunoCatalogAuditTool,
                 mp3ToWavConverter = mp3ToWavConverter,
                 wavPreviewPlayer = wavPreviewPlayer,
+                communityTransparencyClient = communityTransparencyClient,
             ) as T
         }
     }

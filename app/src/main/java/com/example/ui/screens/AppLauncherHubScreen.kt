@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -170,6 +171,14 @@ fun AppLauncherHubScreen(
             subtitle = "Tool Grid & Trigger Dispatch",
             icon = Icons.Filled.DeveloperBoard,
             route = "engineering_lab_grid",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "community_transparency",
+            title = "Transparency",
+            subtitle = "\$ANIKA, VAULT IP & BaseScan",
+            icon = Icons.Filled.VerifiedUser,
+            route = "community_transparency",
             isHot = true,
         ),
     )

@@ -84,6 +84,7 @@ import com.example.ui.screens.GasOptimizerScreen
 import com.example.ui.screens.MevScannerScreen
 import com.example.ui.screens.OnlineCheckoutScreen
 import com.example.ui.screens.CloudAuthUserInfo
+import com.example.ui.screens.CommunityTransparencyScreen
 import com.example.ui.screens.EngineeringLabScreen
 import com.example.ui.screens.Gen5CloudPortalScreen
 import com.example.ui.screens.GoogleBridgeScreen
@@ -119,6 +120,7 @@ object AnikaRoutes {
     const val ROUTE_ADMIN_DIAGNOSTICS = "admin_diagnostics"
     const val ROUTE_ENGINEERING_LAB = "engineering_lab"
     const val ROUTE_ENGINEERING_LAB_GRID = "engineering_lab_grid"
+    const val ROUTE_COMMUNITY_TRANSPARENCY = "community_transparency"
 }
 
 private data class NavDestinationItem(
@@ -236,6 +238,7 @@ fun AnikaApp(
     val musePackets by viewModel.musePacketsState.collectAsStateWithLifecycle()
     val socialDashboardState by viewModel.socialDashboardState.collectAsStateWithLifecycle()
     val toolsInfraState by viewModel.toolsInfraState.collectAsStateWithLifecycle()
+    val communityTransparencyState by viewModel.communityTransparencyState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
     val context = LocalContext.current
@@ -1166,6 +1169,31 @@ fun AnikaApp(
                                     viewModel.selectSoundLabSection(SoundLabSection.AUDIO_CONVERTER)
                                     navigateToRoute(AnikaRoutes.ROUTE_SOUND_LAB)
                                 },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_COMMUNITY_TRANSPARENCY) {
+                            LaunchedEffect(Unit) {
+                                viewModel.refreshCommunityTransparency(context)
+                            }
+                            CommunityTransparencyScreen(
+                                state = communityTransparencyState,
+                                onRefresh = { viewModel.refreshCommunityTransparency(context) },
+                                onSelectArchitectureLayer = viewModel::selectTransparencyArchitectureLayer,
+                                onToggleArchitectureDiagram = viewModel::toggleTransparencyArchitectureDiagram,
+                                onSelectTxFilter = viewModel::selectTransparencyTxFilter,
+                                onVerifyTxReceipt = viewModel::verifyTransparencyTransaction,
+                                onDismissVerifiedReceipt = viewModel::dismissTransparencyVerification,
+                                onClearError = viewModel::clearTransparencyError,
+                                onOpenExternalUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onOpenVaultManagement = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
+                                onOpenMeshKeysConfig = activeMeshViewModel::openConfigureMeshDialog,
                             )
                         }
                     }
