@@ -118,6 +118,14 @@ data class MuseEngineeringAgentSpec(
     val activeTaskCount: Int = 0,
 )
 
+data class MuseSocialAgentSpec(
+    val id: String,
+    val name: String,
+    val roleSummary: String,
+    val assignedToolIds: List<String>,
+    val status: MuseImplementationStatus,
+)
+
 data class MuseToolDescriptor(
     val toolId: String,
     val name: String,
@@ -247,6 +255,7 @@ data class MuseV6CommandCenterUiState(
     val toolSearchQuery: String = "",
     val intelligenceLayers: List<MuseIntelligenceLayerSpec> = defaultIntelligenceLayers(),
     val engineeringAgents: List<MuseEngineeringAgentSpec> = defaultEngineeringAgents(),
+    val socialAgents: List<MuseSocialAgentSpec> = defaultSocialAgents(),
     val toolRegistry: List<MuseToolDescriptor> = defaultToolRegistry(),
     val pipelineJobs: List<MuseEngineeringPipelineJob> = defaultPipelineJobs(),
     val pendingApprovals: List<MusePendingApprovalGate> = emptyList(),
@@ -350,6 +359,19 @@ data class MuseV6CommandCenterUiState(
             MuseEngineeringAgentSpec("agent_docs_engineer", "Documentation Agent", "API specs, schemas & truthful status changelogs", listOf("muse.context.manager", "muse.result.evaluator"), MuseImplementationStatus.IMPLEMENTED, 0),
             MuseEngineeringAgentSpec("agent_data_reconciler", "Data Reconciliation Agent", "Provenance, conflict flagging & lineage checks", listOf("anika.data.reconciler", "anika.data.ingestion"), MuseImplementationStatus.IMPLEMENTED, 0),
             MuseEngineeringAgentSpec("agent_financial_intel", "Financial Intelligence Agent", "IP valuation, LTV bounds & royalty splits", listOf("collateral.ratio.engine", "blockchain.base.telemetry"), MuseImplementationStatus.IMPLEMENTED, 1),
+        )
+
+        fun defaultSocialAgents(): List<MuseSocialAgentSpec> = listOf(
+            MuseSocialAgentSpec("social_agent_content_creator", "Muse Content Creator", "Platform-native posts, captions, titles & CTA variations via Firebase AI Logic", listOf("muse.post.studio"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_video_director", "Muse Video Director", "Adapts Anika music videos & Reels to 9:16, 16:9, Shorts & bitrate specs", listOf("muse.video.distribution"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_hashtag_intel", "Muse Hashtag Intelligence", "Generates discovery hashtag clusters tailored per track & platform", listOf("muse.post.studio"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_distribution", "Muse Distribution", "Executes idempotent Graph/Bot/Content API publishing with retry tracking", listOf("muse.publishing.engine"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_scheduler", "Muse Scheduler", "Daily, hourly & recurring content queues with SHA-256 duplicate prevention", listOf("muse.social.calendar"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_engagement", "Muse Engagement", "Separates Organic vs Paid views, watch time, shares, saves & comments", listOf("muse.audience.intelligence"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_audience_growth", "Muse Audience Growth", "Monitors follower trajectories & platform reach growth toward 2M", listOf("muse.audience.intelligence"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_revenue_intel", "Muse Revenue Intelligence", "Links conversions, streams & sales back to campaigns without auto ad-spend", listOf("muse.revenue.attribution"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_compliance", "Muse Compliance", "Enforces Android Keystore vaulting, operator approvals & revocation controls", listOf("muse.social.governance"), MuseImplementationStatus.IMPLEMENTED),
+            MuseSocialAgentSpec("social_agent_campaign_director", "Muse Campaign Director", "Coordinates Leonard Garcia, GarciaSound, Zeplin Records & Anika Inc rollouts", listOf("muse.post.studio", "muse.social.calendar"), MuseImplementationStatus.IMPLEMENTED),
         )
 
         fun defaultToolRegistry(): List<MuseToolDescriptor> = listOf(
@@ -648,6 +670,103 @@ data class MuseV6CommandCenterUiState(
                 isLocalExecutable = false,
                 evidenceNote = "Target web builder service not bundled in Android APK",
             ),
+            // Meta Muse v6.1 Social Media Command Center Tools
+            MuseToolDescriptor(
+                toolId = "muse.post.studio",
+                name = "Muse Post & Hashtag Studio",
+                description = "Generates AI post variations, hooks, captions, hashtags & CTAs via Firebase AI Logic with duplicate-hash guardrails.",
+                version = "6.1.0",
+                category = "Social Command v6.1",
+                inputSchemaJson = """{"brand":"LEONARD_GARCIA|GARCIA_SOUND|ZEPLIN_RECORDS|ANIKA_INC","songTitle":"string","platforms":"string[]"}""",
+                outputSchemaJson = """{"drafts":"ContentDraftEntity[]","duplicateFlagged":"boolean"}""",
+                permissionTier = MusePermissionTier.SAFE_BUILD,
+                authorizedAgents = listOf("Muse Content Creator", "Muse Hashtag Intelligence", "Muse Campaign Director"),
+                executionLimits = "Persists drafts in Room v12 social_content_drafts; never auto-publishes",
+                approvalRequired = false,
+                statuses = listOf(MuseImplementationStatus.IMPLEMENTED),
+                isLocalExecutable = true,
+                evidenceNote = "Backed by FirebaseSocialContentAiClient + MuseCampaignManager",
+            ),
+            MuseToolDescriptor(
+                toolId = "muse.social.calendar",
+                name = "Autonomous Publishing Calendar",
+                description = "Schedules daily, hourly & recurring content queues with idempotency keys, retry limits & mandatory operator approval.",
+                version = "6.1.0",
+                category = "Social Command v6.1",
+                inputSchemaJson = """{"draftId":"string","frequency":"DAILY|HOURLY|RECURRING"}""",
+                outputSchemaJson = """{"jobId":"string","idempotencyKey":"string","status":"PENDING_APPROVAL"}""",
+                permissionTier = MusePermissionTier.APPROVAL_GATED,
+                authorizedAgents = listOf("Muse Scheduler", "Muse Campaign Director"),
+                executionLimits = "Default approval-required queue persisted in social_publishing_jobs",
+                approvalRequired = true,
+                statuses = listOf(MuseImplementationStatus.IMPLEMENTED),
+                isLocalExecutable = true,
+                evidenceNote = "Backed by MuseSocialCommandEngine & Room v12",
+            ),
+            MuseToolDescriptor(
+                toolId = "muse.video.distribution",
+                name = "Music Video & Reels Distributor",
+                description = "Adapts Anika music videos & Visual Worlds into Reels (9:16), TikTok, Facebook Video & YouTube Shorts specs.",
+                version = "6.1.0",
+                category = "Social Command v6.1",
+                inputSchemaJson = """{"assetId":"string","platform":"FACEBOOK|INSTAGRAM|TIKTOK|YOUTUBE|TELEGRAM|THREADS"}""",
+                outputSchemaJson = """{"aspectRatio":"string","resolution":"string","isMediaValidated":"boolean"}""",
+                permissionTier = MusePermissionTier.SAFE_BUILD,
+                authorizedAgents = listOf("Muse Video Director"),
+                executionLimits = "Validates format & public HTTPS URL requirements per platform",
+                approvalRequired = false,
+                statuses = listOf(MuseImplementationStatus.IMPLEMENTED),
+                isLocalExecutable = true,
+                evidenceNote = "Backed by MuseVideoDistribution",
+            ),
+            MuseToolDescriptor(
+                toolId = "muse.audience.intelligence",
+                name = "Engagement & Audience Intelligence",
+                description = "Tracks views, watch time, shares, saves, comments & follower growth while isolating Organic vs Paid metrics.",
+                version = "6.1.0",
+                category = "Social Command v6.1",
+                inputSchemaJson = """{"campaignId":"string","isPaidTraffic":"boolean"}""",
+                outputSchemaJson = """{"organicViews":"long","paidViews":"long","organicPercent":"int"}""",
+                permissionTier = MusePermissionTier.READ,
+                authorizedAgents = listOf("Muse Engagement", "Muse Audience Growth"),
+                executionLimits = "Read-only aggregation across social_engagement_snapshots & social_audience_snapshots",
+                approvalRequired = false,
+                statuses = listOf(MuseImplementationStatus.IMPLEMENTED),
+                isLocalExecutable = true,
+                evidenceNote = "Backed by MuseSocialCommandEngine analytics",
+            ),
+            MuseToolDescriptor(
+                toolId = "muse.revenue.attribution",
+                name = "Social Revenue Attribution",
+                description = "Connects verified conversions, streams & revenue back to campaigns while blocking unauthorized ad spending.",
+                version = "6.1.0",
+                category = "Social Command v6.1",
+                inputSchemaJson = """{"campaignId":"string","adSpendUsd":"number"}""",
+                outputSchemaJson = """{"netContributionUsd":"number","adSpendApproved":"boolean"}""",
+                permissionTier = MusePermissionTier.APPROVAL_GATED,
+                authorizedAgents = listOf("Muse Revenue Intelligence"),
+                executionLimits = "Zero ad spend permitted without explicit operator approval record",
+                approvalRequired = true,
+                statuses = listOf(MuseImplementationStatus.IMPLEMENTED),
+                isLocalExecutable = true,
+                evidenceNote = "Backed by MuseSocialCommandEngine & social_revenue_attributions",
+            ),
+            MuseToolDescriptor(
+                toolId = "muse.social.governance",
+                name = "Social Keystore Vault & Governance",
+                description = "Stores encrypted platform tokens in Android Keystore AES-GCM, enforces approval & retry limits, and logs immutable audits.",
+                version = "6.1.0",
+                category = "Social Command v6.1",
+                inputSchemaJson = """{"platform":"string","action":"VERIFY|REVOKE|AUDIT"}""",
+                outputSchemaJson = """{"vaultEncrypted":"boolean","unconnectedHonestyVerified":"boolean"}""",
+                permissionTier = MusePermissionTier.APPROVAL_GATED,
+                authorizedAgents = listOf("Muse Compliance", "Muse Distribution"),
+                executionLimits = "Zero plaintext tokens in Room SQLite; instant revocation enabled",
+                approvalRequired = true,
+                statuses = listOf(MuseImplementationStatus.IMPLEMENTED),
+                isLocalExecutable = true,
+                evidenceNote = "Backed by MuseKeystoreCredentialVault + SocialAuditEventEntity",
+            ),
         )
 
         fun defaultPipelineJobs(): List<MuseEngineeringPipelineJob> = listOf(
@@ -841,7 +960,25 @@ object MuseV6InventoryAnalyzer {
             }
             "system.health.check" -> {
                 val inv = state.inventorySnapshot
-                "System Health [$correlationId]: Room v11=${inv.ledgerEntriesCount} audit rows, ${inv.implementedCount} IMPLEMENTED tools, ${inv.testedCount} TESTED tools, ${inv.plannedOrUnconnectedCount} PLANNED/UNCONNECTED." to listOf("Local subsystems healthy")
+                "System Health [$correlationId]: Room v12=${inv.ledgerEntriesCount} audit rows, ${inv.implementedCount} IMPLEMENTED tools, ${inv.testedCount} TESTED tools, ${inv.plannedOrUnconnectedCount} PLANNED/UNCONNECTED." to listOf("Local subsystems healthy")
+            }
+            "muse.post.studio" -> {
+                "Post Studio Ready [$correlationId]: Templates (Leonard Garcia, GarciaSound, Zeplin Records, Anika Inc) + Anika catalog songs ready with SHA-256 duplicate detection." to listOf("Open Social Command Center (v6.1) to generate variations")
+            }
+            "muse.social.calendar" -> {
+                "Publishing Calendar [$correlationId]: 9-stage publishing workflow active with idempotency keys & operator approval gate." to listOf("Zero auto-publish without operator sign-off")
+            }
+            "muse.video.distribution" -> {
+                "Video Distributor [$correlationId]: Adapted Reels (9:16), TikTok, Facebook Video & YouTube Shorts format checks ready." to listOf("IG/TikTok require public HTTPS media URLs")
+            }
+            "muse.audience.intelligence" -> {
+                "Audience Intelligence [$correlationId]: Strict Organic vs Paid engagement split active across 6 social platforms." to listOf("API insights + operator-logged snapshots separated")
+            }
+            "muse.revenue.attribution" -> {
+                "Revenue Attribution [$correlationId]: Zero auto ad-spend lock active; verified conversion tracking linked to Room v12 campaigns." to listOf("Explicit ad-spend approval enforced")
+            }
+            "muse.social.governance" -> {
+                "Social Governance [$correlationId]: Android Keystore AES-256-GCM vault active; 10 Social Agents + 6 platform connectors governed." to listOf("Tokens never written to Room SQLite in plaintext")
             }
             else -> "Executed ${tool.name} [$correlationId]" to emptyList()
         }

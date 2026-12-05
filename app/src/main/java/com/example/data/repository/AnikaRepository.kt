@@ -5,6 +5,7 @@ import com.example.data.local.CreatorLinkDao
 import com.example.data.local.DataRevenueDisclosureDao
 import com.example.data.local.EthPriceAlertDao
 import com.example.data.local.LedgerAuditDao
+import com.example.data.local.MuseSocialDao
 import com.example.data.local.OnchainDeploymentDao
 import com.example.data.local.OwnershipAttestationDao
 import com.example.data.local.RecipeDeedDao
@@ -12,14 +13,27 @@ import com.example.data.local.RpcNodePingDao
 import com.example.data.local.VerifiedAssetDao
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
+import com.example.data.model.ApprovalRecordEntity
+import com.example.data.model.AudienceSnapshotEntity
+import com.example.data.model.CampaignEntity
+import com.example.data.model.ContentAssetEntity
+import com.example.data.model.ContentDraftEntity
 import com.example.data.model.CreatorLink
 import com.example.data.model.DataRevenueDisclosure
+import com.example.data.model.EngagementSnapshotEntity
 import com.example.data.model.EthPriceAlert
 import com.example.data.model.LedgerAuditEntry
 import com.example.data.model.OnchainDeploymentRecord
 import com.example.data.model.OwnershipAttestation
+import com.example.data.model.PlatformCredentialReferenceEntity
+import com.example.data.model.PublishedPostEntity
+import com.example.data.model.PublishingAttemptEntity
+import com.example.data.model.PublishingJobEntity
 import com.example.data.model.RecipeDeedEntry
+import com.example.data.model.RevenueAttributionEntity
 import com.example.data.model.RpcNodePingStatus
+import com.example.data.model.SocialAccountEntity
+import com.example.data.model.SocialAuditEventEntity
 import com.example.data.model.VerifiedAssetRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -36,6 +50,7 @@ class AnikaRepository(
     private val rpcNodePingDao: RpcNodePingDao? = null,
     private val dataRevenueDisclosureDao: DataRevenueDisclosureDao? = null,
     private val onchainDeploymentDao: OnchainDeploymentDao? = null,
+    private val museSocialDao: MuseSocialDao? = null,
 ) {
 
     val linksFlow: Flow<List<CreatorLink>> = dao.observeAllLinks()
@@ -51,6 +66,33 @@ class AnikaRepository(
         dataRevenueDisclosureDao?.observeAllDisclosures() ?: flowOf(emptyList())
     val onchainDeploymentsFlow: Flow<List<OnchainDeploymentRecord>> =
         onchainDeploymentDao?.observeAllDeployments() ?: flowOf(emptyList())
+
+    val socialAccountsFlow: Flow<List<SocialAccountEntity>> =
+        museSocialDao?.observeSocialAccounts() ?: flowOf(emptyList())
+    val socialContentAssetsFlow: Flow<List<ContentAssetEntity>> =
+        museSocialDao?.observeContentAssets() ?: flowOf(emptyList())
+    val socialContentDraftsFlow: Flow<List<ContentDraftEntity>> =
+        museSocialDao?.observeContentDrafts() ?: flowOf(emptyList())
+    val socialCampaignsFlow: Flow<List<CampaignEntity>> =
+        museSocialDao?.observeCampaigns() ?: flowOf(emptyList())
+    val socialPublishingJobsFlow: Flow<List<PublishingJobEntity>> =
+        museSocialDao?.observePublishingJobs() ?: flowOf(emptyList())
+    val socialPublishingAttemptsFlow: Flow<List<PublishingAttemptEntity>> =
+        museSocialDao?.observePublishingAttempts() ?: flowOf(emptyList())
+    val socialApprovalsFlow: Flow<List<ApprovalRecordEntity>> =
+        museSocialDao?.observeApprovalRecords() ?: flowOf(emptyList())
+    val socialPublishedPostsFlow: Flow<List<PublishedPostEntity>> =
+        museSocialDao?.observePublishedPosts() ?: flowOf(emptyList())
+    val socialEngagementSnapshotsFlow: Flow<List<EngagementSnapshotEntity>> =
+        museSocialDao?.observeEngagementSnapshots() ?: flowOf(emptyList())
+    val socialAudienceSnapshotsFlow: Flow<List<AudienceSnapshotEntity>> =
+        museSocialDao?.observeAudienceSnapshots() ?: flowOf(emptyList())
+    val socialRevenueAttributionsFlow: Flow<List<RevenueAttributionEntity>> =
+        museSocialDao?.observeRevenueAttributions() ?: flowOf(emptyList())
+    val socialCredentialRefsFlow: Flow<List<PlatformCredentialReferenceEntity>> =
+        museSocialDao?.observeCredentialRefs() ?: flowOf(emptyList())
+    val socialAuditEventsFlow: Flow<List<SocialAuditEventEntity>> =
+        museSocialDao?.observeSocialAuditEvents() ?: flowOf(emptyList())
 
     suspend fun ensureSeeded() {
         if (dao.countLinks() == 0) {
@@ -288,5 +330,107 @@ class AnikaRepository(
                 merkleProof = cols[11],
             )
         }
+    }
+
+    // --- Meta Muse v6.1 Social Media Command Center DAO Operations ---
+
+    suspend fun ensureSocialSeeded(
+        defaultAccounts: List<SocialAccountEntity>,
+        defaultAssets: List<ContentAssetEntity>,
+        defaultCampaigns: List<CampaignEntity>,
+    ) {
+        val social = museSocialDao ?: return
+        if (social.countSocialAccounts() == 0 && defaultAccounts.isNotEmpty()) {
+            social.upsertSocialAccounts(defaultAccounts)
+        }
+        if (social.countContentAssets() == 0 && defaultAssets.isNotEmpty()) {
+            social.upsertContentAssets(defaultAssets)
+        }
+        if (social.countCampaigns() == 0 && defaultCampaigns.isNotEmpty()) {
+            social.upsertCampaigns(defaultCampaigns)
+        }
+    }
+
+    suspend fun getSocialAccountsOnce(): List<SocialAccountEntity> =
+        museSocialDao?.getSocialAccountsOnce().orEmpty()
+
+    suspend fun upsertSocialAccount(account: SocialAccountEntity) {
+        museSocialDao?.upsertSocialAccount(account)
+    }
+
+    suspend fun getContentDraftsOnce(): List<ContentDraftEntity> =
+        museSocialDao?.getContentDraftsOnce().orEmpty()
+
+    suspend fun getContentDraftById(draftId: String): ContentDraftEntity? =
+        museSocialDao?.getContentDraftById(draftId)
+
+    suspend fun countDuplicateDraftHashes(hash: String, platform: String, excludeId: String): Int =
+        museSocialDao?.countDuplicateDraftHashes(hash, platform, excludeId) ?: 0
+
+    suspend fun upsertContentDraft(draft: ContentDraftEntity) {
+        museSocialDao?.upsertContentDraft(draft)
+    }
+
+    suspend fun upsertCampaign(campaign: CampaignEntity) {
+        museSocialDao?.upsertCampaign(campaign)
+    }
+
+    suspend fun getCampaignsOnce(): List<CampaignEntity> =
+        museSocialDao?.getCampaignsOnce().orEmpty()
+
+    suspend fun getPublishingJobsOnce(): List<PublishingJobEntity> =
+        museSocialDao?.getPublishingJobsOnce().orEmpty()
+
+    suspend fun getPublishingJobById(jobId: String): PublishingJobEntity? =
+        museSocialDao?.getPublishingJobById(jobId)
+
+    suspend fun upsertPublishingJob(job: PublishingJobEntity) {
+        museSocialDao?.upsertPublishingJob(job)
+    }
+
+    suspend fun getAttemptsForJob(jobId: String): List<PublishingAttemptEntity> =
+        museSocialDao?.getAttemptsForJob(jobId).orEmpty()
+
+    suspend fun insertPublishingAttempt(attempt: PublishingAttemptEntity) {
+        museSocialDao?.insertPublishingAttempt(attempt)
+    }
+
+    suspend fun insertApprovalRecord(record: ApprovalRecordEntity) {
+        museSocialDao?.insertApprovalRecord(record)
+    }
+
+    suspend fun getPublishedPostByIdempotencyKey(key: String): PublishedPostEntity? =
+        museSocialDao?.getPublishedPostByIdempotencyKey(key)
+
+    suspend fun insertPublishedPostIfAbsent(post: PublishedPostEntity): Boolean =
+        (museSocialDao?.insertPublishedPostIfAbsent(post) ?: -1L) != -1L
+
+    suspend fun upsertEngagementSnapshot(snapshot: EngagementSnapshotEntity) {
+        museSocialDao?.upsertEngagementSnapshot(snapshot)
+    }
+
+    suspend fun getEngagementSnapshotsOnce(): List<EngagementSnapshotEntity> =
+        museSocialDao?.getEngagementSnapshotsOnce().orEmpty()
+
+    suspend fun upsertAudienceSnapshot(snapshot: AudienceSnapshotEntity) {
+        museSocialDao?.upsertAudienceSnapshot(snapshot)
+    }
+
+    suspend fun upsertRevenueAttribution(attribution: RevenueAttributionEntity) {
+        museSocialDao?.upsertRevenueAttribution(attribution)
+    }
+
+    suspend fun getRevenueAttributionsOnce(): List<RevenueAttributionEntity> =
+        museSocialDao?.getRevenueAttributionsOnce().orEmpty()
+
+    suspend fun getCredentialRefByPlatform(platform: String): PlatformCredentialReferenceEntity? =
+        museSocialDao?.getCredentialRefByPlatform(platform)
+
+    suspend fun upsertCredentialRef(ref: PlatformCredentialReferenceEntity) {
+        museSocialDao?.upsertCredentialRef(ref)
+    }
+
+    suspend fun insertSocialAuditEvent(event: SocialAuditEventEntity) {
+        museSocialDao?.insertSocialAuditEvent(event)
     }
 }

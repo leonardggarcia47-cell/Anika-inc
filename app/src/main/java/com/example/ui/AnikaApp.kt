@@ -88,6 +88,7 @@ import com.example.ui.screens.CommunityTransparencyScreen
 import com.example.ui.screens.EngineeringLabScreen
 import com.example.ui.screens.Gen5CloudPortalScreen
 import com.example.ui.screens.GoogleBridgeScreen
+import com.example.ui.screens.MuseSocialCommandCenterScreen
 import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.SidebarAiScreen
@@ -123,6 +124,7 @@ object AnikaRoutes {
     const val ROUTE_ENGINEERING_LAB_GRID = "engineering_lab_grid"
     const val ROUTE_COMMUNITY_TRANSPARENCY = "community_transparency"
     const val ROUTE_MUSE_V6_COMMAND_CENTER = "muse_v6_command_center"
+    const val ROUTE_MUSE_SOCIAL = "muse_social_command_center"
 }
 
 private data class NavDestinationItem(
@@ -1220,6 +1222,45 @@ fun AnikaApp(
                                     copyToClipboard(context, label, value)
                                     viewModel.notifyMessage("Copied $label")
                                 },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_MUSE_SOCIAL) {
+                            val museSocialState by viewModel.museSocialV61State.collectAsStateWithLifecycle()
+                            MuseSocialCommandCenterScreen(
+                                state = museSocialState,
+                                onSelectTab = viewModel::selectSocialCommandTab,
+                                onSelectBrand = viewModel::selectSocialBrandTemplate,
+                                onSelectAsset = viewModel::selectSocialAsset,
+                                onTogglePlatform = viewModel::toggleSocialTargetPlatform,
+                                onUpdateTopicPrompt = viewModel::updateSocialTopicPrompt,
+                                onUpdateDraftFields = viewModel::updateCustomPostDraftFields,
+                                onGenerateAiVariations = { viewModel.generateAiSocialVariations(context) },
+                                onGenerateAiHashtags = viewModel::generateAiSocialHashtags,
+                                onSaveManualDraft = { platform -> viewModel.saveManualSocialDraft(platform, context) },
+                                onScheduleDraft = { draftId, freq -> viewModel.scheduleSocialDraft(draftId, freq, context) },
+                                onApproveJob = { jobId -> viewModel.approveSocialJob(jobId, context) },
+                                onRejectJob = { jobId -> viewModel.rejectSocialJob(jobId, context) },
+                                onExecutePublishJob = { jobId -> viewModel.executeSocialPublishJob(jobId, context) },
+                                onConnectPlatform = { platform, accId, handle, token ->
+                                    viewModel.connectPlatformCredential(platform, accId, handle, token, context)
+                                },
+                                onRevokePlatform = { platform -> viewModel.revokePlatformCredential(platform, context) },
+                                onLogEngagement = { platform, isPaid, views, watchSec, shares, saves, comments ->
+                                    viewModel.logSocialEngagementMetrics(platform, isPaid, views, watchSec, shares, saves, comments, context)
+                                },
+                                onApproveCampaignAdSpend = { campId, budget ->
+                                    viewModel.approveCampaignAdSpend(campId, budget, context)
+                                },
+                                onLogRevenueAttribution = { platform, source, conv, rev, adSpend, note ->
+                                    viewModel.logSocialRevenueAttribution(platform, source, conv, rev, adSpend, note, context)
+                                },
+                                onDismissMessages = viewModel::dismissSocialStatusMessages,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onOpenV6CommandCenter = { navigateToRoute(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER) },
                             )
                         }
                     }

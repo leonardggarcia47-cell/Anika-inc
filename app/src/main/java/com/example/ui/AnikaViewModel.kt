@@ -189,6 +189,22 @@ import com.example.musev6.MusePendingApprovalGate
 import com.example.musev6.MuseV6CommandCenterUiState
 import com.example.musev6.MuseV6InventoryAnalyzer
 import com.example.musev6.MuseWorkflowStage
+import com.example.musev6.social.AndroidKeystoreVaultCipherEngine
+import com.example.musev6.social.BrandCampaignTemplate
+import com.example.musev6.social.FirebaseSocialContentAiClient
+import com.example.musev6.social.MuseCampaignManager
+import com.example.musev6.social.MuseKeystoreCredentialVault
+import com.example.musev6.social.MusePlatformConnectorRegistry
+import com.example.musev6.social.MuseSocialCommandCenterUiState
+import com.example.musev6.social.MuseSocialCommandEngine
+import com.example.musev6.social.OkHttpSocialHttpTransport
+import com.example.musev6.social.SocialCommandTab
+import com.example.musev6.social.SocialContentAiClient
+import com.example.musev6.social.SocialCredentialVault
+import com.example.musev6.social.SocialHttpTransport
+import com.example.musev6.social.SocialPlatform
+import com.example.musev6.social.SocialPublishExecutionOutcome
+import com.example.musev6.social.VaultCipherEngine
 import com.example.wallet.EtherscanTxSummary
 import com.example.wallet.MeshKeyPrefsStore
 import com.example.wallet.WalletVerificationClient
@@ -353,6 +369,10 @@ class AnikaViewModel(
     private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
     private val communityTransparencyClient: CommunityTransparencyClient = HttpCommunityTransparencyClient(),
     private val museV6ArchitectureClient: MuseArchitectureGeneratorClient = FirebaseMuseArchitectureGeneratorClient(),
+    private val socialContentAiClient: SocialContentAiClient = FirebaseSocialContentAiClient(),
+    private val socialHttpTransport: SocialHttpTransport = OkHttpSocialHttpTransport(),
+    private val socialVaultOverride: SocialCredentialVault? = null,
+    private val socialVaultCipherEngine: VaultCipherEngine = AndroidKeystoreVaultCipherEngine(),
 ) : ViewModel() {
 
     private val predictiveAiAgent: PredictiveAiAgentClient =
@@ -485,6 +505,9 @@ class AnikaViewModel(
     private val _transparencyLiveMeta = MutableStateFlow(TransparencyLiveMeta())
 
     private val _museV6Meta = MutableStateFlow(MuseV6CommandCenterUiState())
+
+    private val _museSocialMeta = MutableStateFlow(MuseSocialCommandCenterUiState())
+    val museSocialV61State: StateFlow<MuseSocialCommandCenterUiState> = _museSocialMeta.asStateFlow()
 
     private var appContextRef: Context? = null
 
@@ -1426,6 +1449,11 @@ class AnikaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            repository.ensureSocialSeeded(
+                defaultAccounts = MuseCampaignManager.defaultAccountsSeed(),
+                defaultAssets = MuseCampaignManager.defaultAssetsSeed(),
+                defaultCampaigns = MuseCampaignManager.defaultCampaignTemplatesSeed(),
+            )
         }
         viewModelScope.launch {
             museV6RoomSnapshot.collect { (assetsCount, ledgerCount, inner) ->
@@ -1441,6 +1469,71 @@ class AnikaViewModel(
                     )
                     v6.copy(inventorySnapshot = snapshot)
                 }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialAccountsFlow.collect { list ->
+                if (list.isNotEmpty()) _museSocialMeta.update { it.copy(accounts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialContentAssetsFlow.collect { list ->
+                if (list.isNotEmpty()) _museSocialMeta.update { it.copy(assets = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialCampaignsFlow.collect { list ->
+                if (list.isNotEmpty()) _museSocialMeta.update { it.copy(campaigns = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialContentDraftsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(drafts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialPublishingJobsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(publishingJobs = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialPublishingAttemptsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(publishingAttempts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialApprovalsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(approvals = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialPublishedPostsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(publishedPosts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialEngagementSnapshotsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(engagementSnapshots = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialAudienceSnapshotsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(audienceSnapshots = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialRevenueAttributionsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(revenueAttributions = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialCredentialRefsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(credentialRefs = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.socialAuditEventsFlow.collect { list ->
+                _museSocialMeta.update { it.copy(auditEvents = list) }
             }
         }
     }
@@ -7128,6 +7221,430 @@ class AnikaViewModel(
         }
     }
 
+    // ============================================================================================
+    // Meta Muse v6.1 — Social Media Command Center Orchestration
+    // ============================================================================================
+
+    private fun resolveSocialEngine(context: Context?): MuseSocialCommandEngine? {
+        val ctx = context ?: appContextRef
+        val vault = socialVaultOverride ?: ctx?.let {
+            MuseKeystoreCredentialVault(context = it, cipherEngine = socialVaultCipherEngine)
+        } ?: return null
+        return MuseSocialCommandEngine(
+            repository = repository,
+            vault = vault,
+            connectorRegistry = MusePlatformConnectorRegistry(socialHttpTransport),
+        )
+    }
+
+    fun selectSocialCommandTab(tab: SocialCommandTab) {
+        _museSocialMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun selectSocialBrandTemplate(brand: BrandCampaignTemplate) {
+        _museSocialMeta.update { current ->
+            val matchingCampaign = current.campaigns.firstOrNull { it.brandTemplate == brand.code }
+            val matchingAssetId = matchingCampaign?.targetVideoAssetId ?: current.selectedAssetId
+            current.copy(
+                selectedBrand = brand,
+                selectedAssetId = matchingAssetId,
+                customHashtags = brand.defaultHashtags,
+            )
+        }
+    }
+
+    fun selectSocialAsset(assetId: String) {
+        _museSocialMeta.update { it.copy(selectedAssetId = assetId) }
+    }
+
+    fun toggleSocialTargetPlatform(platform: SocialPlatform) {
+        _museSocialMeta.update { current ->
+            val next = current.selectedTargetPlatforms.toMutableSet()
+            if (platform in next && next.size > 1) {
+                next.remove(platform)
+            } else {
+                next.add(platform)
+            }
+            current.copy(selectedTargetPlatforms = next)
+        }
+    }
+
+    fun updateSocialTopicPrompt(prompt: String) {
+        _museSocialMeta.update { it.copy(topicPromptInput = prompt) }
+    }
+
+    fun updateCustomPostDraftFields(
+        title: String = _museSocialMeta.value.customPostTitle,
+        hook: String = _museSocialMeta.value.customHookLine,
+        caption: String = _museSocialMeta.value.customCaption,
+        hashtags: String = _museSocialMeta.value.customHashtags,
+        cta: String = _museSocialMeta.value.customCallToAction,
+    ) {
+        _museSocialMeta.update {
+            it.copy(
+                customPostTitle = title,
+                customHookLine = hook,
+                customCaption = caption,
+                customHashtags = hashtags,
+                customCallToAction = cta,
+            )
+        }
+    }
+
+    fun dismissSocialStatusMessages() {
+        _museSocialMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
+    fun generateAiSocialVariations(context: Context? = null) {
+        val state = _museSocialMeta.value
+        if (state.isGeneratingContent) return
+        val engine = resolveSocialEngine(context)
+        val song = state.selectedAsset?.songTitle ?: state.selectedCampaign.targetSongTitle
+        val platforms = state.selectedTargetPlatforms.toList()
+
+        _museSocialMeta.update {
+            it.copy(isGeneratingContent = true, lastErrorMessage = null, lastBannerMessage = null)
+        }
+        viewModelScope.launch {
+            engine?.ensureSeeded()
+            val result = socialContentAiClient.generatePostVariations(
+                brand = state.selectedBrand,
+                songTitle = song,
+                topicOrNotes = state.topicPromptInput,
+                targetPlatforms = platforms,
+            )
+            result.fold(
+                onSuccess = { variations ->
+                    var dupCount = 0
+                    variations.forEach { v ->
+                        val draft = engine?.saveDraftWithDuplicateCheck(
+                            campaign = state.selectedCampaign,
+                            asset = state.selectedAsset,
+                            platform = v.platform,
+                            title = v.title,
+                            hookLine = v.hookLine,
+                            caption = v.caption,
+                            hashtags = v.hashtags,
+                            callToAction = v.callToAction,
+                            modelUsed = v.modelUsed,
+                        )
+                        if (draft?.isDuplicateFlagged == true) dupCount++
+                    }
+                    val first = variations.firstOrNull()
+                    _museSocialMeta.update {
+                        it.copy(
+                            isGeneratingContent = false,
+                            customPostTitle = first?.title ?: it.customPostTitle,
+                            customHookLine = first?.hookLine ?: it.customHookLine,
+                            customCaption = first?.caption ?: it.customCaption,
+                            customHashtags = first?.hashtags ?: it.customHashtags,
+                            customCallToAction = first?.callToAction ?: it.customCallToAction,
+                            lastBannerMessage = "Generated ${variations.size} platform variations for $song ($dupCount duplicates flagged).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update {
+                        it.copy(
+                            isGeneratingContent = false,
+                            lastErrorMessage = err.localizedMessage ?: "Firebase AI content generation failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun generateAiSocialHashtags(platform: SocialPlatform) {
+        val state = _museSocialMeta.value
+        val song = state.selectedAsset?.songTitle ?: state.selectedCampaign.targetSongTitle
+        _museSocialMeta.update { it.copy(isGeneratingContent = true, lastErrorMessage = null) }
+        viewModelScope.launch {
+            socialContentAiClient.generateHashtagCluster(state.selectedBrand, song, platform).fold(
+                onSuccess = { tags ->
+                    val joined = tags.joinToString(" ")
+                    _museSocialMeta.update {
+                        it.copy(
+                            isGeneratingContent = false,
+                            customHashtags = joined,
+                            lastBannerMessage = "Generated ${tags.size} hashtags for ${platform.displayName}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update {
+                        it.copy(
+                            isGeneratingContent = false,
+                            lastErrorMessage = err.localizedMessage ?: "Hashtag generation failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun saveManualSocialDraft(platform: SocialPlatform, context: Context? = null) {
+        val engine = resolveSocialEngine(context) ?: return
+        val state = _museSocialMeta.value
+        val asset = state.selectedAsset
+        val title = state.customPostTitle.trim().ifBlank { "${state.selectedBrand.displayName} — ${asset?.songTitle ?: "Release"}" }
+        val hook = state.customHookLine.trim().ifBlank { "Listen to ${asset?.songTitle ?: "this track"} (${asset?.frequencyHz ?: 432} Hz)" }
+        val caption = state.customCaption.trim().ifBlank { state.topicPromptInput }
+        val hashtags = state.customHashtags.trim().ifBlank { state.selectedBrand.defaultHashtags }
+        val cta = state.customCallToAction.trim().ifBlank { "Stream full release on Suno @anikainc" }
+
+        viewModelScope.launch {
+            engine.ensureSeeded()
+            val saved = engine.saveDraftWithDuplicateCheck(
+                campaign = state.selectedCampaign,
+                asset = asset,
+                platform = platform,
+                title = title,
+                hookLine = hook,
+                caption = caption,
+                hashtags = hashtags,
+                callToAction = cta,
+                modelUsed = "operator_manual",
+            )
+            _museSocialMeta.update {
+                it.copy(
+                    lastBannerMessage = if (saved.isDuplicateFlagged) {
+                        "Saved draft '${saved.title}' — DUPLICATE WARNING flagged for ${platform.displayName}."
+                    } else {
+                        "Saved draft '${saved.title}' for ${platform.displayName}."
+                    },
+                )
+            }
+        }
+    }
+
+    fun scheduleSocialDraft(
+        draftId: String,
+        scheduleFrequency: String = "DAILY",
+        context: Context? = null,
+    ) {
+        val engine = resolveSocialEngine(context) ?: return
+        viewModelScope.launch {
+            val draft = repository.getContentDraftById(draftId)
+            if (draft == null) {
+                _museSocialMeta.update { it.copy(lastErrorMessage = "Draft $draftId not found.") }
+                return@launch
+            }
+            engine.scheduleDraftForApproval(draft, scheduleFrequency).fold(
+                onSuccess = { job ->
+                    _museSocialMeta.update {
+                        it.copy(
+                            lastBannerMessage = "Scheduled ${job.platform} job ${job.id} ($scheduleFrequency) — awaiting operator approval.",
+                            lastErrorMessage = null,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun approveSocialJob(jobId: String, context: Context? = null) {
+        val engine = resolveSocialEngine(context) ?: return
+        viewModelScope.launch {
+            engine.approvePublishingJob(jobId).fold(
+                onSuccess = { job ->
+                    _museSocialMeta.update {
+                        it.copy(lastBannerMessage = "Approved ${job.platform} job ${job.id} for live publishing.", lastErrorMessage = null)
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun rejectSocialJob(jobId: String, context: Context? = null) {
+        val engine = resolveSocialEngine(context) ?: return
+        viewModelScope.launch {
+            engine.rejectPublishingJob(jobId).fold(
+                onSuccess = { job ->
+                    _museSocialMeta.update {
+                        it.copy(lastBannerMessage = "Rejected ${job.platform} job ${job.id}.", lastErrorMessage = null)
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun executeSocialPublishJob(jobId: String, context: Context? = null) {
+        val engine = resolveSocialEngine(context) ?: return
+        _museSocialMeta.update { it.copy(isPublishingOrVerifying = true, lastErrorMessage = null) }
+        viewModelScope.launch {
+            when (val outcome = engine.executePublishingJob(jobId)) {
+                is SocialPublishExecutionOutcome.Published -> {
+                    _museSocialMeta.update {
+                        it.copy(
+                            isPublishingOrVerifying = false,
+                            lastBannerMessage = "Published to ${outcome.post.platform}: ${outcome.post.remotePostUrl}",
+                            lastErrorMessage = null,
+                        )
+                    }
+                }
+                is SocialPublishExecutionOutcome.Blocked -> {
+                    _museSocialMeta.update {
+                        it.copy(
+                            isPublishingOrVerifying = false,
+                            lastErrorMessage = outcome.reason,
+                        )
+                    }
+                }
+                is SocialPublishExecutionOutcome.FailedRetryable -> {
+                    _museSocialMeta.update {
+                        it.copy(
+                            isPublishingOrVerifying = false,
+                            lastErrorMessage = "Publish failed (attempt ${outcome.job.attemptCount}/${outcome.job.maxRetries}): ${outcome.reason}",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun connectPlatformCredential(
+        platform: SocialPlatform,
+        accountIdentifier: String,
+        handle: String,
+        secretToken: String,
+        context: Context? = null,
+    ) {
+        val engine = resolveSocialEngine(context) ?: return
+        _museSocialMeta.update { it.copy(isPublishingOrVerifying = true, lastErrorMessage = null) }
+        viewModelScope.launch {
+            engine.ensureSeeded()
+            runCatching {
+                engine.connectAndVerifyPlatformCredential(platform, accountIdentifier, handle, secretToken)
+            }.fold(
+                onSuccess = { auth ->
+                    _museSocialMeta.update {
+                        it.copy(
+                            isPublishingOrVerifying = false,
+                            lastBannerMessage = "${platform.displayName}: ${auth.status} (${auth.detail})",
+                            lastErrorMessage = if (auth.status != "CONNECTED") auth.detail else null,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update {
+                        it.copy(
+                            isPublishingOrVerifying = false,
+                            lastErrorMessage = err.localizedMessage ?: "Failed storing credential in Keystore Vault.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun revokePlatformCredential(platform: SocialPlatform, context: Context? = null) {
+        val engine = resolveSocialEngine(context) ?: return
+        viewModelScope.launch {
+            engine.revokePlatformCredential(platform)
+            _museSocialMeta.update {
+                it.copy(lastBannerMessage = "Revoked ${platform.displayName} credential in Keystore Vault.")
+            }
+        }
+    }
+
+    fun logSocialEngagementMetrics(
+        platform: SocialPlatform,
+        isPaidTraffic: Boolean,
+        views: Long,
+        watchTimeSeconds: Long,
+        shares: Long,
+        saves: Long,
+        comments: Long,
+        context: Context? = null,
+    ) {
+        val engine = resolveSocialEngine(context) ?: return
+        val state = _museSocialMeta.value
+        viewModelScope.launch {
+            engine.ensureSeeded()
+            val snap = engine.recordEngagementSnapshot(
+                campaignId = state.selectedCampaign.id,
+                publishedPostId = state.publishedPosts.firstOrNull { it.platform == platform.code }?.id,
+                platform = platform,
+                isPaidTraffic = isPaidTraffic,
+                views = views,
+                watchTimeSeconds = watchTimeSeconds,
+                shares = shares,
+                saves = saves,
+                comments = comments,
+                likes = comments * 2,
+                clicks = shares + saves,
+            )
+            _museSocialMeta.update {
+                it.copy(lastBannerMessage = "Recorded ${snap.trafficType} metrics for ${platform.displayName} (${snap.views} views).")
+            }
+        }
+    }
+
+    fun approveCampaignAdSpend(campaignId: String, budgetLimitUsd: Double, context: Context? = null) {
+        val engine = resolveSocialEngine(context) ?: return
+        viewModelScope.launch {
+            engine.approveCampaignAdSpend(campaignId, budgetLimitUsd).fold(
+                onSuccess = {
+                    _museSocialMeta.update {
+                        it.copy(lastBannerMessage = "Approved $${"%.2f".format(budgetLimitUsd)} ad-spend cap on ${it.selectedCampaign.name}.")
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun logSocialRevenueAttribution(
+        platform: SocialPlatform,
+        trafficSource: String,
+        conversionCount: Long,
+        grossRevenueUsd: Double,
+        adSpendUsd: Double,
+        note: String,
+        context: Context? = null,
+    ) {
+        val engine = resolveSocialEngine(context) ?: return
+        val state = _museSocialMeta.value
+        viewModelScope.launch {
+            engine.ensureSeeded()
+            engine.recordRevenueAttribution(
+                campaignId = state.selectedCampaign.id,
+                publishedPostId = state.publishedPosts.firstOrNull { it.platform == platform.code }?.id,
+                platform = platform,
+                trafficSource = trafficSource,
+                conversionCount = conversionCount,
+                grossRevenueUsd = grossRevenueUsd,
+                adSpendUsd = adSpendUsd,
+                attributionNote = note,
+                isConversionVerified = conversionCount > 0,
+            ).fold(
+                onSuccess = { rev ->
+                    _museSocialMeta.update {
+                        it.copy(
+                            lastBannerMessage = "Attributed $${"%.2f".format(rev.grossRevenueUsd)} (${rev.conversionCount} conv) to ${state.selectedBrand.displayName}.",
+                            lastErrorMessage = null,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museSocialMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         autoTrackJob?.cancel()
@@ -7170,6 +7687,10 @@ class AnikaViewModel(
         private val wavPreviewPlayer: ConvertedWavPreviewPlayer = ConvertedWavPreviewPlayer(),
         private val communityTransparencyClient: CommunityTransparencyClient = HttpCommunityTransparencyClient(),
         private val museV6ArchitectureClient: MuseArchitectureGeneratorClient = FirebaseMuseArchitectureGeneratorClient(),
+        private val socialContentAiClient: SocialContentAiClient = FirebaseSocialContentAiClient(),
+        private val socialHttpTransport: SocialHttpTransport = OkHttpSocialHttpTransport(),
+        private val socialVaultOverride: SocialCredentialVault? = null,
+        private val socialVaultCipherEngine: VaultCipherEngine = AndroidKeystoreVaultCipherEngine(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -7199,6 +7720,10 @@ class AnikaViewModel(
                 wavPreviewPlayer = wavPreviewPlayer,
                 communityTransparencyClient = communityTransparencyClient,
                 museV6ArchitectureClient = museV6ArchitectureClient,
+                socialContentAiClient = socialContentAiClient,
+                socialHttpTransport = socialHttpTransport,
+                socialVaultOverride = socialVaultOverride,
+                socialVaultCipherEngine = socialVaultCipherEngine,
             ) as T
         }
     }

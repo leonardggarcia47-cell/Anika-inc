@@ -7,14 +7,27 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.AgentTradeProposal
+import com.example.data.model.ApprovalRecordEntity
+import com.example.data.model.AudienceSnapshotEntity
+import com.example.data.model.CampaignEntity
+import com.example.data.model.ContentAssetEntity
+import com.example.data.model.ContentDraftEntity
 import com.example.data.model.CreatorLink
 import com.example.data.model.DataRevenueDisclosure
+import com.example.data.model.EngagementSnapshotEntity
 import com.example.data.model.EthPriceAlert
 import com.example.data.model.LedgerAuditEntry
 import com.example.data.model.OnchainDeploymentRecord
 import com.example.data.model.OwnershipAttestation
+import com.example.data.model.PlatformCredentialReferenceEntity
+import com.example.data.model.PublishedPostEntity
+import com.example.data.model.PublishingAttemptEntity
+import com.example.data.model.PublishingJobEntity
 import com.example.data.model.RecipeDeedEntry
+import com.example.data.model.RevenueAttributionEntity
 import com.example.data.model.RpcNodePingStatus
+import com.example.data.model.SocialAccountEntity
+import com.example.data.model.SocialAuditEventEntity
 import com.example.data.model.VerifiedAssetRecord
 
 @Database(
@@ -29,8 +42,21 @@ import com.example.data.model.VerifiedAssetRecord
         RpcNodePingStatus::class,
         DataRevenueDisclosure::class,
         OnchainDeploymentRecord::class,
+        SocialAccountEntity::class,
+        ContentAssetEntity::class,
+        ContentDraftEntity::class,
+        CampaignEntity::class,
+        PublishingJobEntity::class,
+        PublishingAttemptEntity::class,
+        ApprovalRecordEntity::class,
+        PublishedPostEntity::class,
+        EngagementSnapshotEntity::class,
+        AudienceSnapshotEntity::class,
+        RevenueAttributionEntity::class,
+        PlatformCredentialReferenceEntity::class,
+        SocialAuditEventEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -44,6 +70,7 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun rpcNodePingDao(): RpcNodePingDao
     abstract fun dataRevenueDisclosureDao(): DataRevenueDisclosureDao
     abstract fun onchainDeploymentDao(): OnchainDeploymentDao
+    abstract fun museSocialDao(): MuseSocialDao
 
     companion object {
         @Volatile
@@ -270,6 +297,275 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_accounts` (
+                        `id` TEXT NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `handle` TEXT NOT NULL,
+                        `displayName` TEXT NOT NULL,
+                        `accountIdentifier` TEXT NOT NULL,
+                        `connectionStatus` TEXT NOT NULL,
+                        `supportedCapabilitiesCsv` TEXT NOT NULL,
+                        `unsupportedNotes` TEXT NOT NULL,
+                        `credentialRefId` TEXT,
+                        `lastVerifiedAtUtc` TEXT,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_content_assets` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `assetType` TEXT NOT NULL,
+                        `songTitle` TEXT NOT NULL,
+                        `frequencyHz` INTEGER NOT NULL,
+                        `bpm` INTEGER NOT NULL,
+                        `visualWorldId` TEXT,
+                        `mediaUrlOrPath` TEXT NOT NULL,
+                        `aspectRatio` TEXT NOT NULL,
+                        `durationSec` INTEGER NOT NULL,
+                        `targetPlatformsCsv` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_content_drafts` (
+                        `id` TEXT NOT NULL,
+                        `campaignId` TEXT NOT NULL,
+                        `contentAssetId` TEXT,
+                        `platform` TEXT NOT NULL,
+                        `brandOwner` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `caption` TEXT NOT NULL,
+                        `hashtags` TEXT NOT NULL,
+                        `callToAction` TEXT NOT NULL,
+                        `hookLine` TEXT NOT NULL,
+                        `mediaSpecSummary` TEXT NOT NULL,
+                        `contentHash` TEXT NOT NULL,
+                        `isDuplicateFlagged` INTEGER NOT NULL,
+                        `modelUsed` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_campaigns` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `brandTemplate` TEXT NOT NULL,
+                        `objective` TEXT NOT NULL,
+                        `targetSongTitle` TEXT NOT NULL,
+                        `targetVideoAssetId` TEXT,
+                        `targetPlatformsCsv` TEXT NOT NULL,
+                        `dailyScheduleRule` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `adSpendApproved` INTEGER NOT NULL,
+                        `budgetLimitUsd` REAL NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_publishing_jobs` (
+                        `id` TEXT NOT NULL,
+                        `correlationId` TEXT NOT NULL,
+                        `idempotencyKey` TEXT NOT NULL,
+                        `campaignId` TEXT NOT NULL,
+                        `draftId` TEXT NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `accountId` TEXT NOT NULL,
+                        `scheduleFrequency` TEXT NOT NULL,
+                        `scheduledAtUtc` TEXT NOT NULL,
+                        `scheduledEpochMs` INTEGER NOT NULL,
+                        `workflowStage` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `attemptCount` INTEGER NOT NULL,
+                        `maxRetries` INTEGER NOT NULL,
+                        `nextRetryEpochMs` INTEGER,
+                        `lastError` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_social_publishing_jobs_idempotencyKey` ON `social_publishing_jobs` (`idempotencyKey`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_publishing_attempts` (
+                        `id` TEXT NOT NULL,
+                        `jobId` TEXT NOT NULL,
+                        `correlationId` TEXT NOT NULL,
+                        `idempotencyKey` TEXT NOT NULL,
+                        `attemptNumber` INTEGER NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `outcome` TEXT NOT NULL,
+                        `httpStatusCode` INTEGER,
+                        `remotePostId` TEXT,
+                        `remotePostUrl` TEXT,
+                        `errorMessage` TEXT,
+                        `attemptedAtUtc` TEXT NOT NULL,
+                        `attemptedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_approval_records` (
+                        `id` TEXT NOT NULL,
+                        `correlationId` TEXT NOT NULL,
+                        `targetType` TEXT NOT NULL,
+                        `targetId` TEXT NOT NULL,
+                        `actionSummary` TEXT NOT NULL,
+                        `approverName` TEXT NOT NULL,
+                        `decision` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `decidedAtUtc` TEXT NOT NULL,
+                        `decidedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_published_posts` (
+                        `id` TEXT NOT NULL,
+                        `jobId` TEXT NOT NULL,
+                        `idempotencyKey` TEXT NOT NULL,
+                        `campaignId` TEXT NOT NULL,
+                        `draftId` TEXT NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `accountId` TEXT NOT NULL,
+                        `remotePostId` TEXT NOT NULL,
+                        `remotePostUrl` TEXT NOT NULL,
+                        `captionSnapshot` TEXT NOT NULL,
+                        `publishedAtUtc` TEXT NOT NULL,
+                        `publishedEpochMs` INTEGER NOT NULL,
+                        `verificationNote` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_social_published_posts_idempotencyKey` ON `social_published_posts` (`idempotencyKey`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_engagement_snapshots` (
+                        `id` TEXT NOT NULL,
+                        `publishedPostId` TEXT,
+                        `campaignId` TEXT NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `trafficType` TEXT NOT NULL,
+                        `views` INTEGER NOT NULL,
+                        `watchTimeSeconds` INTEGER NOT NULL,
+                        `shares` INTEGER NOT NULL,
+                        `saves` INTEGER NOT NULL,
+                        `comments` INTEGER NOT NULL,
+                        `likes` INTEGER NOT NULL,
+                        `clicks` INTEGER NOT NULL,
+                        `sourceLabel` TEXT NOT NULL,
+                        `capturedAtUtc` TEXT NOT NULL,
+                        `capturedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_audience_snapshots` (
+                        `id` TEXT NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `followersTotal` INTEGER NOT NULL,
+                        `followerDelta` INTEGER NOT NULL,
+                        `viewsTotal` INTEGER NOT NULL,
+                        `watchTimeHours` REAL NOT NULL,
+                        `engagementRatePercent` REAL NOT NULL,
+                        `topRegion` TEXT NOT NULL,
+                        `capturedAtUtc` TEXT NOT NULL,
+                        `capturedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_revenue_attributions` (
+                        `id` TEXT NOT NULL,
+                        `campaignId` TEXT NOT NULL,
+                        `publishedPostId` TEXT,
+                        `platform` TEXT NOT NULL,
+                        `trafficSource` TEXT NOT NULL,
+                        `conversionCount` INTEGER NOT NULL,
+                        `grossRevenueUsd` REAL NOT NULL,
+                        `adSpendUsd` REAL NOT NULL,
+                        `attributionNote` TEXT NOT NULL,
+                        `isConversionVerified` INTEGER NOT NULL,
+                        `recordedAtUtc` TEXT NOT NULL,
+                        `recordedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_credential_refs` (
+                        `id` TEXT NOT NULL,
+                        `platform` TEXT NOT NULL,
+                        `accountId` TEXT NOT NULL,
+                        `keyAlias` TEXT NOT NULL,
+                        `keystoreEncryptedBlobRef` TEXT NOT NULL,
+                        `handleMasked` TEXT NOT NULL,
+                        `grantedScopesCsv` TEXT NOT NULL,
+                        `isRevoked` INTEGER NOT NULL,
+                        `authMode` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `social_audit_events` (
+                        `id` TEXT NOT NULL,
+                        `correlationId` TEXT NOT NULL,
+                        `agentName` TEXT NOT NULL,
+                        `toolId` TEXT NOT NULL,
+                        `eventType` TEXT NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `detail` TEXT NOT NULL,
+                        `approvalRequired` INTEGER NOT NULL,
+                        `isApproved` INTEGER NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -288,6 +584,7 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_8_9,
                         MIGRATION_9_10,
                         MIGRATION_10_11,
+                        MIGRATION_11_12,
                     )
                     .build()
                     .also { INSTANCE = it }

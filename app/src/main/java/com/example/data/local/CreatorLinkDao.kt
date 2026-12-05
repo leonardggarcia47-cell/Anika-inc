@@ -6,14 +6,27 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.data.model.AgentTradeProposal
+import com.example.data.model.ApprovalRecordEntity
+import com.example.data.model.AudienceSnapshotEntity
+import com.example.data.model.CampaignEntity
+import com.example.data.model.ContentAssetEntity
+import com.example.data.model.ContentDraftEntity
 import com.example.data.model.CreatorLink
 import com.example.data.model.DataRevenueDisclosure
+import com.example.data.model.EngagementSnapshotEntity
 import com.example.data.model.EthPriceAlert
 import com.example.data.model.LedgerAuditEntry
 import com.example.data.model.OnchainDeploymentRecord
 import com.example.data.model.OwnershipAttestation
+import com.example.data.model.PlatformCredentialReferenceEntity
+import com.example.data.model.PublishedPostEntity
+import com.example.data.model.PublishingAttemptEntity
+import com.example.data.model.PublishingJobEntity
 import com.example.data.model.RecipeDeedEntry
+import com.example.data.model.RevenueAttributionEntity
 import com.example.data.model.RpcNodePingStatus
+import com.example.data.model.SocialAccountEntity
+import com.example.data.model.SocialAuditEventEntity
 import com.example.data.model.VerifiedAssetRecord
 import kotlinx.coroutines.flow.Flow
 
@@ -196,3 +209,149 @@ interface OnchainDeploymentDao {
     @Query("DELETE FROM onchain_deployments_intents WHERE id = :id")
     suspend fun deleteById(id: String)
 }
+
+@Dao
+interface MuseSocialDao {
+    // 1. SocialAccountEntity
+    @Query("SELECT * FROM social_accounts ORDER BY platform ASC")
+    fun observeSocialAccounts(): Flow<List<SocialAccountEntity>>
+
+    @Query("SELECT * FROM social_accounts ORDER BY platform ASC")
+    suspend fun getSocialAccountsOnce(): List<SocialAccountEntity>
+
+    @Query("SELECT COUNT(*) FROM social_accounts")
+    suspend fun countSocialAccounts(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSocialAccount(account: SocialAccountEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSocialAccounts(accounts: List<SocialAccountEntity>)
+
+    // 2. ContentAssetEntity
+    @Query("SELECT * FROM social_content_assets ORDER BY createdAtEpochMs DESC")
+    fun observeContentAssets(): Flow<List<ContentAssetEntity>>
+
+    @Query("SELECT COUNT(*) FROM social_content_assets")
+    suspend fun countContentAssets(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContentAssets(assets: List<ContentAssetEntity>)
+
+    // 3. ContentDraftEntity
+    @Query("SELECT * FROM social_content_drafts ORDER BY updatedAtEpochMs DESC")
+    fun observeContentDrafts(): Flow<List<ContentDraftEntity>>
+
+    @Query("SELECT * FROM social_content_drafts ORDER BY updatedAtEpochMs DESC")
+    suspend fun getContentDraftsOnce(): List<ContentDraftEntity>
+
+    @Query("SELECT * FROM social_content_drafts WHERE id = :draftId LIMIT 1")
+    suspend fun getContentDraftById(draftId: String): ContentDraftEntity?
+
+    @Query("SELECT COUNT(*) FROM social_content_drafts WHERE contentHash = :hash AND platform = :platform AND id != :excludeId")
+    suspend fun countDuplicateDraftHashes(hash: String, platform: String, excludeId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContentDraft(draft: ContentDraftEntity)
+
+    // 4. CampaignEntity
+    @Query("SELECT * FROM social_campaigns ORDER BY createdAtEpochMs DESC")
+    fun observeCampaigns(): Flow<List<CampaignEntity>>
+
+    @Query("SELECT * FROM social_campaigns ORDER BY createdAtEpochMs DESC")
+    suspend fun getCampaignsOnce(): List<CampaignEntity>
+
+    @Query("SELECT COUNT(*) FROM social_campaigns")
+    suspend fun countCampaigns(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCampaign(campaign: CampaignEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCampaigns(campaigns: List<CampaignEntity>)
+
+    // 5. PublishingJobEntity
+    @Query("SELECT * FROM social_publishing_jobs ORDER BY scheduledEpochMs ASC, createdAtEpochMs DESC")
+    fun observePublishingJobs(): Flow<List<PublishingJobEntity>>
+
+    @Query("SELECT * FROM social_publishing_jobs ORDER BY scheduledEpochMs ASC")
+    suspend fun getPublishingJobsOnce(): List<PublishingJobEntity>
+
+    @Query("SELECT * FROM social_publishing_jobs WHERE id = :jobId LIMIT 1")
+    suspend fun getPublishingJobById(jobId: String): PublishingJobEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPublishingJob(job: PublishingJobEntity)
+
+    // 6. PublishingAttemptEntity
+    @Query("SELECT * FROM social_publishing_attempts ORDER BY attemptedEpochMs DESC")
+    fun observePublishingAttempts(): Flow<List<PublishingAttemptEntity>>
+
+    @Query("SELECT * FROM social_publishing_attempts WHERE jobId = :jobId ORDER BY attemptNumber DESC")
+    suspend fun getAttemptsForJob(jobId: String): List<PublishingAttemptEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPublishingAttempt(attempt: PublishingAttemptEntity)
+
+    // 7. ApprovalRecordEntity
+    @Query("SELECT * FROM social_approval_records ORDER BY decidedEpochMs DESC")
+    fun observeApprovalRecords(): Flow<List<ApprovalRecordEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertApprovalRecord(record: ApprovalRecordEntity)
+
+    // 8. PublishedPostEntity
+    @Query("SELECT * FROM social_published_posts ORDER BY publishedEpochMs DESC")
+    fun observePublishedPosts(): Flow<List<PublishedPostEntity>>
+
+    @Query("SELECT * FROM social_published_posts WHERE idempotencyKey = :key LIMIT 1")
+    suspend fun getPublishedPostByIdempotencyKey(key: String): PublishedPostEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPublishedPostIfAbsent(post: PublishedPostEntity): Long
+
+    // 9. EngagementSnapshotEntity
+    @Query("SELECT * FROM social_engagement_snapshots ORDER BY capturedEpochMs DESC")
+    fun observeEngagementSnapshots(): Flow<List<EngagementSnapshotEntity>>
+
+    @Query("SELECT * FROM social_engagement_snapshots ORDER BY capturedEpochMs DESC")
+    suspend fun getEngagementSnapshotsOnce(): List<EngagementSnapshotEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEngagementSnapshot(snapshot: EngagementSnapshotEntity)
+
+    // 10. AudienceSnapshotEntity
+    @Query("SELECT * FROM social_audience_snapshots ORDER BY capturedEpochMs DESC")
+    fun observeAudienceSnapshots(): Flow<List<AudienceSnapshotEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAudienceSnapshot(snapshot: AudienceSnapshotEntity)
+
+    // 11. RevenueAttributionEntity
+    @Query("SELECT * FROM social_revenue_attributions ORDER BY recordedEpochMs DESC")
+    fun observeRevenueAttributions(): Flow<List<RevenueAttributionEntity>>
+
+    @Query("SELECT * FROM social_revenue_attributions ORDER BY recordedEpochMs DESC")
+    suspend fun getRevenueAttributionsOnce(): List<RevenueAttributionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRevenueAttribution(attribution: RevenueAttributionEntity)
+
+    // 12. PlatformCredentialReferenceEntity
+    @Query("SELECT * FROM social_credential_refs ORDER BY platform ASC")
+    fun observeCredentialRefs(): Flow<List<PlatformCredentialReferenceEntity>>
+
+    @Query("SELECT * FROM social_credential_refs WHERE platform = :platform LIMIT 1")
+    suspend fun getCredentialRefByPlatform(platform: String): PlatformCredentialReferenceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCredentialRef(ref: PlatformCredentialReferenceEntity)
+
+    // 13. SocialAuditEventEntity
+    @Query("SELECT * FROM social_audit_events ORDER BY createdAtEpochMs DESC")
+    fun observeSocialAuditEvents(): Flow<List<SocialAuditEventEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSocialAuditEvent(event: SocialAuditEventEntity)
+}
+

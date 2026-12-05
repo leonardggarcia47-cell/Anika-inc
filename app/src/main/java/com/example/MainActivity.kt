@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
             rpcNodePingDao = database.rpcNodePingDao(),
             dataRevenueDisclosureDao = database.dataRevenueDisclosureDao(),
             onchainDeploymentDao = database.onchainDeploymentDao(),
+            museSocialDao = database.museSocialDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)
