@@ -28,8 +28,10 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.TrendingUp
@@ -187,6 +189,22 @@ fun AppLauncherHubScreen(
             subtitle = "Architecture Gen & Command 2.0",
             icon = Icons.Filled.AutoAwesome,
             route = "muse_v6_command_center",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "muse_social",
+            title = "Muse Social v6.2",
+            subtitle = "Multi-Platform Publishing & Growth",
+            icon = Icons.Filled.Share,
+            route = "muse_social_command_center",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "muse_autonomous",
+            title = "Meta Muse v6.3",
+            subtitle = "Autonomous Intelligence & R&D",
+            icon = Icons.Filled.Psychology,
+            route = "muse_autonomous_v63",
             isHot = true,
         ),
     )

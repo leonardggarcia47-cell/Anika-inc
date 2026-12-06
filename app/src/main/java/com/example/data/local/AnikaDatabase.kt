@@ -29,6 +29,11 @@ import com.example.data.model.RpcNodePingStatus
 import com.example.data.model.SocialAccountEntity
 import com.example.data.model.SocialAuditEventEntity
 import com.example.data.model.VerifiedAssetRecord
+import com.example.data.model.AutonomousTaskEntity
+import com.example.data.model.AutonomousAgentEntity
+import com.example.data.model.SystemIncidentEntity
+import com.example.data.model.AgentAuditRecordEntity
+import com.example.data.local.AutonomousV63Dao
 
 @Database(
     entities = [
@@ -55,8 +60,12 @@ import com.example.data.model.VerifiedAssetRecord
         RevenueAttributionEntity::class,
         PlatformCredentialReferenceEntity::class,
         SocialAuditEventEntity::class,
+        AutonomousTaskEntity::class,
+        AutonomousAgentEntity::class,
+        SystemIncidentEntity::class,
+        AgentAuditRecordEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -71,6 +80,7 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun dataRevenueDisclosureDao(): DataRevenueDisclosureDao
     abstract fun onchainDeploymentDao(): OnchainDeploymentDao
     abstract fun museSocialDao(): MuseSocialDao
+    abstract fun autonomousDao(): AutonomousV63Dao
 
     companion object {
         @Volatile
@@ -566,6 +576,75 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `autonomous_tasks` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `division` TEXT NOT NULL,
+                        `autonomyLevel` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `priority` TEXT NOT NULL,
+                        `payload` TEXT NOT NULL,
+                        `assignedAgentId` TEXT NOT NULL,
+                        `verificationEvidence` TEXT NOT NULL,
+                        `requiresApproval` INTEGER NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `completedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `autonomous_agents` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `division` TEXT NOT NULL,
+                        `roleDescription` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `activeTaskId` TEXT,
+                        `tasksCompletedCount` INTEGER NOT NULL,
+                        `successRate` REAL NOT NULL,
+                        `lastUpdatedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `system_incidents` (
+                        `id` TEXT NOT NULL,
+                        `subsystem` TEXT NOT NULL,
+                        `severity` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `recoveryEvidence` TEXT NOT NULL,
+                        `detectedAtEpochMs` INTEGER NOT NULL,
+                        `resolvedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `agent_audit_records` (
+                        `id` TEXT NOT NULL,
+                        `agentId` TEXT NOT NULL,
+                        `taskId` TEXT NOT NULL,
+                        `actionType` TEXT NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `verificationEvidence` TEXT NOT NULL,
+                        `epochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -585,6 +664,7 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_9_10,
                         MIGRATION_10_11,
                         MIGRATION_11_12,
+                        MIGRATION_12_13,
                     )
                     .build()
                     .also { INSTANCE = it }

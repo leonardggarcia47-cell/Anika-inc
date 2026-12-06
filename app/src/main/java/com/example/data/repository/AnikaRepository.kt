@@ -11,6 +11,8 @@ import com.example.data.local.OwnershipAttestationDao
 import com.example.data.local.RecipeDeedDao
 import com.example.data.local.RpcNodePingDao
 import com.example.data.local.VerifiedAssetDao
+import com.example.data.local.AutonomousV63Dao
+import com.example.musev6.autonomous.MuseAutonomousEngine
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.ApprovalRecordEntity
@@ -35,6 +37,10 @@ import com.example.data.model.RpcNodePingStatus
 import com.example.data.model.SocialAccountEntity
 import com.example.data.model.SocialAuditEventEntity
 import com.example.data.model.VerifiedAssetRecord
+import com.example.data.model.AutonomousTaskEntity
+import com.example.data.model.AutonomousAgentEntity
+import com.example.data.model.SystemIncidentEntity
+import com.example.data.model.AgentAuditRecordEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import java.io.InputStream
@@ -51,7 +57,58 @@ class AnikaRepository(
     private val dataRevenueDisclosureDao: DataRevenueDisclosureDao? = null,
     private val onchainDeploymentDao: OnchainDeploymentDao? = null,
     private val museSocialDao: MuseSocialDao? = null,
+    private val autonomousDao: AutonomousV63Dao? = null,
 ) {
+
+    private val autonomousEngine = MuseAutonomousEngine(
+        dao = autonomousDao ?: object : AutonomousV63Dao {
+            override fun observeTasks(): Flow<List<AutonomousTaskEntity>> = flowOf(emptyList())
+            override suspend fun getTasksOnce(): List<AutonomousTaskEntity> = emptyList()
+            override suspend fun getTaskById(taskId: String): AutonomousTaskEntity? = null
+            override suspend fun upsertTask(task: AutonomousTaskEntity) {}
+            override suspend fun upsertTasks(tasks: List<AutonomousTaskEntity>) {}
+            override fun observeAgents(): Flow<List<AutonomousAgentEntity>> = flowOf(emptyList())
+            override suspend fun getAgentsOnce(): List<AutonomousAgentEntity> = emptyList()
+            override suspend fun upsertAgent(agent: AutonomousAgentEntity) {}
+            override suspend fun upsertAgents(agents: List<AutonomousAgentEntity>) {}
+            override fun observeIncidents(): Flow<List<SystemIncidentEntity>> = flowOf(emptyList())
+            override suspend fun getIncidentsOnce(): List<SystemIncidentEntity> = emptyList()
+            override suspend fun upsertIncident(incident: SystemIncidentEntity) {}
+            override fun observeAuditRecords(): Flow<List<AgentAuditRecordEntity>> = flowOf(emptyList())
+            override suspend fun getAuditRecordsOnce(): List<AgentAuditRecordEntity> = emptyList()
+            override suspend fun insertAuditRecord(record: AgentAuditRecordEntity) {}
+            override suspend fun countTasks(): Int = 0
+        }
+    )
+
+    val autonomousTasksFlow: Flow<List<AutonomousTaskEntity>> = autonomousEngine.tasksFlow
+    val autonomousAgentsFlow: Flow<List<AutonomousAgentEntity>> = autonomousEngine.agentsFlow
+    val systemIncidentsFlow: Flow<List<SystemIncidentEntity>> = autonomousEngine.incidentsFlow
+    val agentAuditFlow: Flow<List<AgentAuditRecordEntity>> = autonomousEngine.auditFlow
+
+    suspend fun ensureAutonomousSeeded() {
+        autonomousEngine.ensureSeeded()
+    }
+
+    suspend fun createAutonomousTask(title: String, division: String, payload: String, level: Int): AutonomousTaskEntity {
+        return autonomousEngine.createAndExecuteTask(title, division, payload, level)
+    }
+
+    suspend fun resolveAutonomousIncident(incidentId: String): Result<SystemIncidentEntity> {
+        return autonomousEngine.executeSelfHealingRepair(incidentId)
+    }
+
+    suspend fun advanceAutonomousTaskLifecycle(taskId: String): Result<AutonomousTaskEntity> {
+        return autonomousEngine.advanceTaskLifecycle(taskId)
+    }
+
+    suspend fun approveAutonomousTask(taskId: String): Result<AutonomousTaskEntity> {
+        return autonomousEngine.approveAutonomousTask(taskId)
+    }
+
+    fun getOperationalMemoryOnce(): List<com.example.musev6.autonomous.OperationalMemoryEntry> {
+        return autonomousEngine.getOperationalMemoryOnce()
+    }
 
     val linksFlow: Flow<List<CreatorLink>> = dao.observeAllLinks()
     val ledgerEntriesFlow: Flow<List<LedgerAuditEntry>> = ledgerDao.observeLedgerAuditEntries()

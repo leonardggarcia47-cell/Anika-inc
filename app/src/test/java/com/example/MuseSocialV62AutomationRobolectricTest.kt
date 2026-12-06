@@ -33,7 +33,9 @@ class MuseSocialV62AutomationRobolectricTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        db = AnikaDatabase.getInstance(context)
+        db = androidx.room.Room.inMemoryDatabaseBuilder(context, AnikaDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
         repository = AnikaRepository(
             dao = db.creatorLinkDao(),
             ledgerDao = db.ledgerAuditDao(),

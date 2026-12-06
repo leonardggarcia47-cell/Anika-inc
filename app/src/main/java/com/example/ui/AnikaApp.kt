@@ -89,6 +89,7 @@ import com.example.ui.screens.EngineeringLabScreen
 import com.example.ui.screens.Gen5CloudPortalScreen
 import com.example.ui.screens.GoogleBridgeScreen
 import com.example.ui.screens.MuseSocialCommandCenterScreen
+import com.example.ui.screens.MuseAutonomousCommandScreen
 import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.SidebarAiScreen
@@ -125,6 +126,7 @@ object AnikaRoutes {
     const val ROUTE_COMMUNITY_TRANSPARENCY = "community_transparency"
     const val ROUTE_MUSE_V6_COMMAND_CENTER = "muse_v6_command_center"
     const val ROUTE_MUSE_SOCIAL = "muse_social_command_center"
+    const val ROUTE_MUSE_AUTONOMOUS_V63 = "muse_autonomous_v63"
 }
 
 private data class NavDestinationItem(
@@ -1261,6 +1263,20 @@ fun AnikaApp(
                                     viewModel.notifyMessage("Copied $label")
                                 },
                                 onOpenV6CommandCenter = { navigateToRoute(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER) },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_MUSE_AUTONOMOUS_V63) {
+                            val autonomousState by viewModel.autonomousV63State.collectAsStateWithLifecycle()
+                            MuseAutonomousCommandScreen(
+                                state = autonomousState,
+                                onSelectTab = viewModel::selectAutonomousTab,
+                                onCreateTask = viewModel::createAutonomousTask,
+                                onAdvanceTask = viewModel::advanceAutonomousTask,
+                                onApproveTask = viewModel::approveAutonomousTask,
+                                onResolveIncident = viewModel::resolveAutonomousIncident,
+                                onDismissMessages = viewModel::clearAutonomousMessages,
+                                onOpenV6Center = { navigateToRoute(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER) },
                             )
                         }
                     }

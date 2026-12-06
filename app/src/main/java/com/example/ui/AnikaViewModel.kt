@@ -33,6 +33,8 @@ import com.example.bridge.AnikaToolsInfraUiState
 import com.example.bridge.BridgePrefsStore
 import com.example.bridge.BridgeSyncResult
 import com.example.bridge.CloudBridgeClient
+import com.example.musev6.autonomous.AutonomousCommandUiState
+import com.example.musev6.autonomous.AutonomousTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
 import com.example.bridge.EngineeringExportTarget
@@ -508,6 +510,9 @@ class AnikaViewModel(
 
     private val _museSocialMeta = MutableStateFlow(MuseSocialCommandCenterUiState())
     val museSocialV61State: StateFlow<MuseSocialCommandCenterUiState> = _museSocialMeta.asStateFlow()
+
+    private val _autonomousMeta = MutableStateFlow(AutonomousCommandUiState())
+    val autonomousV63State: StateFlow<AutonomousCommandUiState> = _autonomousMeta.asStateFlow()
 
     private var appContextRef: Context? = null
 
@@ -1449,11 +1454,33 @@ class AnikaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            repository.ensureAutonomousSeeded()
+            _autonomousMeta.update { it.copy(memoryRecords = repository.getOperationalMemoryOnce()) }
             repository.ensureSocialSeeded(
                 defaultAccounts = MuseCampaignManager.defaultAccountsSeed(),
                 defaultAssets = MuseCampaignManager.defaultAssetsSeed(),
                 defaultCampaigns = MuseCampaignManager.defaultCampaignTemplatesSeed(),
             )
+        }
+        viewModelScope.launch {
+            repository.autonomousAgentsFlow.collect { list ->
+                if (list.isNotEmpty()) _autonomousMeta.update { it.copy(agents = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.autonomousTasksFlow.collect { list ->
+                _autonomousMeta.update { it.copy(tasks = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.systemIncidentsFlow.collect { list ->
+                _autonomousMeta.update { it.copy(incidents = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.agentAuditFlow.collect { list ->
+                _autonomousMeta.update { it.copy(auditRecords = list) }
+            }
         }
         viewModelScope.launch {
             museV6RoomSnapshot.collect { (assetsCount, ledgerCount, inner) ->
@@ -7643,6 +7670,72 @@ class AnikaViewModel(
                 },
             )
         }
+    }
+
+    // ============================================================================================
+    // Meta Muse v6.3 — Autonomous Intelligence & Development Engine
+    // ============================================================================================
+
+    fun selectAutonomousTab(tab: AutonomousTab) {
+        _autonomousMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun createAutonomousTask(title: String, division: String, payload: String, level: Int) {
+        viewModelScope.launch {
+            runCatching {
+                repository.createAutonomousTask(title, division, payload, level)
+            }.fold(
+                onSuccess = { task ->
+                    _autonomousMeta.update { it.copy(lastBannerMessage = "Dispatched task '${task.title}' to ${task.division} (Level $level).") }
+                },
+                onFailure = { err ->
+                    _autonomousMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun resolveAutonomousIncident(incidentId: String) {
+        viewModelScope.launch {
+            repository.resolveAutonomousIncident(incidentId).fold(
+                onSuccess = { inc ->
+                    _autonomousMeta.update { it.copy(lastBannerMessage = "Resolved incident on ${inc.subsystem} via self-healing repair.") }
+                },
+                onFailure = { err ->
+                    _autonomousMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun advanceAutonomousTask(taskId: String) {
+        viewModelScope.launch {
+            repository.advanceAutonomousTaskLifecycle(taskId).fold(
+                onSuccess = { task ->
+                    _autonomousMeta.update { it.copy(lastBannerMessage = "Advanced task '${task.title}' to stage ${task.status}.") }
+                },
+                onFailure = { err ->
+                    _autonomousMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun approveAutonomousTask(taskId: String) {
+        viewModelScope.launch {
+            repository.approveAutonomousTask(taskId).fold(
+                onSuccess = { task ->
+                    _autonomousMeta.update { it.copy(lastBannerMessage = "Approved task '${task.title}' via Controlled Autonomy Gate.") }
+                },
+                onFailure = { err ->
+                    _autonomousMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun clearAutonomousMessages() {
+        _autonomousMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
     }
 
     override fun onCleared() {
