@@ -57,6 +57,13 @@ import com.example.data.model.ProductionJobEntity
 import com.example.data.local.MovieStudioDao
 import com.example.data.local.BlockchainDao
 import com.example.data.local.SecurityIntelligenceDao
+import com.example.data.local.IpValuationDao
+import com.example.data.model.IpValuationAssetEntity
+import com.example.data.model.IpValuationMethodEntity
+import com.example.data.model.IpValuationReportEntity
+import com.example.data.model.IpValueCreationPlanEntity
+import com.example.data.model.IpAppraiserEngagementEntity
+import com.example.data.model.MarketComparableTransactionEntity
 import com.example.data.model.ApiEndpointEntity
 import com.example.data.model.SecurityVulnerabilityEntity
 import com.example.data.model.ContractSecurityScanEntity
@@ -123,8 +130,14 @@ import com.example.data.model.BlockchainSecurityAlertEntity
         SecurityVulnerabilityEntity::class,
         ContractSecurityScanEntity::class,
         SecurityAuditReportEntity::class,
+        IpValuationAssetEntity::class,
+        IpValuationMethodEntity::class,
+        IpValueCreationPlanEntity::class,
+        IpAppraiserEngagementEntity::class,
+        MarketComparableTransactionEntity::class,
+        IpValuationReportEntity::class,
     ],
-    version = 18,
+    version = 20,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -145,6 +158,7 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun movieStudioDao(): MovieStudioDao
     abstract fun blockchainDao(): BlockchainDao
     abstract fun securityIntelligenceDao(): SecurityIntelligenceDao
+    abstract fun ipValuationDao(): IpValuationDao
 
     companion object {
         @Volatile
@@ -1156,6 +1170,126 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ip_valuation_assets` (
+                        `id` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `ownerName` TEXT NOT NULL,
+                        `ipCategory` TEXT NOT NULL,
+                        `registrationId` TEXT NOT NULL,
+                        `ownerAssignedValueUsd` REAL NOT NULL,
+                        `askingPriceUsd` REAL NOT NULL,
+                        `aiIndicativeValueUsd` REAL NOT NULL,
+                        `valuationStatus` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ip_valuation_methods` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `methodType` TEXT NOT NULL,
+                        `valuationAmountUsd` REAL NOT NULL,
+                        `methodologySummary` TEXT NOT NULL,
+                        `confidenceScore` REAL NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ip_value_creation_plans` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `strategyTitle` TEXT NOT NULL,
+                        `targetMetric` TEXT NOT NULL,
+                        `projectedValueIncreaseUsd` REAL NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ip_appraiser_engagements` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `appraiserName` TEXT NOT NULL,
+                        `specialization` TEXT NOT NULL,
+                        `engagementStatus` TEXT NOT NULL,
+                        `reportDate` TEXT NOT NULL,
+                        `deliverables` TEXT NOT NULL,
+                        `verifiedCredentials` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `incomeBasedEstimateUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `marketComparableEstimateUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `costBasedEstimateUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `strategicValueUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `independentAppraisalValueUsd` REAL")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `collateralLtvValuationUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `targetLicensingPriceUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `minimumAcceptableSalePriceUsd` REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `evidenceNotes` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `ip_valuation_assets` ADD COLUMN `isTestData` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `universal_agents` ADD COLUMN `builderCode` TEXT")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `market_comparable_transactions` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `comparableAssetTitle` TEXT NOT NULL,
+                        `ipCategory` TEXT NOT NULL,
+                        `transactionType` TEXT NOT NULL,
+                        `transactionPriceUsd` REAL NOT NULL,
+                        `currency` TEXT NOT NULL,
+                        `sourceName` TEXT NOT NULL,
+                        `transactionDate` TEXT NOT NULL,
+                        `adjustmentsApplied` TEXT NOT NULL,
+                        `comparabilityLimitations` TEXT NOT NULL,
+                        `isTestData` INTEGER NOT NULL DEFAULT 0,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ip_valuation_reports` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `valuationPurpose` TEXT NOT NULL,
+                        `ownerAssignedValueUsd` REAL NOT NULL,
+                        `askingPriceUsd` REAL NOT NULL,
+                        `incomeBasedEstimateUsd` REAL NOT NULL,
+                        `marketComparableEstimateUsd` REAL NOT NULL,
+                        `aiIndicativeValueUsd` REAL NOT NULL,
+                        `independentAppraisalValueUsd` REAL,
+                        `reportJson` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -1181,6 +1315,8 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_15_16,
                         MIGRATION_16_17,
                         MIGRATION_17_18,
+                        MIGRATION_18_19,
+                        MIGRATION_19_20,
                     )
                     .build()
                     .also { INSTANCE = it }

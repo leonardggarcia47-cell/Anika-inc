@@ -111,6 +111,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_MOVIE_STUDIO, "ANIKA Movie Studio", "FILM", Icons.Filled.AutoAwesome, "sidebar_movie_studio"),
     SidebarNavEntry(AnikaRoutes.ROUTE_BLOCKCHAIN_HUB, "ANIKA Nexus 6.0 Web3", "CHAIN", Icons.Filled.Hub, "sidebar_blockchain_hub"),
     SidebarNavEntry(AnikaRoutes.ROUTE_SECURITY_INTELLIGENCE, "ANIKA Security Intelligence", "SEC", Icons.Filled.Security, "sidebar_security_intelligence"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_IP_VALUATION, "ANIKA IP Valuation", "VAL", Icons.Filled.QueryStats, "sidebar_ip_valuation"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

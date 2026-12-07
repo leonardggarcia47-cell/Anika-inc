@@ -74,6 +74,7 @@ fun UniversalConnectScreen(
     onDismissMessages: () -> Unit,
     onOpenNexusDashboard: () -> Unit,
     modifier: Modifier = Modifier,
+    onRegisterBuilderCode: (agentId: String) -> Unit = {},
 ) {
     val brandColors = LocalAnikaBrandColors.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -223,7 +224,10 @@ fun UniversalConnectScreen(
                             )
                         }
                         items(state.agents) { agent ->
-                            UniversalAgentRegistryCard(agent)
+                            UniversalAgentRegistryCard(
+                                agent = agent,
+                                onRegisterBuilderCode = onRegisterBuilderCode,
+                            )
                         }
                     }
                     UniversalConnectTab.CONNECTIONS -> {

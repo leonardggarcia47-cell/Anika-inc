@@ -15,6 +15,14 @@ import com.example.data.local.AutonomousV63Dao
 import com.example.data.local.MovieStudioDao
 import com.example.data.local.BlockchainDao
 import com.example.data.local.SecurityIntelligenceDao
+import com.example.data.local.IpValuationDao
+import com.example.data.model.IpValuationAssetEntity
+import com.example.data.model.IpValuationMethodEntity
+import com.example.data.model.IpValuationReportEntity
+import com.example.data.model.IpValueCreationPlanEntity
+import com.example.data.model.IpAppraiserEngagementEntity
+import com.example.data.model.MarketComparableTransactionEntity
+import com.example.nexus.UniversalIpValuationEngine
 import com.example.data.model.ApiEndpointEntity
 import com.example.data.model.SecurityVulnerabilityEntity
 import com.example.data.model.ContractSecurityScanEntity
@@ -100,6 +108,7 @@ class AnikaRepository(
     private val movieStudioDao: MovieStudioDao? = null,
     private val blockchainDao: BlockchainDao? = null,
     private val securityIntelligenceDao: SecurityIntelligenceDao? = null,
+    private val ipValuationDao: IpValuationDao? = null,
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -659,6 +668,10 @@ class AnikaRepository(
         return universalConnectEngine.authorizePayment(agentId, recipientService, amountUsd, protocol)
     }
 
+    suspend fun registerAgentBuilderCode(agentId: String): Result<UniversalAgentEntity> {
+        return universalConnectEngine.registerAgentBuilderCode(agentId)
+    }
+
     private val movieStudioEngine = AnikaMovieStudioEngine(
         dao = movieStudioDao ?: object : MovieStudioDao {
             override fun observeProjects() = flowOf(emptyList<MovieProjectEntity>())
@@ -780,6 +793,71 @@ class AnikaRepository(
 
     suspend fun resolveSecurityVulnerability(vulnId: String) {
         securityEngine.resolveVulnerability(vulnId)
+    }
+
+    private val ipValuationEngine = UniversalIpValuationEngine(
+        dao = ipValuationDao ?: object : IpValuationDao {
+            override fun observeIpAssets() = flowOf(emptyList<IpValuationAssetEntity>())
+            override suspend fun getIpAssetsOnce() = emptyList<IpValuationAssetEntity>()
+            override suspend fun upsertIpAsset(asset: IpValuationAssetEntity) {}
+            override fun observeValuationMethodsForAsset(assetId: String) = flowOf(emptyList<IpValuationMethodEntity>())
+            override fun observeAllValuationMethods() = flowOf(emptyList<IpValuationMethodEntity>())
+            override suspend fun upsertValuationMethod(method: IpValuationMethodEntity) {}
+            override fun observeComparableTransactionsForAsset(assetId: String) = flowOf(emptyList<MarketComparableTransactionEntity>())
+            override fun observeAllComparableTransactions() = flowOf(emptyList<MarketComparableTransactionEntity>())
+            override suspend fun getComparableTransactionsOnce() = emptyList<MarketComparableTransactionEntity>()
+            override suspend fun upsertComparableTransaction(transaction: MarketComparableTransactionEntity) {}
+            override fun observeValueCreationPlansForAsset(assetId: String) = flowOf(emptyList<IpValueCreationPlanEntity>())
+            override fun observeAllValueCreationPlans() = flowOf(emptyList<IpValueCreationPlanEntity>())
+            override suspend fun upsertValueCreationPlan(plan: IpValueCreationPlanEntity) {}
+            override fun observeAppraiserEngagements() = flowOf(emptyList<IpAppraiserEngagementEntity>())
+            override suspend fun upsertAppraiserEngagement(engagement: IpAppraiserEngagementEntity) {}
+            override fun observeValuationReports() = flowOf(emptyList<IpValuationReportEntity>())
+            override suspend fun upsertValuationReport(report: IpValuationReportEntity) {}
+        }
+    )
+
+    val ipAssetsFlow: Flow<List<IpValuationAssetEntity>> = ipValuationEngine.ipAssetsFlow
+    val ipValuationMethodsFlow: Flow<List<IpValuationMethodEntity>> = ipValuationEngine.valuationMethodsFlow
+    val marketComparableTransactionsFlow: Flow<List<MarketComparableTransactionEntity>> = ipValuationEngine.comparableTransactionsFlow
+    val ipValueCreationPlansFlow: Flow<List<IpValueCreationPlanEntity>> = ipValuationEngine.valueCreationPlansFlow
+    val appraiserEngagementsFlow: Flow<List<IpAppraiserEngagementEntity>> = ipValuationEngine.appraiserEngagementsFlow
+    val ipValuationReportsFlow: Flow<List<IpValuationReportEntity>> = ipValuationEngine.valuationReportsFlow
+
+    suspend fun ensureIpValuationSeeded() {
+        ipValuationEngine.ensureSeeded()
+    }
+
+    suspend fun registerIpAsset(name: String, owner: String, category: String, regId: String, valueUsd: Double, askingUsd: Double) {
+        ipValuationEngine.registerIpAsset(name, owner, category, regId, valueUsd, askingUsd)
+    }
+
+    suspend fun addMarketComparableTransaction(
+        assetId: String,
+        title: String,
+        category: String,
+        transactionType: String,
+        priceUsd: Double,
+        sourceName: String,
+        transactionDate: String,
+        adjustments: String,
+        limitations: String,
+    ) {
+        ipValuationEngine.addMarketComparableTransaction(
+            assetId, title, category, transactionType, priceUsd, sourceName, transactionDate, adjustments, limitations
+        )
+    }
+
+    suspend fun updateOwnerValuation(assetId: String, newOwnerValue: Double, newAskingPrice: Double) {
+        ipValuationEngine.updateOwnerValuation(assetId, newOwnerValue, newAskingPrice)
+    }
+
+    suspend fun runAiAppraisal(assetId: String) {
+        ipValuationEngine.runAiAppraisal(assetId)
+    }
+
+    suspend fun generateIpValuationReport(assetId: String, purpose: String = "Internal Valuation & Collateral Review"): IpValuationReportEntity? {
+        return ipValuationEngine.generateValuationReport(assetId, purpose)
     }
 }
 

@@ -314,4 +314,32 @@ class UniversalConnectEngine(
         )
         return Result.success(record)
     }
+
+    suspend fun registerAgentBuilderCode(agentId: String): Result<UniversalAgentEntity> {
+        val agents = dao.getAgentsOnce()
+        val agent = agents.firstOrNull { it.id == agentId }
+            ?: return Result.failure(IllegalArgumentException("Agent $agentId not found."))
+        val wallet = agent.activeWalletAddress
+            ?: return Result.failure(IllegalStateException("Agent '${agent.name}' has no EVM wallet address assigned."))
+
+        val result = com.example.wallet.BaseBuilderCodeClient.registerBuilderCode(wallet)
+        return result.map { reg ->
+            val updated = agent.copy(
+                builderCode = reg.builderCode,
+                lastActiveEpochMs = System.currentTimeMillis(),
+            )
+            dao.upsertAgent(updated)
+            dao.insertAuditRecord(
+                NexusAuditLedgerEntity(
+                    id = "aud-bc-${UUID.randomUUID().toString().take(8)}",
+                    agentId = agentId,
+                    actionCategory = "BUILDER_CODE_REGISTRATION",
+                    summary = "Registered Base ERC-8021 Builder Code '${reg.builderCode}' for wallet ${reg.walletAddress}",
+                    verificationEvidence = "Base.dev API (${reg.endpointUrl})",
+                    epochMs = System.currentTimeMillis(),
+                )
+            )
+            updated
+        }
+    }
 }

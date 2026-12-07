@@ -94,6 +94,7 @@ import com.example.ui.screens.UniversalConnectScreen
 import com.example.ui.screens.MovieStudioScreen
 import com.example.ui.screens.BlockchainCommandScreen
 import com.example.ui.screens.SecurityIntelligenceScreen
+import com.example.ui.screens.IpValuationScreen
 import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.SidebarAiScreen
@@ -135,6 +136,7 @@ object AnikaRoutes {
     const val ROUTE_MOVIE_STUDIO = "movie_studio_production"
     const val ROUTE_BLOCKCHAIN_HUB = "blockchain_hub_nexus_60"
     const val ROUTE_SECURITY_INTELLIGENCE = "security_intelligence_nexus_63"
+    const val ROUTE_IP_VALUATION = "ip_valuation_nexus_70"
 }
 
 private data class NavDestinationItem(
@@ -1298,6 +1300,7 @@ fun AnikaApp(
                                 onAuthorizePayment = viewModel::authorizeAgentPayment,
                                 onDismissMessages = viewModel::clearUniversalMessages,
                                 onOpenNexusDashboard = { navigateToRoute(AnikaRoutes.ROUTE_HUB) },
+                                onRegisterBuilderCode = viewModel::registerAgentBuilderCode,
                             )
                         }
 
@@ -1335,6 +1338,21 @@ fun AnikaApp(
                                 onRunContractScan = viewModel::runSmartContractSecurityScan,
                                 onResolveVuln = viewModel::resolveSecurityVulnerability,
                                 onDismissMessages = viewModel::clearSecurityMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_IP_VALUATION) {
+                            val ipState by viewModel.ipValuationState.collectAsStateWithLifecycle()
+                            IpValuationScreen(
+                                state = ipState,
+                                onSelectTab = viewModel::selectIpValuationTab,
+                                onSelectAsset = viewModel::selectIpAsset,
+                                onRegisterAsset = viewModel::registerIpAsset,
+                                onUpdateOwnerValue = viewModel::updateOwnerValuation,
+                                onRunAiAppraisal = viewModel::runAiAppraisal,
+                                onDismissMessages = viewModel::clearIpValuationMessages,
+                                onAddComparableTransaction = viewModel::addMarketComparableTransaction,
+                                onGenerateReport = viewModel::generateIpValuationReport,
                             )
                         }
                     }

@@ -18,6 +18,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import java.util.Locale
 fun UniversalAgentRegistryCard(
     agent: UniversalAgentEntity,
     modifier: Modifier = Modifier,
+    onRegisterBuilderCode: ((String) -> Unit)? = null,
 ) {
     val brandColors = LocalAnikaBrandColors.current
     Card(
@@ -48,7 +50,10 @@ fun UniversalAgentRegistryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Psychology,
                         contentDescription = null,
@@ -103,6 +108,56 @@ fun UniversalAgentRegistryCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (!agent.builderCode.isNullOrBlank() || (agent.activeWalletAddress != null && onRegisterBuilderCode != null)) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!agent.builderCode.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFE3F2FD),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.VerifiedUser,
+                                    contentDescription = "ERC-8021 Builder Code",
+                                    tint = Color(0xFF1565C0),
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Base ERC-8021: ${agent.builderCode}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color(0xFF1565C0),
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "ERC-8021 Attribution: Unregistered",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (agent.activeWalletAddress != null && onRegisterBuilderCode != null) {
+                        OutlinedButton(
+                            onClick = { onRegisterBuilderCode(agent.id) },
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                text = if (agent.builderCode.isNullOrBlank()) "Register Base Code" else "Sync Base Code",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

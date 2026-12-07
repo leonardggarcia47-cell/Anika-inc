@@ -21,6 +21,7 @@ data class UniversalAgentEntity(
     val spentAmountUsd: Double,
     val requiresApprovalForPayments: Boolean,
     val lastActiveEpochMs: Long,
+    val builderCode: String? = null,
 )
 
 /**

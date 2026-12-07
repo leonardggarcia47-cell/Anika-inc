@@ -44,6 +44,8 @@ import com.example.nexus.BlockchainCommandUiState
 import com.example.nexus.BlockchainTab
 import com.example.nexus.SecurityIntelligenceUiState
 import com.example.nexus.SecurityTab
+import com.example.nexus.IpValuationUiState
+import com.example.nexus.IpValuationTab
 import com.example.nexus.UniversalConnectTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -531,6 +533,8 @@ class AnikaViewModel(
     private val _movieStudioMeta = MutableStateFlow(MovieStudioUiState())
     private val _blockchainMeta = MutableStateFlow(BlockchainCommandUiState())
     private val _securityMeta = MutableStateFlow(SecurityIntelligenceUiState())
+    private val _ipValuationMeta = MutableStateFlow(IpValuationUiState())
+    val ipValuationState: StateFlow<IpValuationUiState> = _ipValuationMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1488,6 +1492,7 @@ class AnikaViewModel(
             repository.ensureMovieStudioSeeded()
             repository.ensureBlockchainSeeded()
             repository.ensureSecuritySeeded()
+            repository.ensureIpValuationSeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1507,6 +1512,36 @@ class AnikaViewModel(
         viewModelScope.launch {
             repository.apiEndpointsFlow.collect { list ->
                 _securityMeta.update { it.copy(endpoints = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.ipAssetsFlow.collect { list ->
+                _ipValuationMeta.update { it.copy(ipAssets = list, selectedAssetId = it.selectedAssetId ?: list.firstOrNull()?.id) }
+            }
+        }
+        viewModelScope.launch {
+            repository.appraiserEngagementsFlow.collect { list ->
+                _ipValuationMeta.update { it.copy(appraiserEngagements = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.ipValuationMethodsFlow.collect { list ->
+                _ipValuationMeta.update { it.copy(valuationMethods = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.marketComparableTransactionsFlow.collect { list ->
+                _ipValuationMeta.update { it.copy(comparableTransactions = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.ipValueCreationPlansFlow.collect { list ->
+                _ipValuationMeta.update { it.copy(valueCreationPlans = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.ipValuationReportsFlow.collect { list ->
+                _ipValuationMeta.update { it.copy(valuationReports = list) }
             }
         }
         viewModelScope.launch {
@@ -7926,6 +7961,23 @@ class AnikaViewModel(
         }
     }
 
+    fun registerAgentBuilderCode(agentId: String) {
+        viewModelScope.launch {
+            repository.registerAgentBuilderCode(agentId).fold(
+                onSuccess = { agent ->
+                    _universalConnectMeta.update {
+                        it.copy(lastBannerMessage = "Registered Base Builder Code '${agent.builderCode}' for ${agent.name}")
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update {
+                        it.copy(lastErrorMessage = err.localizedMessage ?: "Builder Code registration failed")
+                    }
+                }
+            )
+        }
+    }
+
     fun clearUniversalMessages() {
         _universalConnectMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
     }
@@ -8063,6 +8115,88 @@ class AnikaViewModel(
 
     fun clearSecurityMessages() {
         _securityMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
+
+        fun selectIpValuationTab(tab: IpValuationTab) {
+        _ipValuationMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun selectIpAsset(assetId: String) {
+        _ipValuationMeta.update { it.copy(selectedAssetId = assetId) }
+    }
+
+    fun registerIpAsset(name: String, owner: String, category: String, regId: String, valueUsd: Double, askingUsd: Double) {
+        viewModelScope.launch {
+            runCatching {
+                repository.registerIpAsset(name, owner, category, regId, valueUsd, askingUsd)
+                _ipValuationMeta.update { it.copy(lastBannerMessage = "Successfully registered IP asset '$name'") }
+            }.onFailure { err ->
+                _ipValuationMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun updateOwnerValuation(assetId: String, newOwnerValue: Double, newAskingPrice: Double) {
+        viewModelScope.launch {
+            runCatching {
+                repository.updateOwnerValuation(assetId, newOwnerValue, newAskingPrice)
+                _ipValuationMeta.update { it.copy(lastBannerMessage = "Successfully updated owner-assigned value and asking price") }
+            }.onFailure { err ->
+                _ipValuationMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun runAiAppraisal(assetId: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.runAiAppraisal(assetId)
+                _ipValuationMeta.update { it.copy(lastBannerMessage = "Completed AI Appraiser indicative valuation calculation") }
+            }.onFailure { err ->
+                _ipValuationMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun addMarketComparableTransaction(
+        assetId: String,
+        title: String,
+        category: String,
+        transactionType: String,
+        priceUsd: Double,
+        sourceName: String,
+        transactionDate: String,
+        adjustments: String,
+        limitations: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.addMarketComparableTransaction(
+                    assetId, title, category, transactionType, priceUsd, sourceName, transactionDate, adjustments, limitations
+                )
+                _ipValuationMeta.update { it.copy(lastBannerMessage = "Recorded market-comparable transaction '$title'") }
+            }.onFailure { err ->
+                _ipValuationMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun generateIpValuationReport(assetId: String, purpose: String = "Internal Valuation & Collateral Review") {
+        viewModelScope.launch {
+            runCatching {
+                val report = repository.generateIpValuationReport(assetId, purpose)
+                if (report != null) {
+                    _ipValuationMeta.update { it.copy(lastBannerMessage = "Generated structured JSON valuation report (${report.id})") }
+                }
+            }.onFailure { err ->
+                _ipValuationMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun clearIpValuationMessages() {
+        _ipValuationMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
     }
 
 
