@@ -49,6 +49,20 @@ class UniversalConnectEngine(
         if (agents.isEmpty()) {
             val defaultAgents = listOf(
                 UniversalAgentEntity(
+                    id = "ag-chatgpt-agent",
+                    name = "ChatGPT Agent (OpenAI Responses API)",
+                    platformType = "OPENAI",
+                    protocol = "A2A / MCP",
+                    status = "CONNECTED",
+                    capabilities = "Screenplay structuring, character development, narrative generation, multi-agent collaboration via OpenAI Responses API",
+                    assignedDivision = "EXECUTIVE_EDUCATION",
+                    activeWalletAddress = "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+                    spendingBudgetUsd = 2000.0,
+                    spentAmountUsd = 125.00,
+                    requiresApprovalForPayments = true,
+                    lastActiveEpochMs = now,
+                ),
+                UniversalAgentEntity(
                     id = "ag-meta-muse",
                     name = "Meta Muse v8.0 Executive AI Director",
                     platformType = "GEMINI",

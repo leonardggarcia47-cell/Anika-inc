@@ -12,6 +12,7 @@ import com.example.data.local.RecipeDeedDao
 import com.example.data.local.RpcNodePingDao
 import com.example.data.local.VerifiedAssetDao
 import com.example.data.local.AutonomousV63Dao
+import com.example.data.local.MovieStudioDao
 import com.example.musev6.autonomous.MuseAutonomousEngine
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
@@ -49,6 +50,15 @@ import com.example.data.model.FinancialIntelligenceMetricEntity
 import com.example.data.model.SprintMilestoneEntity
 import com.example.musev8.academy.MuseAcademyAndCorporateEngine
 import com.example.data.local.UniversalConnectDao
+import com.example.data.model.MovieProjectEntity
+import com.example.data.model.ScreenplayActEntity
+import com.example.data.model.CharacterRecordEntity
+import com.example.data.model.LocationRecordEntity
+import com.example.data.model.ProductionScheduleEntity
+import com.example.data.model.ShotBreakdownEntity
+import com.example.data.model.SoundPlanEntity
+import com.example.data.model.ProductionJobEntity
+import com.example.nexus.AnikaMovieStudioEngine
 import com.example.data.model.UniversalAgentEntity
 import com.example.data.model.UniversalConnectionEntity
 import com.example.data.model.AgentTaskDelegationEntity
@@ -74,6 +84,7 @@ class AnikaRepository(
     private val autonomousDao: AutonomousV63Dao? = null,
     private val museAcademyDao: MuseAcademyV8Dao? = null,
     private val universalConnectDao: UniversalConnectDao? = null,
+    private val movieStudioDao: MovieStudioDao? = null,
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -632,4 +643,49 @@ class AnikaRepository(
     ): Result<AgentPaymentRecordEntity> {
         return universalConnectEngine.authorizePayment(agentId, recipientService, amountUsd, protocol)
     }
+
+    private val movieStudioEngine = AnikaMovieStudioEngine(
+        dao = movieStudioDao ?: object : MovieStudioDao {
+            override fun observeProjects() = flowOf(emptyList<MovieProjectEntity>())
+            override suspend fun getProjectsOnce() = emptyList<MovieProjectEntity>()
+            override suspend fun upsertProject(project: MovieProjectEntity) {}
+            override fun observeActsForProject(projectId: String) = flowOf(emptyList<ScreenplayActEntity>())
+            override suspend fun upsertAct(act: ScreenplayActEntity) {}
+            override fun observeCharactersForProject(projectId: String) = flowOf(emptyList<CharacterRecordEntity>())
+            override suspend fun upsertCharacter(character: CharacterRecordEntity) {}
+            override fun observeLocationsForProject(projectId: String) = flowOf(emptyList<LocationRecordEntity>())
+            override suspend fun upsertLocation(location: LocationRecordEntity) {}
+            override fun observeSchedulesForProject(projectId: String) = flowOf(emptyList<ProductionScheduleEntity>())
+            override suspend fun upsertSchedule(schedule: ProductionScheduleEntity) {}
+            override fun observeShotsForProject(projectId: String) = flowOf(emptyList<ShotBreakdownEntity>())
+            override suspend fun upsertShot(shot: ShotBreakdownEntity) {}
+            override fun observeSoundPlansForProject(projectId: String) = flowOf(emptyList<SoundPlanEntity>())
+            override suspend fun upsertSoundPlan(soundPlan: SoundPlanEntity) {}
+            override fun observeJobsForProject(projectId: String) = flowOf(emptyList<ProductionJobEntity>())
+            override suspend fun upsertJob(job: ProductionJobEntity) {}
+        }
+    )
+
+    val movieProjectsFlow: Flow<List<MovieProjectEntity>> = movieStudioEngine.projectsFlow
+
+    suspend fun ensureMovieStudioSeeded() {
+        movieStudioEngine.ensureSeeded()
+    }
+
+    suspend fun createMovieProject(
+        title: String,
+        genre: String,
+        logline: String,
+        synopsis: String,
+        directorAgent: String,
+        targetReleaseDate: String,
+    ) {
+        movieStudioEngine.createProject(title, genre, logline, synopsis, directorAgent, targetReleaseDate)
+    }
+
+    suspend fun submitMovieProductionJob(projectId: String, jobType: String) {
+        movieStudioEngine.submitProductionJob(projectId, jobType)
+    }
 }
+
+

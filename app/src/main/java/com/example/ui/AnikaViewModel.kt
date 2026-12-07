@@ -38,6 +38,8 @@ import com.example.musev6.autonomous.AutonomousTab
 import com.example.musev8.academy.AcademyCommandUiState
 import com.example.musev8.academy.AcademyTab
 import com.example.nexus.UniversalConnectUiState
+import com.example.nexus.MovieStudioUiState
+import com.example.nexus.MovieStudioTab
 import com.example.nexus.UniversalConnectTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -522,6 +524,8 @@ class AnikaViewModel(
     val academyV8State: StateFlow<AcademyCommandUiState> = _academyMeta.asStateFlow()
 
     private val _universalConnectMeta = MutableStateFlow(UniversalConnectUiState())
+    private val _movieStudioMeta = MutableStateFlow(MovieStudioUiState())
+    val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
     val universalConnectV5State: StateFlow<UniversalConnectUiState> = _universalConnectMeta.asStateFlow()
 
     private var appContextRef: Context? = null
@@ -1473,10 +1477,16 @@ class AnikaViewModel(
             )
             repository.ensureAcademySeeded()
             repository.ensureUniversalConnectSeeded()
+            repository.ensureMovieStudioSeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
                 _universalConnectMeta.update { it.copy(agents = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.movieProjectsFlow.collect { list ->
+                _movieStudioMeta.update { it.copy(projects = list, selectedProjectId = it.selectedProjectId ?: list.firstOrNull()?.id) }
             }
         }
         viewModelScope.launch {
@@ -7865,6 +7875,47 @@ class AnikaViewModel(
         _universalConnectMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
     }
 
+        fun selectMovieStudioTab(tab: MovieStudioTab) {
+        _movieStudioMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun selectMovieProject(projectId: String) {
+        _movieStudioMeta.update { it.copy(selectedProjectId = projectId) }
+    }
+
+    fun createMovieProject(
+        title: String,
+        genre: String,
+        logline: String,
+        synopsis: String,
+        directorAgent: String,
+        targetReleaseDate: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.createMovieProject(title, genre, logline, synopsis, directorAgent, targetReleaseDate)
+                _movieStudioMeta.update { it.copy(lastBannerMessage = "Created movie project '$title' successfully") }
+            }.onFailure { err ->
+                _movieStudioMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun submitMovieProductionJob(projectId: String, jobType: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.submitMovieProductionJob(projectId, jobType)
+                _movieStudioMeta.update { it.copy(lastBannerMessage = "Submitted production job ($jobType) to queue. Tracking active render.") }
+            }.onFailure { err ->
+                _movieStudioMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun clearMovieStudioMessages() {
+        _movieStudioMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
     class Factory(
         private val repository: AnikaRepository,
         private val walletClient: WalletVerificationClient? = null,
@@ -7932,3 +7983,5 @@ class AnikaViewModel(
         }
     }
 }
+
+

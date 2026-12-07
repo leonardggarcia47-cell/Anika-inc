@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
             autonomousDao = database.autonomousDao(),
             museAcademyDao = database.museAcademyDao(),
             universalConnectDao = database.universalConnectDao(),
+            movieStudioDao = database.movieStudioDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)

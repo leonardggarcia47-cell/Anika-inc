@@ -46,6 +46,15 @@ import com.example.data.model.AgentTaskDelegationEntity
 import com.example.data.model.AgentPaymentRecordEntity
 import com.example.data.model.NexusAuditLedgerEntity
 import com.example.data.local.UniversalConnectDao
+import com.example.data.model.MovieProjectEntity
+import com.example.data.model.ScreenplayActEntity
+import com.example.data.model.CharacterRecordEntity
+import com.example.data.model.LocationRecordEntity
+import com.example.data.model.ProductionScheduleEntity
+import com.example.data.model.ShotBreakdownEntity
+import com.example.data.model.SoundPlanEntity
+import com.example.data.model.ProductionJobEntity
+import com.example.data.local.MovieStudioDao
 
 @Database(
     entities = [
@@ -86,8 +95,16 @@ import com.example.data.local.UniversalConnectDao
         AgentTaskDelegationEntity::class,
         AgentPaymentRecordEntity::class,
         NexusAuditLedgerEntity::class,
+        MovieProjectEntity::class,
+        ScreenplayActEntity::class,
+        CharacterRecordEntity::class,
+        LocationRecordEntity::class,
+        ProductionScheduleEntity::class,
+        ShotBreakdownEntity::class,
+        SoundPlanEntity::class,
+        ProductionJobEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -105,6 +122,7 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun autonomousDao(): AutonomousV63Dao
     abstract fun museAcademyDao(): MuseAcademyV8Dao
     abstract fun universalConnectDao(): UniversalConnectDao
+    abstract fun movieStudioDao(): MovieStudioDao
 
     companion object {
         @Volatile
@@ -842,6 +860,134 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `movie_projects` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `genre` TEXT NOT NULL,
+                        `logline` TEXT NOT NULL,
+                        `synopsis` TEXT NOT NULL,
+                        `directorAgent` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `targetReleaseDate` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `screenplay_acts` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `actNumber` INTEGER NOT NULL,
+                        `actTitle` TEXT NOT NULL,
+                        `actContent` TEXT NOT NULL,
+                        `wordCount` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `character_records` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `characterName` TEXT NOT NULL,
+                        `roleType` TEXT NOT NULL,
+                        `castActor` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `backstory` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `location_records` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `locationName` TEXT NOT NULL,
+                        `setType` TEXT NOT NULL,
+                        `requirements` TEXT NOT NULL,
+                        `estimatedCost` REAL NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `production_schedules` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `phaseName` TEXT NOT NULL,
+                        `scheduledDate` TEXT NOT NULL,
+                        `assignedAgentOrCrew` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `shot_breakdowns` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `sceneNumber` INTEGER NOT NULL,
+                        `shotNumber` INTEGER NOT NULL,
+                        `cameraAngle` TEXT NOT NULL,
+                        `lens` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `estimatedDurationSec` INTEGER NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sound_plans` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `cueNumber` INTEGER NOT NULL,
+                        `cueTitle` TEXT NOT NULL,
+                        `audioType` TEXT NOT NULL,
+                        `frequencyHzBpm` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `production_jobs` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `jobType` TEXT NOT NULL,
+                        `jobStatus` TEXT NOT NULL,
+                        `progressPercent` INTEGER NOT NULL,
+                        `outputUri` TEXT,
+                        `errorDetails` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -864,6 +1010,7 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_12_13,
                         MIGRATION_13_14,
                         MIGRATION_14_15,
+                        MIGRATION_15_16,
                     )
                     .build()
                     .also { INSTANCE = it }
