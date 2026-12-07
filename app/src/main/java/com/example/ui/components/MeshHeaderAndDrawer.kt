@@ -107,6 +107,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER, "Meta Muse v6.0", "v6.0", Icons.Filled.AutoAwesome, "sidebar_muse_v6"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_SOCIAL, "Muse v6.1 Social", "v6.1", Icons.Filled.Share, "sidebar_muse_social"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_AUTONOMOUS_V63, "Meta Muse v6.3", "v6.3", Icons.Filled.Psychology, "sidebar_muse_autonomous"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_UNIVERSAL_CONNECT, "ANIKA Nexus v5.0", "v5.0", Icons.Filled.Hub, "sidebar_universal_connect"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

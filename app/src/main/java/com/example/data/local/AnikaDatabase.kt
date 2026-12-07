@@ -34,6 +34,18 @@ import com.example.data.model.AutonomousAgentEntity
 import com.example.data.model.SystemIncidentEntity
 import com.example.data.model.AgentAuditRecordEntity
 import com.example.data.local.AutonomousV63Dao
+import com.example.data.model.CorporateKnowledgeNodeEntity
+import com.example.data.model.ExecutiveCurriculumLessonEntity
+import com.example.data.model.FinancialIntelligenceMetricEntity
+import com.example.data.model.CorporateProductPortfolioEntity
+import com.example.data.model.SprintMilestoneEntity
+import com.example.data.local.MuseAcademyV8Dao
+import com.example.data.model.UniversalAgentEntity
+import com.example.data.model.UniversalConnectionEntity
+import com.example.data.model.AgentTaskDelegationEntity
+import com.example.data.model.AgentPaymentRecordEntity
+import com.example.data.model.NexusAuditLedgerEntity
+import com.example.data.local.UniversalConnectDao
 
 @Database(
     entities = [
@@ -64,8 +76,18 @@ import com.example.data.local.AutonomousV63Dao
         AutonomousAgentEntity::class,
         SystemIncidentEntity::class,
         AgentAuditRecordEntity::class,
+        CorporateKnowledgeNodeEntity::class,
+        ExecutiveCurriculumLessonEntity::class,
+        FinancialIntelligenceMetricEntity::class,
+        CorporateProductPortfolioEntity::class,
+        SprintMilestoneEntity::class,
+        UniversalAgentEntity::class,
+        UniversalConnectionEntity::class,
+        AgentTaskDelegationEntity::class,
+        AgentPaymentRecordEntity::class,
+        NexusAuditLedgerEntity::class,
     ],
-    version = 13,
+    version = 15,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -81,6 +103,8 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun onchainDeploymentDao(): OnchainDeploymentDao
     abstract fun museSocialDao(): MuseSocialDao
     abstract fun autonomousDao(): AutonomousV63Dao
+    abstract fun museAcademyDao(): MuseAcademyV8Dao
+    abstract fun universalConnectDao(): UniversalConnectDao
 
     companion object {
         @Volatile
@@ -645,6 +669,179 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `corporate_knowledge_nodes` (
+                        `id` TEXT NOT NULL,
+                        `area` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `verificationStatus` INTEGER NOT NULL,
+                        `responsibleDivision` TEXT NOT NULL,
+                        `dependencies` TEXT NOT NULL,
+                        `financialImplications` TEXT NOT NULL,
+                        `operationalStatus` TEXT NOT NULL,
+                        `relatedProjects` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `executive_curriculum_lessons` (
+                        `id` TEXT NOT NULL,
+                        `level` INTEGER NOT NULL,
+                        `levelTitle` TEXT NOT NULL,
+                        `topic` TEXT NOT NULL,
+                        `learningObjectives` TEXT NOT NULL,
+                        `practicalAssignment` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `competencyScore` INTEGER NOT NULL,
+                        `evidenceSummary` TEXT NOT NULL,
+                        `completedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `financial_intelligence_metrics` (
+                        `id` TEXT NOT NULL,
+                        `metricName` TEXT NOT NULL,
+                        `metricCategory` TEXT NOT NULL,
+                        `amountUsd` REAL NOT NULL,
+                        `period` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `evidenceSource` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `corporate_product_portfolio` (
+                        `id` TEXT NOT NULL,
+                        `productName` TEXT NOT NULL,
+                        `stage` TEXT NOT NULL,
+                        `customerProblem` TEXT NOT NULL,
+                        `marketDemand` TEXT NOT NULL,
+                        `techStack` TEXT NOT NULL,
+                        `revenueModel` TEXT NOT NULL,
+                        `monthlyRecurringRevenueUsd` REAL NOT NULL,
+                        `customerCount` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sprint_milestones` (
+                        `id` TEXT NOT NULL,
+                        `dateRange` TEXT NOT NULL,
+                        `phaseTitle` TEXT NOT NULL,
+                        `focusAreas` TEXT NOT NULL,
+                        `deliverable` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `verificationNotes` TEXT NOT NULL,
+                        `epochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `universal_agents` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `platformType` TEXT NOT NULL,
+                        `protocol` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `capabilities` TEXT NOT NULL,
+                        `assignedDivision` TEXT NOT NULL,
+                        `activeWalletAddress` TEXT,
+                        `spendingBudgetUsd` REAL NOT NULL,
+                        `spentAmountUsd` REAL NOT NULL,
+                        `requiresApprovalForPayments` INTEGER NOT NULL,
+                        `lastActiveEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `universal_connections` (
+                        `id` TEXT NOT NULL,
+                        `providerName` TEXT NOT NULL,
+                        `connectionType` TEXT NOT NULL,
+                        `endpointUrl` TEXT NOT NULL,
+                        `authStatus` TEXT NOT NULL,
+                        `scopes` TEXT NOT NULL,
+                        `lastSyncEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `agent_task_delegations` (
+                        `id` TEXT NOT NULL,
+                        `sourceAgentId` TEXT NOT NULL,
+                        `targetAgentId` TEXT NOT NULL,
+                        `taskTitle` TEXT NOT NULL,
+                        `payload` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `resultSummary` TEXT NOT NULL,
+                        `usdcCost` REAL NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `completedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `agent_payment_records` (
+                        `id` TEXT NOT NULL,
+                        `agentId` TEXT NOT NULL,
+                        `recipientService` TEXT NOT NULL,
+                        `paymentProtocol` TEXT NOT NULL,
+                        `amountUsd` REAL NOT NULL,
+                        `assetSymbol` TEXT NOT NULL,
+                        `txHash` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `verificationEvidence` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nexus_audit_ledger` (
+                        `id` TEXT NOT NULL,
+                        `agentId` TEXT NOT NULL,
+                        `actionCategory` TEXT NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `verificationEvidence` TEXT NOT NULL,
+                        `epochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -665,6 +862,8 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_10_11,
                         MIGRATION_11_12,
                         MIGRATION_12_13,
+                        MIGRATION_13_14,
+                        MIGRATION_14_15,
                     )
                     .build()
                     .also { INSTANCE = it }

@@ -70,6 +70,14 @@ fun AppLauncherHubScreen(
 
     val builtInApps = listOf(
         BuiltInAppItem(
+            id = "universal_connect",
+            title = "ANIKA Nexus v5.0",
+            subtitle = "Universal Connect & Registry",
+            icon = Icons.Filled.Hub,
+            route = "universal_connect_v5",
+            isHot = true,
+        ),
+        BuiltInAppItem(
             id = "wallet",
             title = "Browser Wallet",
             subtitle = "Coinbase SDK & Base 8453",

@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
             onchainDeploymentDao = database.onchainDeploymentDao(),
             museSocialDao = database.museSocialDao(),
             autonomousDao = database.autonomousDao(),
+            museAcademyDao = database.museAcademyDao(),
+            universalConnectDao = database.universalConnectDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)

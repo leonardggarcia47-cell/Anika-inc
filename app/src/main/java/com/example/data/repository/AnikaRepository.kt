@@ -41,6 +41,20 @@ import com.example.data.model.AutonomousTaskEntity
 import com.example.data.model.AutonomousAgentEntity
 import com.example.data.model.SystemIncidentEntity
 import com.example.data.model.AgentAuditRecordEntity
+import com.example.data.local.MuseAcademyV8Dao
+import com.example.data.model.CorporateKnowledgeNodeEntity
+import com.example.data.model.CorporateProductPortfolioEntity
+import com.example.data.model.ExecutiveCurriculumLessonEntity
+import com.example.data.model.FinancialIntelligenceMetricEntity
+import com.example.data.model.SprintMilestoneEntity
+import com.example.musev8.academy.MuseAcademyAndCorporateEngine
+import com.example.data.local.UniversalConnectDao
+import com.example.data.model.UniversalAgentEntity
+import com.example.data.model.UniversalConnectionEntity
+import com.example.data.model.AgentTaskDelegationEntity
+import com.example.data.model.AgentPaymentRecordEntity
+import com.example.data.model.NexusAuditLedgerEntity
+import com.example.nexus.UniversalConnectEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import java.io.InputStream
@@ -58,6 +72,8 @@ class AnikaRepository(
     private val onchainDeploymentDao: OnchainDeploymentDao? = null,
     private val museSocialDao: MuseSocialDao? = null,
     private val autonomousDao: AutonomousV63Dao? = null,
+    private val museAcademyDao: MuseAcademyV8Dao? = null,
+    private val universalConnectDao: UniversalConnectDao? = null,
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -108,6 +124,69 @@ class AnikaRepository(
 
     fun getOperationalMemoryOnce(): List<com.example.musev6.autonomous.OperationalMemoryEntry> {
         return autonomousEngine.getOperationalMemoryOnce()
+    }
+
+    private val academyEngine = MuseAcademyAndCorporateEngine(
+        dao = museAcademyDao ?: object : MuseAcademyV8Dao {
+            override fun observeKnowledgeNodes(): Flow<List<CorporateKnowledgeNodeEntity>> = flowOf(emptyList())
+            override fun observeKnowledgeNodesByArea(area: String): Flow<List<CorporateKnowledgeNodeEntity>> = flowOf(emptyList())
+            override suspend fun getKnowledgeNodesOnce(): List<CorporateKnowledgeNodeEntity> = emptyList()
+            override suspend fun getKnowledgeNodeById(id: String): CorporateKnowledgeNodeEntity? = null
+            override suspend fun upsertKnowledgeNodes(nodes: List<CorporateKnowledgeNodeEntity>) {}
+            override suspend fun upsertKnowledgeNode(node: CorporateKnowledgeNodeEntity) {}
+
+            override fun observeLessons(): Flow<List<ExecutiveCurriculumLessonEntity>> = flowOf(emptyList())
+            override fun observeLessonsByLevel(level: Int): Flow<List<ExecutiveCurriculumLessonEntity>> = flowOf(emptyList())
+            override suspend fun getLessonsOnce(): List<ExecutiveCurriculumLessonEntity> = emptyList()
+            override suspend fun getLessonById(id: String): ExecutiveCurriculumLessonEntity? = null
+            override suspend fun upsertLessons(lessons: List<ExecutiveCurriculumLessonEntity>) {}
+            override suspend fun upsertLesson(lesson: ExecutiveCurriculumLessonEntity) {}
+
+            override fun observeFinancialMetrics(): Flow<List<FinancialIntelligenceMetricEntity>> = flowOf(emptyList())
+            override suspend fun getFinancialMetricsOnce(): List<FinancialIntelligenceMetricEntity> = emptyList()
+            override suspend fun upsertFinancialMetrics(metrics: List<FinancialIntelligenceMetricEntity>) {}
+            override suspend fun upsertFinancialMetric(metric: FinancialIntelligenceMetricEntity) {}
+
+            override fun observeProducts(): Flow<List<CorporateProductPortfolioEntity>> = flowOf(emptyList())
+            override suspend fun getProductsOnce(): List<CorporateProductPortfolioEntity> = emptyList()
+            override suspend fun upsertProducts(products: List<CorporateProductPortfolioEntity>) {}
+            override suspend fun upsertProduct(product: CorporateProductPortfolioEntity) {}
+
+            override fun observeSprintMilestones(): Flow<List<SprintMilestoneEntity>> = flowOf(emptyList())
+            override suspend fun getSprintMilestonesOnce(): List<SprintMilestoneEntity> = emptyList()
+            override suspend fun upsertSprintMilestones(milestones: List<SprintMilestoneEntity>) {}
+            override suspend fun upsertSprintMilestone(milestone: SprintMilestoneEntity) {}
+        }
+    )
+
+    val academyLessonsFlow: Flow<List<ExecutiveCurriculumLessonEntity>> = academyEngine.lessonsFlow
+    val corporateKnowledgeNodesFlow: Flow<List<CorporateKnowledgeNodeEntity>> = academyEngine.knowledgeNodesFlow
+    val financialMetricsFlow: Flow<List<FinancialIntelligenceMetricEntity>> = academyEngine.financialMetricsFlow
+    val corporateProductsFlow: Flow<List<CorporateProductPortfolioEntity>> = academyEngine.productsFlow
+    val sprintMilestonesFlow: Flow<List<SprintMilestoneEntity>> = academyEngine.sprintMilestonesFlow
+
+    suspend fun ensureAcademySeeded() {
+        academyEngine.ensureSeeded()
+    }
+
+    suspend fun advanceLessonStage(lessonId: String): Result<ExecutiveCurriculumLessonEntity> {
+        return academyEngine.advanceLessonStage(lessonId)
+    }
+
+    suspend fun updateSprintMilestoneStatus(id: String, newStatus: String, notes: String): Result<SprintMilestoneEntity> {
+        return academyEngine.updateSprintMilestoneStatus(id, newStatus, notes)
+    }
+
+    suspend fun updateFinancialMetric(id: String, amountUsd: Double, notes: String): Result<FinancialIntelligenceMetricEntity> {
+        return academyEngine.updateFinancialMetric(id, amountUsd, notes)
+    }
+
+    suspend fun generateEnterpriseAssessmentReport(): String {
+        return academyEngine.generateEnterpriseAssessmentReport()
+    }
+
+    suspend fun generateDec25ExecutiveReview(): String {
+        return academyEngine.generateDec25ExecutiveReview()
     }
 
     val linksFlow: Flow<List<CreatorLink>> = dao.observeAllLinks()
@@ -489,5 +568,68 @@ class AnikaRepository(
 
     suspend fun insertSocialAuditEvent(event: SocialAuditEventEntity) {
         museSocialDao?.insertSocialAuditEvent(event)
+    }
+
+    private val universalConnectEngine = UniversalConnectEngine(
+        dao = universalConnectDao ?: object : UniversalConnectDao {
+            override fun observeAgents(): Flow<List<UniversalAgentEntity>> = flowOf(emptyList())
+            override suspend fun getAgentsOnce(): List<UniversalAgentEntity> = emptyList()
+            override suspend fun getAgentById(id: String): UniversalAgentEntity? = null
+            override suspend fun upsertAgent(agent: UniversalAgentEntity) {}
+            override suspend fun upsertAgents(agents: List<UniversalAgentEntity>) {}
+            override fun observeConnections(): Flow<List<UniversalConnectionEntity>> = flowOf(emptyList())
+            override suspend fun getConnectionsOnce(): List<UniversalConnectionEntity> = emptyList()
+            override suspend fun upsertConnection(connection: UniversalConnectionEntity) {}
+            override suspend fun upsertConnections(connections: List<UniversalConnectionEntity>) {}
+            override fun observeTaskDelegations(): Flow<List<AgentTaskDelegationEntity>> = flowOf(emptyList())
+            override suspend fun getTaskDelegationsOnce(): List<AgentTaskDelegationEntity> = emptyList()
+            override suspend fun upsertTaskDelegation(delegation: AgentTaskDelegationEntity) {}
+            override fun observePaymentRecords(): Flow<List<AgentPaymentRecordEntity>> = flowOf(emptyList())
+            override suspend fun getPaymentRecordsOnce(): List<AgentPaymentRecordEntity> = emptyList()
+            override suspend fun upsertPaymentRecord(record: AgentPaymentRecordEntity) {}
+            override fun observeAuditLedger(): Flow<List<NexusAuditLedgerEntity>> = flowOf(emptyList())
+            override suspend fun insertAuditRecord(record: NexusAuditLedgerEntity) {}
+            override suspend fun countAgents(): Int = 0
+        }
+    )
+
+    val universalAgentsFlow: Flow<List<UniversalAgentEntity>> = universalConnectEngine.agentsFlow
+    val universalConnectionsFlow: Flow<List<UniversalConnectionEntity>> = universalConnectEngine.connectionsFlow
+    val agentTaskDelegationsFlow: Flow<List<AgentTaskDelegationEntity>> = universalConnectEngine.taskDelegationsFlow
+    val agentPaymentRecordsFlow: Flow<List<AgentPaymentRecordEntity>> = universalConnectEngine.paymentRecordsFlow
+    val nexusAuditLedgerFlow: Flow<List<NexusAuditLedgerEntity>> = universalConnectEngine.auditLedgerFlow
+
+    suspend fun ensureUniversalConnectSeeded() {
+        universalConnectEngine.ensureSeeded()
+    }
+
+    suspend fun registerUniversalAgent(
+        name: String,
+        platformType: String,
+        protocol: String,
+        capabilities: String,
+        division: String,
+        budget: Double,
+        requiresApproval: Boolean,
+    ): UniversalAgentEntity {
+        return universalConnectEngine.registerAgent(name, platformType, protocol, capabilities, division, budget, requiresApproval)
+    }
+
+    suspend fun delegateUniversalTask(
+        sourceAgentId: String,
+        targetAgentId: String,
+        taskTitle: String,
+        payload: String,
+    ): Result<AgentTaskDelegationEntity> {
+        return universalConnectEngine.delegateTask(sourceAgentId, targetAgentId, taskTitle, payload)
+    }
+
+    suspend fun authorizeAgentPayment(
+        agentId: String,
+        recipientService: String,
+        amountUsd: Double,
+        protocol: String,
+    ): Result<AgentPaymentRecordEntity> {
+        return universalConnectEngine.authorizePayment(agentId, recipientService, amountUsd, protocol)
     }
 }

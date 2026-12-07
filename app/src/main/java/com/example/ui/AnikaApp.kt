@@ -90,6 +90,7 @@ import com.example.ui.screens.Gen5CloudPortalScreen
 import com.example.ui.screens.GoogleBridgeScreen
 import com.example.ui.screens.MuseSocialCommandCenterScreen
 import com.example.ui.screens.MuseAutonomousCommandScreen
+import com.example.ui.screens.UniversalConnectScreen
 import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.SidebarAiScreen
@@ -127,6 +128,7 @@ object AnikaRoutes {
     const val ROUTE_MUSE_V6_COMMAND_CENTER = "muse_v6_command_center"
     const val ROUTE_MUSE_SOCIAL = "muse_social_command_center"
     const val ROUTE_MUSE_AUTONOMOUS_V63 = "muse_autonomous_v63"
+    const val ROUTE_UNIVERSAL_CONNECT = "universal_connect_v5"
 }
 
 private data class NavDestinationItem(
@@ -1255,7 +1257,7 @@ fun AnikaApp(
                                     viewModel.approveCampaignAdSpend(campId, budget, context)
                                 },
                                 onLogRevenueAttribution = { platform, source, conv, rev, adSpend, note ->
-                                    viewModel.logSocialRevenueAttribution(platform, source, conv, rev, adSpend, note, context)
+                                    viewModel.logSocialRevenueAttribution(platform, source, conv.toLong(), rev, adSpend, note, context)
                                 },
                                 onDismissMessages = viewModel::dismissSocialStatusMessages,
                                 onCopyText = { label, value ->
@@ -1277,6 +1279,19 @@ fun AnikaApp(
                                 onResolveIncident = viewModel::resolveAutonomousIncident,
                                 onDismissMessages = viewModel::clearAutonomousMessages,
                                 onOpenV6Center = { navigateToRoute(AnikaRoutes.ROUTE_MUSE_V6_COMMAND_CENTER) },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_UNIVERSAL_CONNECT) {
+                            val universalState by viewModel.universalConnectV5State.collectAsStateWithLifecycle()
+                            UniversalConnectScreen(
+                                state = universalState,
+                                onSelectTab = viewModel::selectUniversalTab,
+                                onRegisterAgent = viewModel::registerUniversalAgent,
+                                onDelegateTask = viewModel::delegateUniversalTask,
+                                onAuthorizePayment = viewModel::authorizeAgentPayment,
+                                onDismissMessages = viewModel::clearUniversalMessages,
+                                onOpenNexusDashboard = { navigateToRoute(AnikaRoutes.ROUTE_HUB) },
                             )
                         }
                     }

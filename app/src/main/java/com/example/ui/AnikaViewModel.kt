@@ -35,6 +35,10 @@ import com.example.bridge.BridgeSyncResult
 import com.example.bridge.CloudBridgeClient
 import com.example.musev6.autonomous.AutonomousCommandUiState
 import com.example.musev6.autonomous.AutonomousTab
+import com.example.musev8.academy.AcademyCommandUiState
+import com.example.musev8.academy.AcademyTab
+import com.example.nexus.UniversalConnectUiState
+import com.example.nexus.UniversalConnectTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
 import com.example.bridge.EngineeringExportTarget
@@ -513,6 +517,12 @@ class AnikaViewModel(
 
     private val _autonomousMeta = MutableStateFlow(AutonomousCommandUiState())
     val autonomousV63State: StateFlow<AutonomousCommandUiState> = _autonomousMeta.asStateFlow()
+
+    private val _academyMeta = MutableStateFlow(AcademyCommandUiState())
+    val academyV8State: StateFlow<AcademyCommandUiState> = _academyMeta.asStateFlow()
+
+    private val _universalConnectMeta = MutableStateFlow(UniversalConnectUiState())
+    val universalConnectV5State: StateFlow<UniversalConnectUiState> = _universalConnectMeta.asStateFlow()
 
     private var appContextRef: Context? = null
 
@@ -1461,6 +1471,58 @@ class AnikaViewModel(
                 defaultAssets = MuseCampaignManager.defaultAssetsSeed(),
                 defaultCampaigns = MuseCampaignManager.defaultCampaignTemplatesSeed(),
             )
+            repository.ensureAcademySeeded()
+            repository.ensureUniversalConnectSeeded()
+        }
+        viewModelScope.launch {
+            repository.universalAgentsFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(agents = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.universalConnectionsFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(connections = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.agentTaskDelegationsFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(taskDelegations = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.agentPaymentRecordsFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(paymentRecords = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nexusAuditLedgerFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(auditLedger = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.academyLessonsFlow.collect { list ->
+                _academyMeta.update { it.copy(lessons = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.corporateKnowledgeNodesFlow.collect { list ->
+                _academyMeta.update { it.copy(knowledgeNodes = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.financialMetricsFlow.collect { list ->
+                _academyMeta.update { it.copy(financialMetrics = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.corporateProductsFlow.collect { list ->
+                _academyMeta.update { it.copy(products = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.sprintMilestonesFlow.collect { list ->
+                _academyMeta.update { it.copy(sprintMilestones = list) }
+            }
         }
         viewModelScope.launch {
             repository.autonomousAgentsFlow.collect { list ->
@@ -7753,6 +7815,55 @@ class AnikaViewModel(
         val editing: CreatorLink?,
         val creating: Boolean,
     )
+
+    fun selectUniversalTab(tab: UniversalConnectTab) {
+        _universalConnectMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun registerUniversalAgent(name: String, platformType: String, protocol: String, capabilities: String, division: String, budget: Double, requiresApproval: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                repository.registerUniversalAgent(name, platformType, protocol, capabilities, division, budget, requiresApproval)
+            }.fold(
+                onSuccess = { agent ->
+                    _universalConnectMeta.update { it.copy(lastBannerMessage = "Successfully registered agent '${agent.name}' (${agent.id})") }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun delegateUniversalTask(sourceAgentId: String, targetAgentId: String, taskTitle: String, payload: String) {
+        viewModelScope.launch {
+            repository.delegateUniversalTask(sourceAgentId, targetAgentId, taskTitle, payload).fold(
+                onSuccess = { task ->
+                    _universalConnectMeta.update { it.copy(lastBannerMessage = "Delegated task '${task.taskTitle}' to agent ${task.targetAgentId}") }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun authorizeAgentPayment(agentId: String, recipientService: String, amountUsd: Double, protocol: String) {
+        viewModelScope.launch {
+            repository.authorizeAgentPayment(agentId, recipientService, amountUsd, protocol).fold(
+                onSuccess = { payment ->
+                    _universalConnectMeta.update { it.copy(lastBannerMessage = "Processed payment $${payment.amountUsd} to ${payment.recipientService} [${payment.status}]") }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                }
+            )
+        }
+    }
+
+    fun clearUniversalMessages() {
+        _universalConnectMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
 
     class Factory(
         private val repository: AnikaRepository,
