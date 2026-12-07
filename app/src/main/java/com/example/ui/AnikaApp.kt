@@ -92,6 +92,8 @@ import com.example.ui.screens.MuseSocialCommandCenterScreen
 import com.example.ui.screens.MuseAutonomousCommandScreen
 import com.example.ui.screens.UniversalConnectScreen
 import com.example.ui.screens.MovieStudioScreen
+import com.example.ui.screens.BlockchainCommandScreen
+import com.example.ui.screens.SecurityIntelligenceScreen
 import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.SidebarAiScreen
@@ -131,6 +133,8 @@ object AnikaRoutes {
     const val ROUTE_MUSE_AUTONOMOUS_V63 = "muse_autonomous_v63"
     const val ROUTE_UNIVERSAL_CONNECT = "universal_connect_v5"
     const val ROUTE_MOVIE_STUDIO = "movie_studio_production"
+    const val ROUTE_BLOCKCHAIN_HUB = "blockchain_hub_nexus_60"
+    const val ROUTE_SECURITY_INTELLIGENCE = "security_intelligence_nexus_63"
 }
 
 private data class NavDestinationItem(
@@ -1306,6 +1310,31 @@ fun AnikaApp(
                                 onCreateProject = viewModel::createMovieProject,
                                 onSubmitJob = viewModel::submitMovieProductionJob,
                                 onDismissMessages = viewModel::clearMovieStudioMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_BLOCKCHAIN_HUB) {
+                            val bcState by viewModel.blockchainCommandState.collectAsStateWithLifecycle()
+                            BlockchainCommandScreen(
+                                state = bcState,
+                                onSelectTab = viewModel::selectBlockchainTab,
+                                onRegisterNetwork = viewModel::registerBlockchainNetwork,
+                                onDeployContract = viewModel::deploySmartContract,
+                                onMintAsset = viewModel::mintTokenizedAsset,
+                                onExecuteBridge = viewModel::executeCrossChainTransfer,
+                                onDismissMessages = viewModel::clearBlockchainMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_SECURITY_INTELLIGENCE) {
+                            val secState by viewModel.securityIntelligenceState.collectAsStateWithLifecycle()
+                            SecurityIntelligenceScreen(
+                                state = secState,
+                                onSelectTab = viewModel::selectSecurityTab,
+                                onScanEndpoint = viewModel::scanApiEndpoint,
+                                onRunContractScan = viewModel::runSmartContractSecurityScan,
+                                onResolveVuln = viewModel::resolveSecurityVulnerability,
+                                onDismissMessages = viewModel::clearSecurityMessages,
                             )
                         }
                     }

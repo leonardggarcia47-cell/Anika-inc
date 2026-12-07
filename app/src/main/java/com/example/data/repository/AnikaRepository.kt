@@ -13,6 +13,19 @@ import com.example.data.local.RpcNodePingDao
 import com.example.data.local.VerifiedAssetDao
 import com.example.data.local.AutonomousV63Dao
 import com.example.data.local.MovieStudioDao
+import com.example.data.local.BlockchainDao
+import com.example.data.local.SecurityIntelligenceDao
+import com.example.data.model.ApiEndpointEntity
+import com.example.data.model.SecurityVulnerabilityEntity
+import com.example.data.model.ContractSecurityScanEntity
+import com.example.data.model.SecurityAuditReportEntity
+import com.example.nexus.UniversalSecurityEngine
+import com.example.data.model.BlockchainNetworkEntity
+import com.example.data.model.TokenizedAssetEntity
+import com.example.data.model.SmartContractEntity
+import com.example.data.model.CrossChainTransferEntity
+import com.example.data.model.BlockchainSecurityAlertEntity
+import com.example.nexus.UniversalBlockchainEngine
 import com.example.musev6.autonomous.MuseAutonomousEngine
 import com.example.data.model.AgentTradeProposal
 import com.example.data.model.AnikaSeedData
@@ -85,6 +98,8 @@ class AnikaRepository(
     private val museAcademyDao: MuseAcademyV8Dao? = null,
     private val universalConnectDao: UniversalConnectDao? = null,
     private val movieStudioDao: MovieStudioDao? = null,
+    private val blockchainDao: BlockchainDao? = null,
+    private val securityIntelligenceDao: SecurityIntelligenceDao? = null,
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -685,6 +700,86 @@ class AnikaRepository(
 
     suspend fun submitMovieProductionJob(projectId: String, jobType: String) {
         movieStudioEngine.submitProductionJob(projectId, jobType)
+    }
+
+    private val blockchainEngine = UniversalBlockchainEngine(
+        dao = blockchainDao ?: object : BlockchainDao {
+            override fun observeNetworks() = flowOf(emptyList<BlockchainNetworkEntity>())
+            override suspend fun getNetworksOnce() = emptyList<BlockchainNetworkEntity>()
+            override suspend fun upsertNetwork(network: BlockchainNetworkEntity) {}
+            override fun observeTokenizedAssets() = flowOf(emptyList<TokenizedAssetEntity>())
+            override suspend fun getTokenizedAssetsOnce() = emptyList<TokenizedAssetEntity>()
+            override suspend fun upsertTokenizedAsset(asset: TokenizedAssetEntity) {}
+            override fun observeSmartContracts() = flowOf(emptyList<SmartContractEntity>())
+            override suspend fun getSmartContractsOnce() = emptyList<SmartContractEntity>()
+            override suspend fun upsertSmartContract(contract: SmartContractEntity) {}
+            override fun observeCrossChainTransfers() = flowOf(emptyList<CrossChainTransferEntity>())
+            override suspend fun upsertCrossChainTransfer(transfer: CrossChainTransferEntity) {}
+            override fun observeSecurityAlerts() = flowOf(emptyList<BlockchainSecurityAlertEntity>())
+            override suspend fun upsertSecurityAlert(alert: BlockchainSecurityAlertEntity) {}
+        }
+    )
+
+    val blockchainNetworksFlow: Flow<List<BlockchainNetworkEntity>> = blockchainEngine.networksFlow
+    val tokenizedAssetsFlow: Flow<List<TokenizedAssetEntity>> = blockchainEngine.tokenizedAssetsFlow
+    val smartContractsFlow: Flow<List<SmartContractEntity>> = blockchainEngine.smartContractsFlow
+    val crossChainTransfersFlow: Flow<List<CrossChainTransferEntity>> = blockchainEngine.crossChainTransfersFlow
+    val blockchainSecurityAlertsFlow: Flow<List<BlockchainSecurityAlertEntity>> = blockchainEngine.securityAlertsFlow
+
+    suspend fun ensureBlockchainSeeded() {
+        blockchainEngine.ensureSeeded()
+    }
+
+    suspend fun registerBlockchainNetwork(name: String, chainId: Long, rpcUrl: String, currency: String) {
+        blockchainEngine.registerNetwork(name, chainId, rpcUrl, currency)
+    }
+
+    suspend fun deploySmartContract(name: String, type: String, address: String, chainId: Long, abi: String) {
+        blockchainEngine.deploySmartContract(name, type, address, chainId, abi)
+    }
+
+    suspend fun mintTokenizedAsset(category: String, name: String, valuation: Double, standard: String, contract: String, chainId: Long) {
+        blockchainEngine.mintTokenizedAsset(category, name, valuation, standard, contract, chainId)
+    }
+
+    suspend fun executeCrossChainTransfer(source: Long, dest: Long, symbol: String, amount: Double, bridge: String) {
+        blockchainEngine.executeCrossChainTransfer(source, dest, symbol, amount, bridge)
+    }
+
+    private val securityEngine = UniversalSecurityEngine(
+        dao = securityIntelligenceDao ?: object : SecurityIntelligenceDao {
+            override fun observeApiEndpoints() = flowOf(emptyList<ApiEndpointEntity>())
+            override suspend fun getApiEndpointsOnce() = emptyList<ApiEndpointEntity>()
+            override suspend fun upsertApiEndpoint(endpoint: ApiEndpointEntity) {}
+            override fun observeVulnerabilities() = flowOf(emptyList<SecurityVulnerabilityEntity>())
+            override suspend fun getVulnerabilitiesOnce() = emptyList<SecurityVulnerabilityEntity>()
+            override suspend fun upsertVulnerability(vulnerability: SecurityVulnerabilityEntity) {}
+            override fun observeContractScans() = flowOf(emptyList<ContractSecurityScanEntity>())
+            override suspend fun upsertContractScan(scan: ContractSecurityScanEntity) {}
+            override fun observeAuditReports() = flowOf(emptyList<SecurityAuditReportEntity>())
+            override suspend fun upsertAuditReport(report: SecurityAuditReportEntity) {}
+        }
+    )
+
+    val apiEndpointsFlow: Flow<List<ApiEndpointEntity>> = securityEngine.endpointsFlow
+    val securityVulnerabilitiesFlow: Flow<List<SecurityVulnerabilityEntity>> = securityEngine.vulnerabilitiesFlow
+    val contractSecurityScansFlow: Flow<List<ContractSecurityScanEntity>> = securityEngine.contractScansFlow
+    val securityAuditReportsFlow: Flow<List<SecurityAuditReportEntity>> = securityEngine.auditReportsFlow
+
+    suspend fun ensureSecuritySeeded() {
+        securityEngine.ensureSeeded()
+    }
+
+    suspend fun scanApiEndpoint(name: String, url: String, method: String) {
+        securityEngine.scanEndpoint(name, url, method)
+    }
+
+    suspend fun runSmartContractSecurityScan(contractName: String, toolName: String) {
+        securityEngine.runContractScan(contractName, toolName)
+    }
+
+    suspend fun resolveSecurityVulnerability(vulnId: String) {
+        securityEngine.resolveVulnerability(vulnId)
     }
 }
 

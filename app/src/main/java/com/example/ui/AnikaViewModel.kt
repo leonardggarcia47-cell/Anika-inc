@@ -40,6 +40,10 @@ import com.example.musev8.academy.AcademyTab
 import com.example.nexus.UniversalConnectUiState
 import com.example.nexus.MovieStudioUiState
 import com.example.nexus.MovieStudioTab
+import com.example.nexus.BlockchainCommandUiState
+import com.example.nexus.BlockchainTab
+import com.example.nexus.SecurityIntelligenceUiState
+import com.example.nexus.SecurityTab
 import com.example.nexus.UniversalConnectTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -525,6 +529,10 @@ class AnikaViewModel(
 
     private val _universalConnectMeta = MutableStateFlow(UniversalConnectUiState())
     private val _movieStudioMeta = MutableStateFlow(MovieStudioUiState())
+    private val _blockchainMeta = MutableStateFlow(BlockchainCommandUiState())
+    private val _securityMeta = MutableStateFlow(SecurityIntelligenceUiState())
+    val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
+    val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
     val universalConnectV5State: StateFlow<UniversalConnectUiState> = _universalConnectMeta.asStateFlow()
 
@@ -1478,6 +1486,8 @@ class AnikaViewModel(
             repository.ensureAcademySeeded()
             repository.ensureUniversalConnectSeeded()
             repository.ensureMovieStudioSeeded()
+            repository.ensureBlockchainSeeded()
+            repository.ensureSecuritySeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1487,6 +1497,51 @@ class AnikaViewModel(
         viewModelScope.launch {
             repository.movieProjectsFlow.collect { list ->
                 _movieStudioMeta.update { it.copy(projects = list, selectedProjectId = it.selectedProjectId ?: list.firstOrNull()?.id) }
+            }
+        }
+        viewModelScope.launch {
+            repository.blockchainNetworksFlow.collect { list ->
+                _blockchainMeta.update { it.copy(networks = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.apiEndpointsFlow.collect { list ->
+                _securityMeta.update { it.copy(endpoints = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.securityVulnerabilitiesFlow.collect { list ->
+                _securityMeta.update { it.copy(vulnerabilities = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.contractSecurityScansFlow.collect { list ->
+                _securityMeta.update { it.copy(contractScans = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.securityAuditReportsFlow.collect { list ->
+                _securityMeta.update { it.copy(auditReports = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.tokenizedAssetsFlow.collect { list ->
+                _blockchainMeta.update { it.copy(tokenizedAssets = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.smartContractsFlow.collect { list ->
+                _blockchainMeta.update { it.copy(smartContracts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.crossChainTransfersFlow.collect { list ->
+                _blockchainMeta.update { it.copy(crossChainTransfers = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.blockchainSecurityAlertsFlow.collect { list ->
+                _blockchainMeta.update { it.copy(securityAlerts = list) }
             }
         }
         viewModelScope.launch {
@@ -7915,6 +7970,101 @@ class AnikaViewModel(
     fun clearMovieStudioMessages() {
         _movieStudioMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
     }
+
+        fun selectBlockchainTab(tab: BlockchainTab) {
+        _blockchainMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun registerBlockchainNetwork(name: String, chainId: Long, rpcUrl: String, currency: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.registerBlockchainNetwork(name, chainId, rpcUrl, currency)
+                _blockchainMeta.update { it.copy(lastBannerMessage = "Successfully registered network '$name' (Chain ID $chainId)") }
+            }.onFailure { err ->
+                _blockchainMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun deploySmartContract(name: String, type: String, address: String, chainId: Long, abi: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.deploySmartContract(name, type, address, chainId, abi)
+                _blockchainMeta.update { it.copy(lastBannerMessage = "Successfully deployed/registered smart contract '$name'") }
+            }.onFailure { err ->
+                _blockchainMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun mintTokenizedAsset(category: String, name: String, valuation: Double, standard: String, contract: String, chainId: Long) {
+        viewModelScope.launch {
+            runCatching {
+                repository.mintTokenizedAsset(category, name, valuation, standard, contract, chainId)
+                _blockchainMeta.update { it.copy(lastBannerMessage = "Successfully tokenized RWA asset '$name' ($standard)") }
+            }.onFailure { err ->
+                _blockchainMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun executeCrossChainTransfer(source: Long, dest: Long, symbol: String, amount: Double, bridge: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.executeCrossChainTransfer(source, dest, symbol, amount, bridge)
+                _blockchainMeta.update { it.copy(lastBannerMessage = "Executed cross-chain transfer of $amount $symbol via $bridge") }
+            }.onFailure { err ->
+                _blockchainMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun clearBlockchainMessages() {
+        _blockchainMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
+
+        fun selectSecurityTab(tab: SecurityTab) {
+        _securityMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun scanApiEndpoint(name: String, url: String, method: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.scanApiEndpoint(name, url, method)
+                _securityMeta.update { it.copy(lastBannerMessage = "Successfully scanned API endpoint '$name'") }
+            }.onFailure { err ->
+                _securityMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun runSmartContractSecurityScan(contractName: String, toolName: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.runSmartContractSecurityScan(contractName, toolName)
+                _securityMeta.update { it.copy(lastBannerMessage = "Completed $toolName static analysis/fuzzing for ") }
+            }.onFailure { err ->
+                _securityMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun resolveSecurityVulnerability(vulnId: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.resolveSecurityVulnerability(vulnId)
+                _securityMeta.update { it.copy(lastBannerMessage = "Successfully verified and resolved security vulnerability record") }
+            }.onFailure { err ->
+                _securityMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+            }
+        }
+    }
+
+    fun clearSecurityMessages() {
+        _securityMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
 
     class Factory(
         private val repository: AnikaRepository,

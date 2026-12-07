@@ -55,6 +55,17 @@ import com.example.data.model.ShotBreakdownEntity
 import com.example.data.model.SoundPlanEntity
 import com.example.data.model.ProductionJobEntity
 import com.example.data.local.MovieStudioDao
+import com.example.data.local.BlockchainDao
+import com.example.data.local.SecurityIntelligenceDao
+import com.example.data.model.ApiEndpointEntity
+import com.example.data.model.SecurityVulnerabilityEntity
+import com.example.data.model.ContractSecurityScanEntity
+import com.example.data.model.SecurityAuditReportEntity
+import com.example.data.model.BlockchainNetworkEntity
+import com.example.data.model.TokenizedAssetEntity
+import com.example.data.model.SmartContractEntity
+import com.example.data.model.CrossChainTransferEntity
+import com.example.data.model.BlockchainSecurityAlertEntity
 
 @Database(
     entities = [
@@ -103,8 +114,17 @@ import com.example.data.local.MovieStudioDao
         ShotBreakdownEntity::class,
         SoundPlanEntity::class,
         ProductionJobEntity::class,
+        BlockchainNetworkEntity::class,
+        TokenizedAssetEntity::class,
+        SmartContractEntity::class,
+        CrossChainTransferEntity::class,
+        BlockchainSecurityAlertEntity::class,
+        ApiEndpointEntity::class,
+        SecurityVulnerabilityEntity::class,
+        ContractSecurityScanEntity::class,
+        SecurityAuditReportEntity::class,
     ],
-    version = 16,
+    version = 18,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -123,6 +143,8 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun museAcademyDao(): MuseAcademyV8Dao
     abstract fun universalConnectDao(): UniversalConnectDao
     abstract fun movieStudioDao(): MovieStudioDao
+    abstract fun blockchainDao(): BlockchainDao
+    abstract fun securityIntelligenceDao(): SecurityIntelligenceDao
 
     companion object {
         @Volatile
@@ -988,6 +1010,152 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `blockchain_networks` (
+                        `id` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `networkName` TEXT NOT NULL,
+                        `rpcEndpointUrl` TEXT NOT NULL,
+                        `nativeCurrency` TEXT NOT NULL,
+                        `isPrimary` INTEGER NOT NULL,
+                        `healthStatus` TEXT NOT NULL,
+                        `lastBlockNumber` INTEGER NOT NULL,
+                        `lastLatencyMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tokenized_assets` (
+                        `id` TEXT NOT NULL,
+                        `assetCategory` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `ownerController` TEXT NOT NULL,
+                        `valuationUsd` REAL NOT NULL,
+                        `tokenStandard` TEXT NOT NULL,
+                        `contractAddress` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `documentationRef` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `smart_contracts` (
+                        `id` TEXT NOT NULL,
+                        `contractName` TEXT NOT NULL,
+                        `contractType` TEXT NOT NULL,
+                        `address` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `abiSummary` TEXT NOT NULL,
+                        `isVerified` INTEGER NOT NULL,
+                        `deploymentTimestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cross_chain_transfers` (
+                        `id` TEXT NOT NULL,
+                        `sourceChainId` INTEGER NOT NULL,
+                        `destChainId` INTEGER NOT NULL,
+                        `assetSymbol` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `bridgeProvider` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `txHash` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `blockchain_security_alerts` (
+                        `id` TEXT NOT NULL,
+                        `alertLevel` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `recommendation` TEXT NOT NULL,
+                        `resolved` INTEGER NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `api_endpoints` (
+                        `id` TEXT NOT NULL,
+                        `endpointName` TEXT NOT NULL,
+                        `method` TEXT NOT NULL,
+                        `url` TEXT NOT NULL,
+                        `authRequired` INTEGER NOT NULL,
+                        `rateLimitPerMin` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `lastScannedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `security_vulnerabilities` (
+                        `id` TEXT NOT NULL,
+                        `vulnerabilityTitle` TEXT NOT NULL,
+                        `severity` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `remediationProposal` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `detectedTimestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `contract_security_scans` (
+                        `id` TEXT NOT NULL,
+                        `contractName` TEXT NOT NULL,
+                        `toolName` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `findingsSummary` TEXT NOT NULL,
+                        `scanTimestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `security_audit_reports` (
+                        `id` TEXT NOT NULL,
+                        `reportTitle` TEXT NOT NULL,
+                        `auditorAgent` TEXT NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `evidenceHash` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -1011,6 +1179,8 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_13_14,
                         MIGRATION_14_15,
                         MIGRATION_15_16,
+                        MIGRATION_16_17,
+                        MIGRATION_17_18,
                     )
                     .build()
                     .also { INSTANCE = it }
