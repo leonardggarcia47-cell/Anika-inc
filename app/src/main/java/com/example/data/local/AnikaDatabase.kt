@@ -89,6 +89,13 @@ import com.example.data.model.NftAuditOperationEntity
 import com.example.data.model.NftServiceAccountDelegationEntity
 import com.example.data.model.NftMarketplaceListingEntity
 import com.example.data.model.NftAgentRepoWorkflowEntity
+import com.example.data.local.CoinbaseControlDao
+import com.example.data.model.CbAccountOrderPreviewEntity
+import com.example.data.model.CbBaseAssetLinkEntity
+import com.example.data.model.CbPaymentInvoiceEntity
+import com.example.data.model.CbAgentKitSecurityPolicyEntity
+import com.example.data.model.CbAllowedDestinationEntity
+import com.example.data.model.CbControlAuditEventEntity
 
 @Database(
     entities = [
@@ -166,8 +173,14 @@ import com.example.data.model.NftAgentRepoWorkflowEntity
         NftServiceAccountDelegationEntity::class,
         NftMarketplaceListingEntity::class,
         NftAgentRepoWorkflowEntity::class,
+        CbAccountOrderPreviewEntity::class,
+        CbBaseAssetLinkEntity::class,
+        CbPaymentInvoiceEntity::class,
+        CbAgentKitSecurityPolicyEntity::class,
+        CbAllowedDestinationEntity::class,
+        CbControlAuditEventEntity::class,
     ],
-    version = 23,
+    version = 24,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -191,6 +204,7 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun ipValuationDao(): IpValuationDao
     abstract fun musicAssetDao(): MusicAssetDao
     abstract fun nftAgentDao(): NftAgentDao
+    abstract fun coinbaseControlDao(): CoinbaseControlDao
 
     companion object {
         @Volatile
@@ -1605,6 +1619,112 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cb_account_orders` (
+                        `id` TEXT NOT NULL,
+                        `orderType` TEXT NOT NULL,
+                        `productPair` TEXT NOT NULL,
+                        `side` TEXT NOT NULL,
+                        `amountLabel` TEXT NOT NULL,
+                        `estimatedUsdValue` REAL NOT NULL,
+                        `quotePriceUsd` REAL NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `authBoundaryNote` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cb_base_asset_links` (
+                        `id` TEXT NOT NULL,
+                        `assetSymbol` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `standard` TEXT NOT NULL,
+                        `contractAddress` TEXT NOT NULL,
+                        `ownerAddress` TEXT NOT NULL,
+                        `balanceLabel` TEXT NOT NULL,
+                        `linkedDivision` TEXT NOT NULL,
+                        `linkedProjectOrIpTitle` TEXT NOT NULL,
+                        `verificationStatus` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cb_payment_invoices` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `assetSymbol` TEXT NOT NULL,
+                        `amountDecimal` TEXT NOT NULL,
+                        `estimatedUsd` REAL NOT NULL,
+                        `recipientAddress` TEXT NOT NULL,
+                        `contractAddress` TEXT,
+                        `eip681Uri` TEXT NOT NULL,
+                        `calldataHex` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `txHash` TEXT,
+                        `verifiedBlockNumber` INTEGER,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cb_agentkit_policies` (
+                        `id` TEXT NOT NULL,
+                        `maxTxUsd` REAL NOT NULL,
+                        `dailySpendLimitUsd` REAL NOT NULL,
+                        `spentTodayUsd` REAL NOT NULL,
+                        `requireHumanApproval` INTEGER NOT NULL,
+                        `enforceAllowlist` INTEGER NOT NULL,
+                        `separateAccountAndWalletAuth` INTEGER NOT NULL,
+                        `zeroPrivateKeysStored` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cb_allowed_destinations` (
+                        `id` TEXT NOT NULL,
+                        `address` TEXT NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `isAllowed` INTEGER NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cb_control_audit_events` (
+                        `id` TEXT NOT NULL,
+                        `sourceLayer` TEXT NOT NULL,
+                        `actionType` TEXT NOT NULL,
+                        `targetOrPair` TEXT NOT NULL,
+                        `amountOrValue` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `detailSummary` TEXT NOT NULL,
+                        `txOrOrderRef` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -1635,6 +1755,7 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_20_21,
                         MIGRATION_21_22,
                         MIGRATION_22_23,
+                        MIGRATION_23_24,
                     )
                     .build()
                     .also { INSTANCE = it }

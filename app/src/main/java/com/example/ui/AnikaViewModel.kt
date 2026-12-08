@@ -1711,59 +1711,6 @@ class AnikaViewModel(
             }
         }
         viewModelScope.launch {
-            repository.cbAccountOrdersFlow.collect { list ->
-                _coinbaseControlMeta.update { it.copy(accountOrders = list) }
-            }
-        }
-        viewModelScope.launch {
-            repository.cbBaseAssetLinksFlow.collect { list ->
-                _coinbaseControlMeta.update { it.copy(baseAssetLinks = list) }
-            }
-        }
-        viewModelScope.launch {
-            repository.cbPaymentInvoicesFlow.collect { list ->
-                _coinbaseControlMeta.update { it.copy(paymentInvoices = list) }
-            }
-        }
-        viewModelScope.launch {
-            repository.cbSecurityPolicyFlow.collect { policy ->
-                _coinbaseControlMeta.update { it.copy(securityPolicy = policy) }
-            }
-        }
-        viewModelScope.launch {
-            repository.cbAllowedDestinationsFlow.collect { list ->
-                _coinbaseControlMeta.update { it.copy(allowedDestinations = list) }
-            }
-        }
-        viewModelScope.launch {
-            repository.cbAuditEventsFlow.collect { list ->
-                _coinbaseControlMeta.update { it.copy(auditEvents = list) }
-            }
-        }
-        viewModelScope.launch {
-            _walletState.collect { ws ->
-                _coinbaseControlMeta.update {
-                    it.copy(
-                        connectedWalletAddress = ws.linkedAddress,
-                        connectedWalletChainId = ws.networkId,
-                        isWalletInstalled = ws.isCoinbaseWalletInstalled,
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
-            _nftAgentMeta.collect { nft ->
-                _coinbaseControlMeta.update {
-                    it.copy(
-                        nftConnectors = nft.builderConnectors,
-                        marketplaceConnectors = nft.marketplaceConnectors,
-                        marketplaceListings = nft.marketplaceListings,
-                        nftAuditCount = nft.auditOperations.size,
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
             repository.securityVulnerabilitiesFlow.collect { list ->
                 _securityMeta.update { it.copy(vulnerabilities = list) }
             }
