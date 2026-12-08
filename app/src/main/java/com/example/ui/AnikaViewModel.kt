@@ -46,6 +46,11 @@ import com.example.nexus.SecurityIntelligenceUiState
 import com.example.nexus.SecurityTab
 import com.example.nexus.IpValuationUiState
 import com.example.nexus.IpValuationTab
+import com.example.nexus.MusicAssetRegistryUiState
+import com.example.nexus.MusicRegistryTab
+import com.example.nexus.NftAgentSuiteUiState
+import com.example.nexus.NftImageGenStatus
+import com.example.nexus.NftSuiteTab
 import com.example.nexus.UniversalConnectTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -118,6 +123,7 @@ import com.example.data.model.VisualWorldsUiState
 import com.example.data.model.WorldMediaType
 import com.example.data.model.FacebookConnectionStatus
 import com.example.data.model.FacebookConnectionTarget
+import com.example.data.model.MusicAssetEntity
 import com.example.data.model.MusePartnershipPacket
 import com.example.data.model.SocialFollowerDashboardState
 import com.example.data.model.SocialPostingQueueItem
@@ -535,6 +541,10 @@ class AnikaViewModel(
     private val _securityMeta = MutableStateFlow(SecurityIntelligenceUiState())
     private val _ipValuationMeta = MutableStateFlow(IpValuationUiState())
     val ipValuationState: StateFlow<IpValuationUiState> = _ipValuationMeta.asStateFlow()
+    private val _musicRegistryMeta = MutableStateFlow(MusicAssetRegistryUiState())
+    val musicRegistryState: StateFlow<MusicAssetRegistryUiState> = _musicRegistryMeta.asStateFlow()
+    private val _nftAgentMeta = MutableStateFlow(NftAgentSuiteUiState())
+    val nftAgentState: StateFlow<NftAgentSuiteUiState> = _nftAgentMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1493,6 +1503,8 @@ class AnikaViewModel(
             repository.ensureBlockchainSeeded()
             repository.ensureSecuritySeeded()
             repository.ensureIpValuationSeeded()
+            repository.ensureMusicAssetRegistrySeeded()
+            repository.ensureNftAgentSuiteSeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1542,6 +1554,101 @@ class AnikaViewModel(
         viewModelScope.launch {
             repository.ipValuationReportsFlow.collect { list ->
                 _ipValuationMeta.update { it.copy(valuationReports = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicAssetsFlow.collect { list ->
+                _musicRegistryMeta.update {
+                    it.copy(
+                        musicAssets = list,
+                        selectedAssetId = it.selectedAssetId ?: list.firstOrNull()?.id,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicArrangementsFlow.collect { list ->
+                _musicRegistryMeta.update { it.copy(arrangements = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicContributorCreditsFlow.collect { list ->
+                _musicRegistryMeta.update { it.copy(contributorCredits = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicRevisionsFlow.collect { list ->
+                _musicRegistryMeta.update { it.copy(revisions = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicRoyaltiesFlow.collect { list ->
+                _musicRegistryMeta.update { it.copy(royalties = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftCollectionsFlow.collect { list ->
+                _nftAgentMeta.update {
+                    it.copy(
+                        collections = list,
+                        selectedCollectionId = it.selectedCollectionId ?: list.firstOrNull()?.id,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftDraftAssetsFlow.collect { list ->
+                _nftAgentMeta.update {
+                    it.copy(
+                        draftAssets = list,
+                        selectedDraftId = it.selectedDraftId ?: list.firstOrNull()?.id,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftGitHubPoliciesFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(gitHubRepoPolicies = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftMarketplaceConnectorsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(marketplaceConnectors = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftBuilderConnectorsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(builderConnectors = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftAuditOperationsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(auditOperations = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftServiceDelegationsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(serviceDelegations = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftMarketplaceListingsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(marketplaceListings = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nftAgentRepoWorkflowsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(agentRepoWorkflows = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicAssetsFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(musicRegistryAssets = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.musicRoyaltiesFlow.collect { list ->
+                _nftAgentMeta.update { it.copy(musicRoyalties = list) }
             }
         }
         viewModelScope.launch {
@@ -8197,6 +8304,723 @@ class AnikaViewModel(
 
     fun clearIpValuationMessages() {
         _ipValuationMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
+    // ============================================================================================
+    // ANIKA INC — Music Asset Registry
+    // ============================================================================================
+
+    fun selectMusicRegistryTab(tab: MusicRegistryTab) {
+        _musicRegistryMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun selectMusicAsset(assetId: String) {
+        _musicRegistryMeta.update { it.copy(selectedAssetId = assetId, exportedJsonPreview = null) }
+    }
+
+    fun attachMusicAudioMaster(assetId: String, uri: Uri, format: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.attachMusicAudioMaster(assetId, uri.toString(), format)
+            }.fold(
+                onSuccess = {
+                    _musicRegistryMeta.update {
+                        it.copy(lastBannerMessage = "Attached $format audio master reference and updated SHA-256 provenance.")
+                    }
+                },
+                onFailure = { err ->
+                    _musicRegistryMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun updateMusicAssetMetadata(
+        assetId: String,
+        releaseType: String,
+        bpm: Int,
+        musicalKey: String,
+        isrcCode: String,
+        upcCode: String,
+        publishingIdentifier: String,
+        coverArtUrl: String,
+        musicVideoUrl: String,
+        compositionOwnership: String,
+        masterRecordingOwnership: String,
+        blockchainRef: String?,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.updateMusicAssetMetadata(
+                    assetId = assetId,
+                    releaseType = releaseType,
+                    bpm = bpm,
+                    musicalKey = musicalKey,
+                    isrcCode = isrcCode,
+                    upcCode = upcCode,
+                    publishingIdentifier = publishingIdentifier,
+                    coverArtUrl = coverArtUrl,
+                    musicVideoUrl = musicVideoUrl,
+                    compositionOwnership = compositionOwnership,
+                    masterRecordingOwnership = masterRecordingOwnership,
+                    blockchainRef = blockchainRef,
+                )
+            }.fold(
+                onSuccess = {
+                    _musicRegistryMeta.update {
+                        it.copy(lastBannerMessage = "Saved music metadata and logged revision entry.")
+                    }
+                },
+                onFailure = { err ->
+                    _musicRegistryMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun addMusicAlternateArrangement(
+        assetId: String,
+        title: String,
+        performers: String,
+        lyricsText: String,
+        productionNotes: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.addMusicAlternateArrangement(assetId, title, performers, lyricsText, productionNotes)
+            }.fold(
+                onSuccess = { arr ->
+                    _musicRegistryMeta.update {
+                        it.copy(lastBannerMessage = "Stored separate arrangement '${arr.arrangementTitle}' (original preserved).")
+                    }
+                },
+                onFailure = { err ->
+                    _musicRegistryMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun recordMusicRoyaltyEntry(
+        assetId: String,
+        recipientName: String,
+        revenueSource: String,
+        amountUsd: Double,
+        txReference: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.recordMusicRoyaltyEntry(assetId, recipientName, revenueSource, amountUsd, txReference)
+            }.fold(
+                onSuccess = {
+                    _musicRegistryMeta.update {
+                        it.copy(lastBannerMessage = "Recorded local royalty entry (pending settlement verification).")
+                    }
+                },
+                onFailure = { err ->
+                    _musicRegistryMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun exportMusicAssetJson(assetId: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.buildMusicAssetExportJson(assetId)
+            }.fold(
+                onSuccess = { json ->
+                    _musicRegistryMeta.update {
+                        it.copy(
+                            exportedJsonPreview = json,
+                            lastBannerMessage = "Generated exportable JSON metadata specification.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _musicRegistryMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun stageMusicAssetInIpValuation(
+        trackTitle: String,
+        owner: String,
+        regId: String,
+        ownerValueUsd: Double,
+        askingUsd: Double,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.registerIpAsset(
+                    name = trackTitle,
+                    owner = owner,
+                    category = "MUSIC",
+                    regId = regId,
+                    valueUsd = ownerValueUsd,
+                    askingUsd = askingUsd,
+                )
+            }.fold(
+                onSuccess = {
+                    _musicRegistryMeta.update {
+                        it.copy(lastBannerMessage = "Staged '$trackTitle' in Room IP Valuation registry.")
+                    }
+                },
+                onFailure = { err ->
+                    _musicRegistryMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun clearMusicRegistryMessages() {
+        _musicRegistryMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
+    // ============================================================================================
+    // ANIKA AI NFT Agent Suite (6 Modules)
+    // ============================================================================================
+
+    fun selectNftSuiteTab(tab: NftSuiteTab) {
+        _nftAgentMeta.update { it.copy(activeTab = tab) }
+    }
+
+    fun selectNftCollection(collectionId: String) {
+        _nftAgentMeta.update { it.copy(selectedCollectionId = collectionId) }
+    }
+
+    fun selectNftDraft(draftId: String) {
+        _nftAgentMeta.update { it.copy(selectedDraftId = draftId) }
+    }
+
+    fun createNftCollection(
+        name: String,
+        symbol: String,
+        description: String,
+        chainName: String,
+        chainId: Long,
+        royaltyBps: Int,
+        standard: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.createNftCollection(name, symbol, description, chainName, chainId, royaltyBps, standard)
+            }.fold(
+                onSuccess = { col ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            selectedCollectionId = col.id,
+                            lastBannerMessage = "Created draft collection '${col.name}' on ${col.chainName} (${col.chainId}). Contract not deployed yet.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun createNftDraftAsset(
+        collectionId: String,
+        name: String,
+        artPrompt: String,
+        creatorAttribution: String,
+        ownerAttribution: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.createNftDraftAsset(collectionId, name, artPrompt, creatorAttribution, ownerAttribution)
+            }.fold(
+                onSuccess = { draft ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            selectedDraftId = draft.id,
+                            lastBannerMessage = "Created NFT draft '${draft.name}'. Generate artwork & metadata next.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun generateNftArtwork(context: Context, draftId: String, promptOverride: String) {
+        viewModelScope.launch {
+            _nftAgentMeta.update {
+                it.copy(
+                    imageGenStatus = NftImageGenStatus.Generating(
+                        draftId = draftId,
+                        modelId = "gemini-nano-banana-2.1",
+                    ),
+                    lastErrorMessage = null,
+                    lastBannerMessage = null,
+                )
+            }
+            val result = repository.generateNftArtworkForDraft(context, draftId, promptOverride)
+            result.fold(
+                onSuccess = { updated ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            imageGenStatus = NftImageGenStatus.Success(
+                                draftId = draftId,
+                                localPath = updated.imageLocalPath,
+                                modelId = updated.imageModelUsed,
+                            ),
+                            lastBannerMessage = "Generated artwork via ${updated.imageModelUsed} (SHA-256 ${updated.provenanceSha256.take(10)}…).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Artwork generation failed."
+                    _nftAgentMeta.update {
+                        it.copy(
+                            imageGenStatus = NftImageGenStatus.Error(draftId = draftId, message = msg),
+                            lastErrorMessage = msg,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun generateNftMetadata(draftId: String, conceptOverride: String) {
+        viewModelScope.launch {
+            _nftAgentMeta.update {
+                it.copy(
+                    isGeneratingMetadata = true,
+                    lastErrorMessage = null,
+                    lastBannerMessage = null,
+                )
+            }
+            val result = repository.generateNftMetadataForDraft(draftId, conceptOverride)
+            result.fold(
+                onSuccess = { updated ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isGeneratingMetadata = false,
+                            lastBannerMessage = "Generated ERC-721 traits & metadata JSON for '${updated.name}'.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isGeneratingMetadata = false,
+                            lastErrorMessage = err.localizedMessage ?: "Metadata generation failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun addOrUpdateNftGitHubPolicy(
+        owner: String,
+        repo: String,
+        defaultBranch: String,
+        installationId: String,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.upsertNftGitHubPolicy(owner, repo, defaultBranch, installationId, isAllowlisted = true)
+            }.fold(
+                onSuccess = { policy ->
+                    _nftAgentMeta.update {
+                        it.copy(lastBannerMessage = "Allowlisted GitHub App repo '${policy.owner}/${policy.repo}'.")
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun toggleNftGitHubAllowlist(policyId: String) {
+        viewModelScope.launch {
+            repository.toggleNftGitHubAllowlist(policyId)
+        }
+    }
+
+    fun dispatchNftGitHubPrJob(
+        draftId: String,
+        owner: String,
+        repo: String,
+        installationTokenOptional: String?,
+    ) {
+        viewModelScope.launch {
+            _nftAgentMeta.update {
+                it.copy(
+                    isRunningGitHubJob = true,
+                    lastErrorMessage = null,
+                    lastBannerMessage = null,
+                )
+            }
+            val res = repository.prepareOrExecuteNftGitHubPr(draftId, owner, repo, installationTokenOptional)
+            res.fold(
+                onSuccess = { outcome ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isRunningGitHubJob = false,
+                            lastPreparedPrPayload = outcome.stagedPayloadPreview,
+                            lastBannerMessage = outcome.detailMessage,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isRunningGitHubJob = false,
+                            lastErrorMessage = err.localizedMessage ?: "GitHub App PR dispatch blocked or failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun runNftMarketplaceDiscovery(
+        providerKey: String,
+        slugOrQuery: String,
+        optionalApiKey: String?,
+    ) {
+        viewModelScope.launch {
+            _nftAgentMeta.update {
+                it.copy(
+                    isRunningMarketplaceDiscovery = true,
+                    lastErrorMessage = null,
+                    lastBannerMessage = null,
+                )
+            }
+            val res = repository.runNftMarketplaceDiscovery(providerKey, slugOrQuery, optionalApiKey)
+            res.fold(
+                onSuccess = { connector ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isRunningMarketplaceDiscovery = false,
+                            lastBannerMessage = "${connector.displayName}: ${connector.lastDiscoverySummary}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isRunningMarketplaceDiscovery = false,
+                            lastErrorMessage = err.localizedMessage,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun toggleNftBuilderConnector(connectorId: String) {
+        viewModelScope.launch {
+            repository.toggleNftBuilderConnector(connectorId)
+        }
+    }
+
+    fun prepareNftMintTransaction(
+        draftId: String,
+        contractAddress: String,
+        recipientAddress: String,
+        mintPriceEth: String,
+        chainId: Long,
+    ) {
+        viewModelScope.launch {
+            val res = repository.prepareNftMintTransaction(
+                draftId = draftId,
+                contractAddress = contractAddress,
+                recipientAddress = recipientAddress,
+                mintPriceEth = mintPriceEth,
+                chainId = chainId,
+            )
+            res.fold(
+                onSuccess = { updated ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            lastBannerMessage = "Unsigned mint tx prepared for ${updated.preparedTxTo?.take(10)}… (Chain ${updated.preparedChainId}). Ready for Coinbase Wallet signature.",
+                            lastErrorMessage = null,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(lastErrorMessage = err.localizedMessage ?: "Invalid mint transaction parameters.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun sendPreparedMintToCoinbaseWallet(draftId: String) {
+        val draft = _nftAgentMeta.value.draftAssets.firstOrNull { it.id == draftId }
+        if (draft == null || draft.preparedTxTo.isNullOrBlank() || draft.preparedTxDataHex.isNullOrBlank()) {
+            _nftAgentMeta.update {
+                it.copy(lastErrorMessage = "Prepare an unsigned mint transaction first before requesting a wallet signature.")
+            }
+            return
+        }
+        val client = walletClient
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            val msg = "Coinbase Wallet (org.toshi) is not installed on this device. Install Coinbase Wallet or export the unsigned calldata to sign externally; private keys are never stored in ANIKA."
+            viewModelScope.launch {
+                repository.recordNftWalletMintResult(draftId, txHashOrNull = null, errorOrNull = msg)
+            }
+            _nftAgentMeta.update { it.copy(lastErrorMessage = msg) }
+            return
+        }
+        val fromAddr = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        client.sendTransaction(
+            fromAddress = fromAddr,
+            toAddress = draft.preparedTxTo,
+            valueWeiHex = draft.preparedTxValueWeiHex ?: "0x0",
+            dataHex = draft.preparedTxDataHex,
+            chainId = draft.preparedChainId,
+        ) { result ->
+            viewModelScope.launch {
+                result.fold(
+                    onSuccess = { txHash ->
+                        repository.recordNftWalletMintResult(draftId, txHashOrNull = txHash, errorOrNull = null)
+                        _nftAgentMeta.update {
+                            it.copy(
+                                lastBannerMessage = "Coinbase Wallet signed & submitted mint transaction: $txHash",
+                                lastErrorMessage = null,
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        val msg = err.localizedMessage ?: "Coinbase Wallet signing failed or cancelled."
+                        repository.recordNftWalletMintResult(draftId, txHashOrNull = null, errorOrNull = msg)
+                        _nftAgentMeta.update { it.copy(lastErrorMessage = msg) }
+                    },
+                )
+            }
+        }
+    }
+
+    fun clearNftSuiteMessages() {
+        _nftAgentMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
+    }
+
+    fun createTypedNftDraftAsset(
+        collectionId: String,
+        name: String,
+        mediaType: String,
+        tokenStandard: String,
+        tokenIdOrSupply: String,
+        artPrompt: String,
+        creatorAttribution: String,
+        ownerAttribution: String,
+    ) {
+        viewModelScope.launch {
+            repository.createTypedNftDraftAsset(
+                collectionId, name, mediaType, tokenStandard, tokenIdOrSupply, artPrompt, creatorAttribution, ownerAttribution,
+            ).fold(
+                onSuccess = { draft ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            selectedDraftId = draft.id,
+                            lastBannerMessage = "Created ${draft.assetMediaType} (${draft.tokenStandard}) draft '${draft.name}'.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun convertMusicAssetToNftDraft(
+        musicAsset: MusicAssetEntity,
+        collectionId: String,
+        tokenStandard: String,
+        supplyCount: String,
+    ) {
+        viewModelScope.launch {
+            val royalties = _nftAgentMeta.value.musicRoyalties
+            repository.convertMusicAssetToNftDraft(
+                musicAsset = musicAsset,
+                collectionId = collectionId,
+                tokenStandard = tokenStandard,
+                supplyCount = supplyCount,
+                royalties = royalties,
+            ).fold(
+                onSuccess = { draft ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            selectedDraftId = draft.id,
+                            activeTab = NftSuiteTab.STUDIO,
+                            lastBannerMessage = "Converted '${musicAsset.trackTitle}' into ${draft.tokenStandard} Music NFT draft.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun toggleNftServiceDelegation(delegationId: String) {
+        viewModelScope.launch {
+            repository.toggleNftServiceDelegation(delegationId).fold(
+                onSuccess = { del ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            lastBannerMessage = "Service delegation '${del.agentName}' is now ${if (del.isDelegationActive) "ACTIVE" else "PAUSED"}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun stageMultiMarketplaceListings(
+        draftId: String,
+        marketplaceKeys: List<String>,
+        listPriceEth: String,
+        royaltyBps: Int,
+    ) {
+        viewModelScope.launch {
+            repository.stageMultiMarketplaceListings(draftId, marketplaceKeys, listPriceEth, royaltyBps).fold(
+                onSuccess = { list ->
+                    _nftAgentMeta.update {
+                        it.copy(lastBannerMessage = "Staged ${list.size} multi-marketplace listing manifests across ${marketplaceKeys.joinToString()}.")
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun runAgentGitHubWorkflow(
+        assignedAgent: String,
+        owner: String,
+        repo: String,
+        workflowType: String,
+        objective: String,
+        installationTokenOptional: String?,
+    ) {
+        viewModelScope.launch {
+            _nftAgentMeta.update { it.copy(isRunningGitHubJob = true, lastErrorMessage = null) }
+            repository.runAgentGitHubWorkflow(
+                assignedAgent, owner, repo, workflowType, objective, installationTokenOptional,
+            ).fold(
+                onSuccess = { wf ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isRunningGitHubJob = false,
+                            lastPreparedPrPayload = wf.generatedCodeOrPlan,
+                            lastBannerMessage = "Agent '$assignedAgent' produced ${wf.generatedFilePath} (${wf.executionStatus}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isRunningGitHubJob = false,
+                            lastErrorMessage = err.localizedMessage,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun prepareNftTransferTransaction(
+        draftId: String,
+        contractAddress: String,
+        fromAddress: String,
+        toAddress: String,
+        tokenId: Long,
+        standard: String,
+        amount: Long,
+        chainId: Long,
+    ) {
+        viewModelScope.launch {
+            repository.prepareNftTransferTransaction(
+                draftId, contractAddress, fromAddress, toAddress, tokenId, standard, amount, chainId,
+            ).fold(
+                onSuccess = { updated ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            lastBannerMessage = "Unsigned safeTransferFrom tx prepared (${updated.tokenStandard}). Authorize signature in Coinbase Wallet.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun verifyNftTransactionOnBase(txHash: String, draftIdOptional: String?) {
+        viewModelScope.launch {
+            _nftAgentMeta.update { it.copy(isVerifyingOnchain = true, lastErrorMessage = null) }
+            repository.verifyNftTransactionOnBase(txHash, draftIdOptional).fold(
+                onSuccess = { res ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isVerifyingOnchain = false,
+                            verifiedTxResult = res,
+                            lastBannerMessage = "Base RPC tx verification: ${res.statusLabel} (Block=${res.blockNumber ?: "pending"}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isVerifyingOnchain = false,
+                            lastErrorMessage = err.localizedMessage,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun refreshNftWalletInventory(
+        ownerAddress: String,
+        contractAddressOptional: String?,
+        tokenId: String,
+        standard: String,
+    ) {
+        viewModelScope.launch {
+            _nftAgentMeta.update { it.copy(isVerifyingOnchain = true, lastErrorMessage = null) }
+            repository.fetchNftWalletInventory(ownerAddress, contractAddressOptional, tokenId, standard).fold(
+                onSuccess = { snap ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isVerifyingOnchain = false,
+                            walletTelemetry = snap.telemetry,
+                            verifiedTokenHolding = snap.holdingCheck,
+                            lastBannerMessage = "Base Wallet Inventory synced: ${snap.telemetry.ethBalanceFormatted} (nonce=${snap.telemetry.txCount}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nftAgentMeta.update {
+                        it.copy(
+                            isVerifyingOnchain = false,
+                            lastErrorMessage = err.localizedMessage,
+                        )
+                    }
+                },
+            )
+        }
     }
 
 

@@ -73,6 +73,22 @@ import com.example.data.model.TokenizedAssetEntity
 import com.example.data.model.SmartContractEntity
 import com.example.data.model.CrossChainTransferEntity
 import com.example.data.model.BlockchainSecurityAlertEntity
+import com.example.data.local.MusicAssetDao
+import com.example.data.model.MusicAssetEntity
+import com.example.data.model.MusicArrangementEntity
+import com.example.data.model.MusicContributorCreditEntity
+import com.example.data.model.MusicRevisionHistoryEntity
+import com.example.data.model.MusicRoyaltyRecordEntity
+import com.example.data.local.NftAgentDao
+import com.example.data.model.NftCollectionEntity
+import com.example.data.model.NftDraftAssetEntity
+import com.example.data.model.NftGitHubRepoPolicyEntity
+import com.example.data.model.NftMarketplaceConnectorEntity
+import com.example.data.model.NftBuilderConnectorEntity
+import com.example.data.model.NftAuditOperationEntity
+import com.example.data.model.NftServiceAccountDelegationEntity
+import com.example.data.model.NftMarketplaceListingEntity
+import com.example.data.model.NftAgentRepoWorkflowEntity
 
 @Database(
     entities = [
@@ -136,8 +152,22 @@ import com.example.data.model.BlockchainSecurityAlertEntity
         IpAppraiserEngagementEntity::class,
         MarketComparableTransactionEntity::class,
         IpValuationReportEntity::class,
+        MusicAssetEntity::class,
+        MusicArrangementEntity::class,
+        MusicContributorCreditEntity::class,
+        MusicRevisionHistoryEntity::class,
+        MusicRoyaltyRecordEntity::class,
+        NftCollectionEntity::class,
+        NftDraftAssetEntity::class,
+        NftGitHubRepoPolicyEntity::class,
+        NftMarketplaceConnectorEntity::class,
+        NftBuilderConnectorEntity::class,
+        NftAuditOperationEntity::class,
+        NftServiceAccountDelegationEntity::class,
+        NftMarketplaceListingEntity::class,
+        NftAgentRepoWorkflowEntity::class,
     ],
-    version = 20,
+    version = 23,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -159,6 +189,8 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun blockchainDao(): BlockchainDao
     abstract fun securityIntelligenceDao(): SecurityIntelligenceDao
     abstract fun ipValuationDao(): IpValuationDao
+    abstract fun musicAssetDao(): MusicAssetDao
+    abstract fun nftAgentDao(): NftAgentDao
 
     companion object {
         @Volatile
@@ -1290,6 +1322,289 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `music_assets` (
+                        `id` TEXT NOT NULL,
+                        `trackTitle` TEXT NOT NULL,
+                        `artistCredits` TEXT NOT NULL,
+                        `catalogOwner` TEXT NOT NULL,
+                        `organization` TEXT NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `genre` TEXT NOT NULL,
+                        `releaseType` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `bpm` INTEGER NOT NULL,
+                        `musicalKey` TEXT NOT NULL,
+                        `frequencyReferences` TEXT NOT NULL,
+                        `productionElements` TEXT NOT NULL,
+                        `productionDirection` TEXT NOT NULL,
+                        `ipClassification` TEXT NOT NULL,
+                        `compositionOwnership` TEXT NOT NULL,
+                        `masterRecordingOwnership` TEXT NOT NULL,
+                        `ownershipChainNote` TEXT NOT NULL,
+                        `isrcCode` TEXT NOT NULL,
+                        `upcCode` TEXT NOT NULL,
+                        `publishingIdentifier` TEXT NOT NULL,
+                        `coverArtUrl` TEXT NOT NULL,
+                        `musicVideoUrl` TEXT NOT NULL,
+                        `audioMasterUri` TEXT NOT NULL,
+                        `audioFormat` TEXT NOT NULL,
+                        `digitalProvenanceSha256` TEXT NOT NULL,
+                        `blockchainProvenanceRef` TEXT,
+                        `isBlockchainRecorded` INTEGER NOT NULL DEFAULT 0,
+                        `isCopyrightRegistered` INTEGER NOT NULL DEFAULT 0,
+                        `isValuationCertified` INTEGER NOT NULL DEFAULT 0,
+                        `technologyPositioningSummary` TEXT NOT NULL,
+                        `sourceTrackReference` TEXT NOT NULL,
+                        `integrationSummary` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `music_arrangements` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `arrangementTitle` TEXT NOT NULL,
+                        `arrangementType` TEXT NOT NULL,
+                        `isSourceOriginal` INTEGER NOT NULL,
+                        `performers` TEXT NOT NULL,
+                        `lyricsText` TEXT NOT NULL,
+                        `productionNotes` TEXT NOT NULL,
+                        `versionTag` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `music_contributor_credits` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `contributorName` TEXT NOT NULL,
+                        `roleTitle` TEXT NOT NULL,
+                        `vocalRegisterOrSpecialty` TEXT NOT NULL,
+                        `contributionScope` TEXT NOT NULL,
+                        `royaltySplitPercent` REAL NOT NULL,
+                        `creditStatus` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `music_revision_history` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `versionLabel` TEXT NOT NULL,
+                        `changeSummary` TEXT NOT NULL,
+                        `author` TEXT NOT NULL,
+                        `provenanceDigestSha256` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `music_royalty_records` (
+                        `id` TEXT NOT NULL,
+                        `assetId` TEXT NOT NULL,
+                        `recipientName` TEXT NOT NULL,
+                        `revenueSource` TEXT NOT NULL,
+                        `amountUsd` REAL NOT NULL,
+                        `payoutStatus` TEXT NOT NULL,
+                        `txReference` TEXT NOT NULL,
+                        `recordedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_collections` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `symbol` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `chainName` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `contractAddress` TEXT,
+                        `creatorAddress` TEXT NOT NULL,
+                        `royaltyBps` INTEGER NOT NULL,
+                        `standard` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_draft_assets` (
+                        `id` TEXT NOT NULL,
+                        `collectionId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `artPrompt` TEXT NOT NULL,
+                        `imageLocalPath` TEXT NOT NULL,
+                        `imageModelUsed` TEXT NOT NULL,
+                        `attributesJson` TEXT NOT NULL,
+                        `tokenMetadataJson` TEXT NOT NULL,
+                        `provenanceSha256` TEXT NOT NULL,
+                        `creatorAttribution` TEXT NOT NULL,
+                        `ownerAttribution` TEXT NOT NULL,
+                        `mintStatus` TEXT NOT NULL,
+                        `preparedTxTo` TEXT,
+                        `preparedTxDataHex` TEXT,
+                        `preparedTxValueWeiHex` TEXT,
+                        `preparedChainId` INTEGER NOT NULL,
+                        `signedTxHash` TEXT,
+                        `marketplacePublishStatus` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_github_repo_policies` (
+                        `id` TEXT NOT NULL,
+                        `owner` TEXT NOT NULL,
+                        `repo` TEXT NOT NULL,
+                        `defaultBranch` TEXT NOT NULL,
+                        `installationId` TEXT NOT NULL,
+                        `authMode` TEXT NOT NULL,
+                        `isAllowlisted` INTEGER NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_marketplace_connectors` (
+                        `id` TEXT NOT NULL,
+                        `providerKey` TEXT NOT NULL,
+                        `displayName` TEXT NOT NULL,
+                        `docsUrl` TEXT NOT NULL,
+                        `apiBaseUrl` TEXT NOT NULL,
+                        `supportedChainsCsv` TEXT NOT NULL,
+                        `adapterStatus` TEXT NOT NULL,
+                        `capabilitiesCsv` TEXT NOT NULL,
+                        `lastDiscoverySummary` TEXT NOT NULL,
+                        `lastCheckedEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_builder_connectors` (
+                        `id` TEXT NOT NULL,
+                        `connectorName` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `endpointOrPackage` TEXT NOT NULL,
+                        `authModel` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `isEnabled` INTEGER NOT NULL,
+                        `lastPingUtc` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_audit_operations` (
+                        `id` TEXT NOT NULL,
+                        `draftId` TEXT,
+                        `operationType` TEXT NOT NULL,
+                        `actorAgent` TEXT NOT NULL,
+                        `networkOrPlatform` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `txOrPrReference` TEXT NOT NULL,
+                        `detailSummary` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `nft_draft_assets` ADD COLUMN `assetMediaType` TEXT NOT NULL DEFAULT 'ARTWORK'")
+                db.execSQL("ALTER TABLE `nft_draft_assets` ADD COLUMN `tokenStandard` TEXT NOT NULL DEFAULT 'ERC-721'")
+                db.execSQL("ALTER TABLE `nft_draft_assets` ADD COLUMN `tokenIdOrSupply` TEXT NOT NULL DEFAULT '1'")
+                db.execSQL("ALTER TABLE `nft_draft_assets` ADD COLUMN `sourceMusicAssetId` TEXT")
+                db.execSQL("ALTER TABLE `nft_draft_assets` ADD COLUMN `onchainVerificationStatus` TEXT NOT NULL DEFAULT 'UNVERIFIED'")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_service_delegations` (
+                        `id` TEXT NOT NULL,
+                        `agentName` TEXT NOT NULL,
+                        `serviceAccountId` TEXT NOT NULL,
+                        `scopeCsv` TEXT NOT NULL,
+                        `requiresOperatorAuthorization` INTEGER NOT NULL,
+                        `isDelegationActive` INTEGER NOT NULL,
+                        `delegatedBy` TEXT NOT NULL,
+                        `lastExecutedSummary` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_marketplace_listings` (
+                        `id` TEXT NOT NULL,
+                        `draftId` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `marketplaceKey` TEXT NOT NULL,
+                        `tokenStandard` TEXT NOT NULL,
+                        `listPriceEth` TEXT NOT NULL,
+                        `currencySymbol` TEXT NOT NULL,
+                        `royaltyBps` INTEGER NOT NULL,
+                        `listingStatus` TEXT NOT NULL,
+                        `externalOrderOrUrl` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nft_agent_repo_workflows` (
+                        `id` TEXT NOT NULL,
+                        `assignedAgent` TEXT NOT NULL,
+                        `targetRepoFullName` TEXT NOT NULL,
+                        `workflowType` TEXT NOT NULL,
+                        `generatedFilePath` TEXT NOT NULL,
+                        `generatedCodeOrPlan` TEXT NOT NULL,
+                        `modelUsed` TEXT NOT NULL,
+                        `executionStatus` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -1317,6 +1632,9 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_17_18,
                         MIGRATION_18_19,
                         MIGRATION_19_20,
+                        MIGRATION_20_21,
+                        MIGRATION_21_22,
+                        MIGRATION_22_23,
                     )
                     .build()
                     .also { INSTANCE = it }

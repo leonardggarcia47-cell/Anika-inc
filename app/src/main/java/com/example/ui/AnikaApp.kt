@@ -95,8 +95,11 @@ import com.example.ui.screens.MovieStudioScreen
 import com.example.ui.screens.BlockchainCommandScreen
 import com.example.ui.screens.SecurityIntelligenceScreen
 import com.example.ui.screens.IpValuationScreen
+import com.example.ui.screens.IpValuationComparisonScreen
 import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
+import com.example.ui.screens.MusicAssetRegistryScreen
+import com.example.ui.screens.NftAgentSuiteScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
 import com.example.ui.screens.WorldsAndIpScreen
@@ -137,6 +140,9 @@ object AnikaRoutes {
     const val ROUTE_BLOCKCHAIN_HUB = "blockchain_hub_nexus_60"
     const val ROUTE_SECURITY_INTELLIGENCE = "security_intelligence_nexus_63"
     const val ROUTE_IP_VALUATION = "ip_valuation_nexus_70"
+    const val ROUTE_IP_VALUATION_COMPARISON = "ip_valuation_comparison"
+    const val ROUTE_MUSIC_ASSET_REGISTRY = "music_asset_registry"
+    const val ROUTE_NFT_AGENT_SUITE = "nft_agent_suite"
 }
 
 private data class NavDestinationItem(
@@ -596,6 +602,7 @@ fun AnikaApp(
                                 onSendConvertedWavToSunoAudit = viewModel::sendConvertedWavToSunoAudit,
                                 onComputeConvertedWavRoyaltySplit = viewModel::computeConvertedWavRoyaltySplit,
                                 onClearAudioConversionHistory = viewModel::clearAudioConversionHistory,
+                                onOpenMusicAssetRegistry = { navigateToRoute(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY) },
                             )
                         }
 
@@ -1353,6 +1360,88 @@ fun AnikaApp(
                                 onDismissMessages = viewModel::clearIpValuationMessages,
                                 onAddComparableTransaction = viewModel::addMarketComparableTransaction,
                                 onGenerateReport = viewModel::generateIpValuationReport,
+                                onOpenComparisonMatrix = { navigateToRoute(AnikaRoutes.ROUTE_IP_VALUATION_COMPARISON) },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_IP_VALUATION_COMPARISON) {
+                            val ipState by viewModel.ipValuationState.collectAsStateWithLifecycle()
+                            IpValuationComparisonScreen(
+                                state = ipState,
+                                onSelectAsset = viewModel::selectIpAsset,
+                                onUpdateOwnerValue = viewModel::updateOwnerValuation,
+                                onAddComparableTransaction = viewModel::addMarketComparableTransaction,
+                                onGenerateReport = viewModel::generateIpValuationReport,
+                                onOpenFullWorkbench = { navigateToRoute(AnikaRoutes.ROUTE_IP_VALUATION) },
+                                onDismissMessages = viewModel::clearIpValuationMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY) {
+                            val musicState by viewModel.musicRegistryState.collectAsStateWithLifecycle()
+                            MusicAssetRegistryScreen(
+                                state = musicState,
+                                onSelectTab = viewModel::selectMusicRegistryTab,
+                                onSelectAsset = viewModel::selectMusicAsset,
+                                onAttachAudioMaster = viewModel::attachMusicAudioMaster,
+                                onUpdateMetadata = viewModel::updateMusicAssetMetadata,
+                                onAddAlternateArrangement = viewModel::addMusicAlternateArrangement,
+                                onRecordRoyaltyEntry = viewModel::recordMusicRoyaltyEntry,
+                                onExportJson = viewModel::exportMusicAssetJson,
+                                onStageInIpValuation = viewModel::stageMusicAssetInIpValuation,
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onOpenIpComparison = { navigateToRoute(AnikaRoutes.ROUTE_IP_VALUATION_COMPARISON) },
+                                onOpenSoundLab = { navigateToRoute(AnikaRoutes.ROUTE_SOUND_LAB) },
+                                onDismissMessages = viewModel::clearMusicRegistryMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_NFT_AGENT_SUITE) {
+                            val nftState by viewModel.nftAgentState.collectAsStateWithLifecycle()
+                            NftAgentSuiteScreen(
+                                state = nftState,
+                                linkedWalletAddress = walletState.linkedAddress,
+                                isCoinbaseWalletInstalled = walletState.isCoinbaseWalletInstalled,
+                                onSelectTab = viewModel::selectNftSuiteTab,
+                                onSelectCollection = viewModel::selectNftCollection,
+                                onSelectDraft = viewModel::selectNftDraft,
+                                onCreateCollection = viewModel::createNftCollection,
+                                onCreateDraft = viewModel::createNftDraftAsset,
+                                onCreateTypedDraft = viewModel::createTypedNftDraftAsset,
+                                onGenerateArtwork = { draftId, prompt ->
+                                    viewModel.generateNftArtwork(context, draftId, prompt)
+                                },
+                                onGenerateMetadata = viewModel::generateNftMetadata,
+                                onAttachMusicAudioMaster = viewModel::attachMusicAudioMaster,
+                                onConvertMusicAssetToNft = viewModel::convertMusicAssetToNftDraft,
+                                onStageMultiMarketplaceListings = viewModel::stageMultiMarketplaceListings,
+                                onRunAgentGitHubWorkflow = viewModel::runAgentGitHubWorkflow,
+                                onToggleServiceDelegation = viewModel::toggleNftServiceDelegation,
+                                onRefreshWalletInventory = viewModel::refreshNftWalletInventory,
+                                onPrepareTransferTransaction = viewModel::prepareNftTransferTransaction,
+                                onVerifyBaseTransaction = viewModel::verifyNftTransactionOnBase,
+                                onAddGitHubPolicy = viewModel::addOrUpdateNftGitHubPolicy,
+                                onToggleGitHubAllowlist = viewModel::toggleNftGitHubAllowlist,
+                                onDispatchGitHubPr = viewModel::dispatchNftGitHubPrJob,
+                                onRunMarketplaceDiscovery = viewModel::runNftMarketplaceDiscovery,
+                                onToggleBuilderConnector = viewModel::toggleNftBuilderConnector,
+                                onPrepareMintTransaction = viewModel::prepareNftMintTransaction,
+                                onSendMintViaCoinbaseWallet = viewModel::sendPreparedMintToCoinbaseWallet,
+                                onConnectWallet = viewModel::connectCoinbaseWallet,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onDismissMessages = viewModel::clearNftSuiteMessages,
                             )
                         }
                     }

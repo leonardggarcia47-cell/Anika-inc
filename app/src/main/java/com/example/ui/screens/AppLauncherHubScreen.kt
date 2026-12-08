@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.QueryStats
@@ -213,6 +215,38 @@ fun AppLauncherHubScreen(
             subtitle = "Autonomous Intelligence & R&D",
             icon = Icons.Filled.Psychology,
             route = "muse_autonomous_v63",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "ip_valuation",
+            title = "IP Valuation 7.0",
+            subtitle = "Appraisal & Owner Control",
+            icon = Icons.Filled.QueryStats,
+            route = "ip_valuation_nexus_70",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "ip_comparison",
+            title = "Owner vs Comps",
+            subtitle = "IP Market Comparison Matrix",
+            icon = Icons.AutoMirrored.Filled.CompareArrows,
+            route = "ip_valuation_comparison",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "music_asset_registry",
+            title = "Music Asset Registry",
+            subtitle = "Southern West Coast Heavy",
+            icon = Icons.Filled.LibraryMusic,
+            route = "music_asset_registry",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "nft_agent_suite",
+            title = "AI NFT Agent Suite",
+            subtitle = "Studio, GitHub App & Base Mint",
+            icon = Icons.Filled.AutoAwesome,
+            route = "nft_agent_suite",
             isHot = true,
         ),
     )

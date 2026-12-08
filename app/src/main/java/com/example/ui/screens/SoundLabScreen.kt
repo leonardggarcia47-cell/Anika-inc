@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Stop
@@ -120,6 +121,7 @@ fun SoundLabScreen(
     onSendConvertedWavToSunoAudit: (AudioConversionRecord) -> Unit = {},
     onComputeConvertedWavRoyaltySplit: (AudioConversionRecord) -> Unit = {},
     onClearAudioConversionHistory: () -> Unit = {},
+    onOpenMusicAssetRegistry: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -226,6 +228,22 @@ fun SoundLabScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onOpenMusicAssetRegistry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("sound_lab_open_music_registry_btn"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.LibraryMusic,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open Music Asset Registry (Southern West Coast Heavy)")
+                    }
                 }
             }
 

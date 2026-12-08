@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Menu
@@ -112,6 +114,9 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_BLOCKCHAIN_HUB, "ANIKA Nexus 6.0 Web3", "CHAIN", Icons.Filled.Hub, "sidebar_blockchain_hub"),
     SidebarNavEntry(AnikaRoutes.ROUTE_SECURITY_INTELLIGENCE, "ANIKA Security Intelligence", "SEC", Icons.Filled.Security, "sidebar_security_intelligence"),
     SidebarNavEntry(AnikaRoutes.ROUTE_IP_VALUATION, "ANIKA IP Valuation", "VAL", Icons.Filled.QueryStats, "sidebar_ip_valuation"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_IP_VALUATION_COMPARISON, "IP Value vs Comps", "COMPS", Icons.AutoMirrored.Filled.CompareArrows, "sidebar_ip_valuation_comparison"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY, "Music Asset Registry", "MUSIC", Icons.Filled.LibraryMusic, "sidebar_music_asset_registry"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_NFT_AGENT_SUITE, "AI NFT Agent Suite", "NFT", Icons.Filled.AutoAwesome, "sidebar_nft_agent_suite"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
             blockchainDao = database.blockchainDao(),
             securityIntelligenceDao = database.securityIntelligenceDao(),
             ipValuationDao = database.ipValuationDao(),
+            musicAssetDao = database.musicAssetDao(),
+            nftAgentDao = database.nftAgentDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)

@@ -16,13 +16,35 @@ import com.example.data.local.MovieStudioDao
 import com.example.data.local.BlockchainDao
 import com.example.data.local.SecurityIntelligenceDao
 import com.example.data.local.IpValuationDao
+import com.example.data.local.MusicAssetDao
+import com.example.data.local.NftAgentDao
 import com.example.data.model.IpValuationAssetEntity
 import com.example.data.model.IpValuationMethodEntity
 import com.example.data.model.IpValuationReportEntity
 import com.example.data.model.IpValueCreationPlanEntity
 import com.example.data.model.IpAppraiserEngagementEntity
 import com.example.data.model.MarketComparableTransactionEntity
+import com.example.data.model.MusicArrangementEntity
+import com.example.data.model.MusicAssetEntity
+import com.example.data.model.MusicContributorCreditEntity
+import com.example.data.model.MusicRevisionHistoryEntity
+import com.example.data.model.MusicRoyaltyRecordEntity
+import com.example.data.model.NftAgentRepoWorkflowEntity
+import com.example.data.model.NftAuditOperationEntity
+import com.example.data.model.NftBuilderConnectorEntity
+import com.example.data.model.NftCollectionEntity
+import com.example.data.model.NftDraftAssetEntity
+import com.example.data.model.NftGitHubRepoPolicyEntity
+import com.example.data.model.NftMarketplaceConnectorEntity
+import com.example.data.model.NftMarketplaceListingEntity
+import com.example.data.model.NftServiceAccountDelegationEntity
+import com.example.nexus.GitHubPrJobOutcome
+import com.example.nexus.MusicAssetRegistryEngine
+import com.example.nexus.NftAgentSuiteEngine
+import com.example.nexus.NftCommandCenterService
 import com.example.nexus.UniversalIpValuationEngine
+import com.example.nexus.WalletInventorySnapshot
+import com.example.wallet.BaseTxVerificationResult
 import com.example.data.model.ApiEndpointEntity
 import com.example.data.model.SecurityVulnerabilityEntity
 import com.example.data.model.ContractSecurityScanEntity
@@ -109,6 +131,8 @@ class AnikaRepository(
     private val blockchainDao: BlockchainDao? = null,
     private val securityIntelligenceDao: SecurityIntelligenceDao? = null,
     private val ipValuationDao: IpValuationDao? = null,
+    private val musicAssetDao: MusicAssetDao? = null,
+    private val nftAgentDao: NftAgentDao? = null,
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -859,6 +883,281 @@ class AnikaRepository(
     suspend fun generateIpValuationReport(assetId: String, purpose: String = "Internal Valuation & Collateral Review"): IpValuationReportEntity? {
         return ipValuationEngine.generateValuationReport(assetId, purpose)
     }
+
+    private val musicAssetRegistryEngine = MusicAssetRegistryEngine(
+        dao = musicAssetDao ?: object : MusicAssetDao {
+            override fun observeMusicAssets() = flowOf(emptyList<MusicAssetEntity>())
+            override suspend fun getMusicAssetsOnce() = emptyList<MusicAssetEntity>()
+            override suspend fun upsertMusicAsset(asset: MusicAssetEntity) {}
+            override fun observeAllArrangements() = flowOf(emptyList<MusicArrangementEntity>())
+            override suspend fun getArrangementsForAssetOnce(assetId: String) = emptyList<MusicArrangementEntity>()
+            override suspend fun upsertArrangement(arrangement: MusicArrangementEntity) {}
+            override fun observeAllContributorCredits() = flowOf(emptyList<MusicContributorCreditEntity>())
+            override suspend fun getContributorCreditsForAssetOnce(assetId: String) = emptyList<MusicContributorCreditEntity>()
+            override suspend fun upsertContributorCredit(credit: MusicContributorCreditEntity) {}
+            override fun observeAllRevisions() = flowOf(emptyList<MusicRevisionHistoryEntity>())
+            override suspend fun getRevisionsForAssetOnce(assetId: String) = emptyList<MusicRevisionHistoryEntity>()
+            override suspend fun insertRevision(revision: MusicRevisionHistoryEntity) {}
+            override fun observeAllRoyalties() = flowOf(emptyList<MusicRoyaltyRecordEntity>())
+            override suspend fun getRoyaltiesForAssetOnce(assetId: String) = emptyList<MusicRoyaltyRecordEntity>()
+            override suspend fun insertRoyaltyRecord(record: MusicRoyaltyRecordEntity) {}
+        }
+    )
+
+    val musicAssetsFlow: Flow<List<MusicAssetEntity>> = musicAssetRegistryEngine.musicAssetsFlow
+    val musicArrangementsFlow: Flow<List<MusicArrangementEntity>> = musicAssetRegistryEngine.arrangementsFlow
+    val musicContributorCreditsFlow: Flow<List<MusicContributorCreditEntity>> = musicAssetRegistryEngine.contributorCreditsFlow
+    val musicRevisionsFlow: Flow<List<MusicRevisionHistoryEntity>> = musicAssetRegistryEngine.revisionsFlow
+    val musicRoyaltiesFlow: Flow<List<MusicRoyaltyRecordEntity>> = musicAssetRegistryEngine.royaltiesFlow
+
+    suspend fun ensureMusicAssetRegistrySeeded() {
+        musicAssetRegistryEngine.ensureSeeded()
+    }
+
+    suspend fun attachMusicAudioMaster(assetId: String, uriString: String, format: String): MusicAssetEntity? {
+        return musicAssetRegistryEngine.attachAudioMaster(assetId, uriString, format)
+    }
+
+    suspend fun updateMusicAssetMetadata(
+        assetId: String,
+        releaseType: String,
+        bpm: Int,
+        musicalKey: String,
+        isrcCode: String,
+        upcCode: String,
+        publishingIdentifier: String,
+        coverArtUrl: String,
+        musicVideoUrl: String,
+        compositionOwnership: String,
+        masterRecordingOwnership: String,
+        blockchainRef: String?,
+    ): MusicAssetEntity? {
+        return musicAssetRegistryEngine.updateMetadataFields(
+            assetId = assetId,
+            releaseType = releaseType,
+            bpm = bpm,
+            musicalKey = musicalKey,
+            isrcCode = isrcCode,
+            upcCode = upcCode,
+            publishingIdentifier = publishingIdentifier,
+            coverArtUrl = coverArtUrl,
+            musicVideoUrl = musicVideoUrl,
+            compositionOwnership = compositionOwnership,
+            masterRecordingOwnership = masterRecordingOwnership,
+            blockchainRef = blockchainRef,
+        )
+    }
+
+    suspend fun addMusicAlternateArrangement(
+        assetId: String,
+        title: String,
+        performers: String,
+        lyricsText: String,
+        productionNotes: String,
+    ): MusicArrangementEntity {
+        return musicAssetRegistryEngine.addAlternateArrangement(assetId, title, performers, lyricsText, productionNotes)
+    }
+
+    suspend fun recordMusicRoyaltyEntry(
+        assetId: String,
+        recipientName: String,
+        revenueSource: String,
+        amountUsd: Double,
+        txReference: String,
+    ): MusicRoyaltyRecordEntity {
+        return musicAssetRegistryEngine.recordRoyaltyEntry(assetId, recipientName, revenueSource, amountUsd, txReference)
+    }
+
+    suspend fun buildMusicAssetExportJson(assetId: String): String? {
+        return musicAssetRegistryEngine.buildExportJson(assetId)
+    }
+
+    private val resolvedNftAgentDao: NftAgentDao = nftAgentDao ?: object : NftAgentDao {
+        override fun observeCollections() = flowOf(emptyList<NftCollectionEntity>())
+        override suspend fun getCollectionsOnce() = emptyList<NftCollectionEntity>()
+        override suspend fun upsertCollection(collection: NftCollectionEntity) {}
+        override fun observeDraftAssets() = flowOf(emptyList<NftDraftAssetEntity>())
+        override suspend fun getDraftAssetsOnce() = emptyList<NftDraftAssetEntity>()
+        override suspend fun upsertDraftAsset(draft: NftDraftAssetEntity) {}
+        override fun observeGitHubRepoPolicies() = flowOf(emptyList<NftGitHubRepoPolicyEntity>())
+        override suspend fun getGitHubRepoPoliciesOnce() = emptyList<NftGitHubRepoPolicyEntity>()
+        override suspend fun upsertGitHubRepoPolicy(policy: NftGitHubRepoPolicyEntity) {}
+        override fun observeMarketplaceConnectors() = flowOf(emptyList<NftMarketplaceConnectorEntity>())
+        override suspend fun getMarketplaceConnectorsOnce() = emptyList<NftMarketplaceConnectorEntity>()
+        override suspend fun upsertMarketplaceConnector(connector: NftMarketplaceConnectorEntity) {}
+        override fun observeBuilderConnectors() = flowOf(emptyList<NftBuilderConnectorEntity>())
+        override suspend fun getBuilderConnectorsOnce() = emptyList<NftBuilderConnectorEntity>()
+        override suspend fun upsertBuilderConnector(connector: NftBuilderConnectorEntity) {}
+        override fun observeAuditOperations() = flowOf(emptyList<NftAuditOperationEntity>())
+        override suspend fun getAuditOperationsOnce() = emptyList<NftAuditOperationEntity>()
+        override suspend fun insertAuditOperation(op: NftAuditOperationEntity) {}
+        override fun observeServiceDelegations() = flowOf(emptyList<NftServiceAccountDelegationEntity>())
+        override suspend fun getServiceDelegationsOnce() = emptyList<NftServiceAccountDelegationEntity>()
+        override suspend fun upsertServiceDelegation(delegation: NftServiceAccountDelegationEntity) {}
+        override fun observeMarketplaceListings() = flowOf(emptyList<NftMarketplaceListingEntity>())
+        override suspend fun getMarketplaceListingsOnce() = emptyList<NftMarketplaceListingEntity>()
+        override suspend fun upsertMarketplaceListing(listing: NftMarketplaceListingEntity) {}
+        override fun observeAgentRepoWorkflows() = flowOf(emptyList<NftAgentRepoWorkflowEntity>())
+        override suspend fun getAgentRepoWorkflowsOnce() = emptyList<NftAgentRepoWorkflowEntity>()
+        override suspend fun upsertAgentRepoWorkflow(workflow: NftAgentRepoWorkflowEntity) {}
+    }
+
+    private val nftAgentSuiteEngine = NftAgentSuiteEngine(dao = resolvedNftAgentDao)
+    private val nftCommandCenterService = NftCommandCenterService(dao = resolvedNftAgentDao)
+
+    val nftCollectionsFlow: Flow<List<NftCollectionEntity>> = nftAgentSuiteEngine.collectionsFlow
+    val nftDraftAssetsFlow: Flow<List<NftDraftAssetEntity>> = nftAgentSuiteEngine.draftAssetsFlow
+    val nftGitHubPoliciesFlow: Flow<List<NftGitHubRepoPolicyEntity>> = nftAgentSuiteEngine.gitHubRepoPoliciesFlow
+    val nftMarketplaceConnectorsFlow: Flow<List<NftMarketplaceConnectorEntity>> = nftAgentSuiteEngine.marketplaceConnectorsFlow
+    val nftBuilderConnectorsFlow: Flow<List<NftBuilderConnectorEntity>> = nftAgentSuiteEngine.builderConnectorsFlow
+    val nftAuditOperationsFlow: Flow<List<NftAuditOperationEntity>> = nftAgentSuiteEngine.auditOperationsFlow
+    val nftServiceDelegationsFlow: Flow<List<NftServiceAccountDelegationEntity>> = nftCommandCenterService.serviceDelegationsFlow
+    val nftMarketplaceListingsFlow: Flow<List<NftMarketplaceListingEntity>> = nftCommandCenterService.marketplaceListingsFlow
+    val nftAgentRepoWorkflowsFlow: Flow<List<NftAgentRepoWorkflowEntity>> = nftCommandCenterService.agentRepoWorkflowsFlow
+
+    suspend fun ensureNftAgentSuiteSeeded() {
+        nftAgentSuiteEngine.ensureSeeded()
+        nftCommandCenterService.ensureSeeded()
+    }
+
+    suspend fun createNftCollection(
+        name: String,
+        symbol: String,
+        description: String,
+        chainName: String,
+        chainId: Long,
+        royaltyBps: Int,
+        standard: String,
+    ): NftCollectionEntity = nftAgentSuiteEngine.createCollection(name, symbol, description, chainName, chainId, royaltyBps, standard)
+
+    suspend fun createNftDraftAsset(
+        collectionId: String,
+        name: String,
+        artPrompt: String,
+        creatorAttribution: String,
+        ownerAttribution: String,
+    ): NftDraftAssetEntity = nftAgentSuiteEngine.createDraftAsset(collectionId, name, artPrompt, creatorAttribution, ownerAttribution)
+
+    suspend fun createTypedNftDraftAsset(
+        collectionId: String,
+        name: String,
+        mediaType: String,
+        tokenStandard: String,
+        tokenIdOrSupply: String,
+        artPrompt: String,
+        creatorAttribution: String,
+        ownerAttribution: String,
+    ): Result<NftDraftAssetEntity> = nftCommandCenterService.createTypedDraftAsset(
+        collectionId, name, mediaType, tokenStandard, tokenIdOrSupply, artPrompt, creatorAttribution, ownerAttribution,
+    )
+
+    suspend fun convertMusicAssetToNftDraft(
+        musicAsset: MusicAssetEntity,
+        collectionId: String,
+        tokenStandard: String,
+        supplyCount: String,
+        royalties: List<MusicRoyaltyRecordEntity>,
+    ): Result<NftDraftAssetEntity> = nftCommandCenterService.convertMusicAssetToNftDraft(
+        musicAsset, collectionId, tokenStandard, supplyCount, royalties,
+    )
+
+    suspend fun toggleNftServiceDelegation(delegationId: String): Result<NftServiceAccountDelegationEntity> =
+        nftCommandCenterService.toggleServiceDelegation(delegationId)
+
+    suspend fun stageMultiMarketplaceListings(
+        draftId: String,
+        marketplaceKeys: List<String>,
+        listPriceEth: String,
+        royaltyBps: Int,
+    ): Result<List<NftMarketplaceListingEntity>> =
+        nftCommandCenterService.stageMultiMarketplaceListings(draftId, marketplaceKeys, listPriceEth, royaltyBps)
+
+    suspend fun runAgentGitHubWorkflow(
+        assignedAgent: String,
+        owner: String,
+        repo: String,
+        workflowType: String,
+        objective: String,
+        installationTokenOptional: String?,
+    ): Result<NftAgentRepoWorkflowEntity> =
+        nftCommandCenterService.runAgentGitHubWorkflow(assignedAgent, owner, repo, workflowType, objective, installationTokenOptional)
+
+    suspend fun prepareNftTransferTransaction(
+        draftId: String,
+        contractAddress: String,
+        fromAddress: String,
+        toAddress: String,
+        tokenId: Long,
+        standard: String,
+        amount: Long,
+        chainId: Long,
+    ): Result<NftDraftAssetEntity> =
+        nftCommandCenterService.prepareNftTransferTransaction(draftId, contractAddress, fromAddress, toAddress, tokenId, standard, amount, chainId)
+
+    suspend fun verifyNftTransactionOnBase(
+        txHash: String,
+        draftIdOptional: String?,
+        customRpcUrl: String? = null,
+    ): Result<BaseTxVerificationResult> = nftCommandCenterService.verifyTransactionOnBase(txHash, draftIdOptional, customRpcUrl)
+
+    suspend fun fetchNftWalletInventory(
+        ownerAddress: String,
+        contractAddressOptional: String?,
+        tokenId: String,
+        standard: String,
+        customRpcUrl: String? = null,
+    ): Result<WalletInventorySnapshot> =
+        nftCommandCenterService.fetchWalletInventory(ownerAddress, contractAddressOptional, tokenId, standard, customRpcUrl)
+
+    suspend fun generateNftArtworkForDraft(
+        context: android.content.Context,
+        draftId: String,
+        promptOverride: String,
+    ): Result<NftDraftAssetEntity> = nftAgentSuiteEngine.generateArtworkForDraft(context, draftId, promptOverride)
+
+    suspend fun generateNftMetadataForDraft(
+        draftId: String,
+        conceptOverride: String,
+    ): Result<NftDraftAssetEntity> = nftAgentSuiteEngine.generateMetadataForDraft(draftId, conceptOverride)
+
+    suspend fun upsertNftGitHubPolicy(
+        owner: String,
+        repo: String,
+        defaultBranch: String,
+        installationId: String,
+        isAllowlisted: Boolean,
+    ): NftGitHubRepoPolicyEntity = nftAgentSuiteEngine.upsertGitHubRepoPolicy(owner, repo, defaultBranch, installationId, isAllowlisted)
+
+    suspend fun toggleNftGitHubAllowlist(policyId: String) = nftAgentSuiteEngine.toggleGitHubAllowlist(policyId)
+
+    suspend fun prepareOrExecuteNftGitHubPr(
+        draftId: String,
+        owner: String,
+        repo: String,
+        installationTokenOptional: String?,
+    ): Result<GitHubPrJobOutcome> = nftAgentSuiteEngine.prepareOrExecuteGitHubPr(draftId, owner, repo, installationTokenOptional)
+
+    suspend fun runNftMarketplaceDiscovery(
+        providerKey: String,
+        slugOrQuery: String,
+        optionalApiKey: String?,
+    ): Result<NftMarketplaceConnectorEntity> = nftAgentSuiteEngine.runMarketplaceDiscovery(providerKey, slugOrQuery, optionalApiKey)
+
+    suspend fun toggleNftBuilderConnector(connectorId: String) = nftAgentSuiteEngine.toggleBuilderConnector(connectorId)
+
+    suspend fun prepareNftMintTransaction(
+        draftId: String,
+        contractAddress: String,
+        recipientAddress: String,
+        mintPriceEth: String,
+        chainId: Long,
+    ): Result<NftDraftAssetEntity> = nftAgentSuiteEngine.prepareMintTransaction(draftId, contractAddress, recipientAddress, mintPriceEth, chainId)
+
+    suspend fun recordNftWalletMintResult(
+        draftId: String,
+        txHashOrNull: String?,
+        errorOrNull: String?,
+    ) = nftAgentSuiteEngine.recordWalletMintResult(draftId, txHashOrNull, errorOrNull)
 }
 
 
