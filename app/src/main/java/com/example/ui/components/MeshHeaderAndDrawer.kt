@@ -117,6 +117,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_IP_VALUATION_COMPARISON, "IP Value vs Comps", "COMPS", Icons.AutoMirrored.Filled.CompareArrows, "sidebar_ip_valuation_comparison"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY, "Music Asset Registry", "MUSIC", Icons.Filled.LibraryMusic, "sidebar_music_asset_registry"),
     SidebarNavEntry(AnikaRoutes.ROUTE_NFT_AGENT_SUITE, "AI NFT Agent Suite", "NFT", Icons.Filled.AutoAwesome, "sidebar_nft_agent_suite"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_COINBASE_CONTROL, "Coinbase Control", "CB", Icons.Filled.AccountBalanceWallet, "sidebar_coinbase_control"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

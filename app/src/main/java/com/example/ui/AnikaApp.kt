@@ -100,6 +100,7 @@ import com.example.ui.screens.HubScreen
 import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.MusicAssetRegistryScreen
 import com.example.ui.screens.NftAgentSuiteScreen
+import com.example.ui.screens.CoinbaseControlCenterScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
 import com.example.ui.screens.WorldsAndIpScreen
@@ -143,6 +144,7 @@ object AnikaRoutes {
     const val ROUTE_IP_VALUATION_COMPARISON = "ip_valuation_comparison"
     const val ROUTE_MUSIC_ASSET_REGISTRY = "music_asset_registry"
     const val ROUTE_NFT_AGENT_SUITE = "nft_agent_suite"
+    const val ROUTE_COINBASE_CONTROL = "coinbase_control_center"
 }
 
 private data class NavDestinationItem(
@@ -1442,6 +1444,43 @@ fun AnikaApp(
                                     openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
                                 },
                                 onDismissMessages = viewModel::clearNftSuiteMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_COINBASE_CONTROL) {
+                            val cbState by viewModel.coinbaseControlState.collectAsStateWithLifecycle()
+                            CoinbaseControlCenterScreen(
+                                state = cbState,
+                                onSelectTab = viewModel::selectCoinbaseControlTab,
+                                onRefreshMarkets = viewModel::refreshCoinbaseMarkets,
+                                onProbeAccountPortfolio = viewModel::probeCoinbaseAccountPortfolio,
+                                onStageOrderPreview = viewModel::stageCoinbaseOrderPreview,
+                                onStageUsdUsdcConversion = viewModel::stageCoinbaseUsdUsdcConversion,
+                                onStageInternalTransfer = viewModel::stageCoinbaseInternalTransfer,
+                                onCancelOrder = viewModel::cancelCoinbaseOrderPreview,
+                                onConnectWallet = viewModel::connectCoinbaseWallet,
+                                onDisconnectWallet = viewModel::disconnectCoinbaseWallet,
+                                onSwitchToBase = viewModel::switchWalletToBaseNetwork,
+                                onSyncBaseBalances = viewModel::syncCoinbaseControlWalletBalances,
+                                onLinkBaseAsset = viewModel::linkBaseAssetToAnikaRegistry,
+                                onOpenNftStudio = { navigateToRoute(AnikaRoutes.ROUTE_NFT_AGENT_SUITE) },
+                                onCreateInvoice = viewModel::createCoinbasePaymentInvoice,
+                                onPayInvoiceInWallet = viewModel::payInvoiceViaCoinbaseWallet,
+                                onAnalyzeInvoiceWithAi = viewModel::stageInvoiceForAiAnalysis,
+                                onReconcileInvoiceTx = viewModel::reconcileCoinbasePaymentOnBase,
+                                onInspectContract = viewModel::inspectBaseSmartContract,
+                                onBuildTxPreview = viewModel::constructCoinbaseWalletTxPreview,
+                                onRunAiTxAnalysis = viewModel::runAiTransactionAnalysis,
+                                onRunAiPortfolioAnalysis = viewModel::runAiPortfolioAndIpAnalysis,
+                                onSignStagedTx = viewModel::signStagedTxViaCoinbaseWallet,
+                                onUpdatePolicy = viewModel::updateAgentKitPolicy,
+                                onAddAllowedDestination = viewModel::addCoinbaseAllowedDestination,
+                                onToggleAllowedDestination = viewModel::toggleCoinbaseAllowedDestination,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onDismissMessages = viewModel::clearCoinbaseControlMessages,
                             )
                         }
                     }

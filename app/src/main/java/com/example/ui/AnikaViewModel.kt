@@ -51,6 +51,9 @@ import com.example.nexus.MusicRegistryTab
 import com.example.nexus.NftAgentSuiteUiState
 import com.example.nexus.NftImageGenStatus
 import com.example.nexus.NftSuiteTab
+import com.example.nexus.CoinbaseControlTab
+import com.example.nexus.CoinbaseControlUiState
+import com.example.nexus.StagedWalletTxPreview
 import com.example.nexus.UniversalConnectTab
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -545,6 +548,8 @@ class AnikaViewModel(
     val musicRegistryState: StateFlow<MusicAssetRegistryUiState> = _musicRegistryMeta.asStateFlow()
     private val _nftAgentMeta = MutableStateFlow(NftAgentSuiteUiState())
     val nftAgentState: StateFlow<NftAgentSuiteUiState> = _nftAgentMeta.asStateFlow()
+    private val _coinbaseControlMeta = MutableStateFlow(CoinbaseControlUiState())
+    val coinbaseControlState: StateFlow<CoinbaseControlUiState> = _coinbaseControlMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1505,6 +1510,7 @@ class AnikaViewModel(
             repository.ensureIpValuationSeeded()
             repository.ensureMusicAssetRegistrySeeded()
             repository.ensureNftAgentSuiteSeeded()
+            repository.ensureCoinbaseControlSeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1649,6 +1655,112 @@ class AnikaViewModel(
         viewModelScope.launch {
             repository.musicRoyaltiesFlow.collect { list ->
                 _nftAgentMeta.update { it.copy(musicRoyalties = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbAccountOrdersFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(accountOrders = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbBaseAssetLinksFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(baseAssetLinks = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbPaymentInvoicesFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(paymentInvoices = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbSecurityPolicyFlow.collect { policy ->
+                _coinbaseControlMeta.update { it.copy(securityPolicy = policy) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbAllowedDestinationsFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(allowedDestinations = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbAuditEventsFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(auditEvents = list) }
+            }
+        }
+        viewModelScope.launch {
+            _walletState.collect { ws ->
+                _coinbaseControlMeta.update {
+                    it.copy(
+                        connectedWalletAddress = ws.linkedAddress,
+                        connectedWalletChainId = ws.networkId,
+                        isWalletInstalled = ws.isCoinbaseWalletInstalled,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            _nftAgentMeta.collect { nft ->
+                _coinbaseControlMeta.update {
+                    it.copy(
+                        nftConnectors = nft.builderConnectors,
+                        marketplaceConnectors = nft.marketplaceConnectors,
+                        marketplaceListings = nft.marketplaceListings,
+                        nftAuditCount = nft.auditOperations.size,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbAccountOrdersFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(accountOrders = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbBaseAssetLinksFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(baseAssetLinks = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbPaymentInvoicesFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(paymentInvoices = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbSecurityPolicyFlow.collect { policy ->
+                _coinbaseControlMeta.update { it.copy(securityPolicy = policy) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbAllowedDestinationsFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(allowedDestinations = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.cbAuditEventsFlow.collect { list ->
+                _coinbaseControlMeta.update { it.copy(auditEvents = list) }
+            }
+        }
+        viewModelScope.launch {
+            _walletState.collect { ws ->
+                _coinbaseControlMeta.update {
+                    it.copy(
+                        connectedWalletAddress = ws.linkedAddress,
+                        connectedWalletChainId = ws.networkId,
+                        isWalletInstalled = ws.isCoinbaseWalletInstalled,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            _nftAgentMeta.collect { nft ->
+                _coinbaseControlMeta.update {
+                    it.copy(
+                        nftConnectors = nft.builderConnectors,
+                        marketplaceConnectors = nft.marketplaceConnectors,
+                        marketplaceListings = nft.marketplaceListings,
+                        nftAuditCount = nft.auditOperations.size,
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -9018,6 +9130,578 @@ class AnikaViewModel(
                             lastErrorMessage = err.localizedMessage,
                         )
                     }
+                },
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // ANIKA Coinbase Control Center (Dual Account + Wallet + 8 Tools)
+    // -------------------------------------------------------------------------
+
+    fun selectCoinbaseControlTab(tab: CoinbaseControlTab) {
+        _coinbaseControlMeta.update { it.copy(activeTab = tab, errorMessage = null) }
+    }
+
+    fun clearCoinbaseControlMessages() {
+        _coinbaseControlMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun stageInvoiceForAiAnalysis(invoiceId: String) {
+        val inv = _coinbaseControlMeta.value.paymentInvoices.firstOrNull { it.id == invoiceId } ?: return
+        val toTarget = inv.contractAddress ?: inv.recipientAddress
+        val ethValue = if (inv.contractAddress == null) inv.amountDecimal else "0"
+        val weiHex = if (inv.contractAddress == null) {
+            LeonardGarciaRegistry.ethDecimalToWeiHex(inv.amountDecimal)
+        } else {
+            "0x0"
+        }
+        val allowlisted = _coinbaseControlMeta.value.allowedDestinations.any {
+            it.isAllowed && (it.address.equals(inv.recipientAddress, ignoreCase = true) ||
+                it.address.equals(toTarget, ignoreCase = true))
+        }
+        _coinbaseControlMeta.update {
+            it.copy(
+                activeTab = CoinbaseControlTab.AI_SECURITY,
+                stagedTxPreview = StagedWalletTxPreview(
+                    id = "txp-${inv.id}",
+                    label = "Pay Invoice: ${inv.title}",
+                    toAddress = toTarget,
+                    valueEthDecimal = ethValue,
+                    valueWeiHex = weiHex,
+                    calldataHex = inv.calldataHex,
+                    chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+                    estimatedUsd = inv.estimatedUsd,
+                    isAllowlisted = allowlisted,
+                    policyVerdict = "Staged from Payment Engine for AI pre-signature review",
+                    requiresHumanApproval = true,
+                ),
+                aiTxAnalysis = null,
+                errorMessage = null,
+                bannerMessage = "Staged invoice '${inv.title}' for AI Transaction Analyst.",
+            )
+        }
+    }
+
+    fun refreshCoinbaseMarkets(customPairsCsv: String = "ETH-USD,ETH-USDC,BTC-USD,SOL-USD,USDC-USD") {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isLoadingMarkets = true, errorMessage = null) }
+            val pairs = customPairsCsv.split(",")
+                .map { it.trim().uppercase(Locale.US) }
+                .filter { it.isNotBlank() }
+                .ifEmpty { com.example.nexus.CoinbaseControlCenterEngine.DEFAULT_MARKET_PAIRS }
+            repository.fetchCoinbaseMarketPairs(pairs).fold(
+                onSuccess = { quotes ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isLoadingMarkets = false,
+                            marketQuotes = quotes,
+                            bannerMessage = "Synced ${quotes.size} live Coinbase spot pair(s).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isLoadingMarkets = false,
+                            errorMessage = err.localizedMessage ?: "Failed to sync Coinbase markets.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun probeCoinbaseAccountPortfolio(optionalBearerToken: String?) {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isLoadingMarkets = true, errorMessage = null) }
+            val snap = repository.probeCoinbaseAccountPortfolio(optionalBearerToken)
+            _coinbaseControlMeta.update {
+                it.copy(
+                    isLoadingMarkets = false,
+                    accountPortfolio = snap,
+                    bannerMessage = "${snap.authStatus}: ${snap.rawMessage}",
+                )
+            }
+        }
+    }
+
+    fun stageCoinbaseOrderPreview(
+        pair: String,
+        side: String,
+        baseAmountDecimal: String,
+        optionalBearerToken: String?,
+    ) {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isLoadingMarkets = true, errorMessage = null) }
+            repository.stageCoinbaseOrderPreview(pair, side, baseAmountDecimal, optionalBearerToken).fold(
+                onSuccess = { ord ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isLoadingMarkets = false,
+                            bannerMessage = "${ord.side} ${ord.productPair} (${ord.status}): ${ord.amountLabel}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isLoadingMarkets = false,
+                            errorMessage = err.localizedMessage ?: "Order preview failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun stageCoinbaseUsdUsdcConversion(amountUsdDecimal: String, usdToUsdc: Boolean) {
+        viewModelScope.launch {
+            repository.stageCoinbaseUsdUsdcConversion(amountUsdDecimal, usdToUsdc).fold(
+                onSuccess = { conv ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Conversion preview staged: ${conv.amountLabel}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun stageCoinbaseInternalTransfer(
+        assetSymbol: String,
+        amountDecimal: String,
+        fromPortfolio: String,
+        toPortfolio: String,
+    ) {
+        viewModelScope.launch {
+            repository.stageCoinbaseInternalTransfer(assetSymbol, amountDecimal, fromPortfolio, toPortfolio).fold(
+                onSuccess = { xfer ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Internal transfer staged (${xfer.status}): ${xfer.productPair}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun cancelCoinbaseOrderPreview(orderId: String) {
+        viewModelScope.launch {
+            repository.cancelCoinbaseOrderPreview(orderId).fold(
+                onSuccess = { ord ->
+                    _coinbaseControlMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Cancelled ${ord.productPair} (${ord.id}).")
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun switchWalletToBaseNetwork() {
+        val client = walletClient
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _coinbaseControlMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) is not installed on this device.")
+            }
+            return
+        }
+        client.switchToBaseChain { result ->
+            viewModelScope.launch(Dispatchers.Main.immediate) {
+                result.fold(
+                    onSuccess = {
+                        _walletState.update { it.copy(networkId = LeonardGarciaRegistry.BASE_CHAIN_ID) }
+                        _coinbaseControlMeta.update {
+                            it.copy(
+                                errorMessage = null,
+                                bannerMessage = "Switched Coinbase Wallet active chain to Base Mainnet (8453).",
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        _coinbaseControlMeta.update {
+                            it.copy(errorMessage = err.localizedMessage ?: "Failed to switch chain to Base 8453.")
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun syncCoinbaseControlWalletBalances(ownerAddress: String) {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isSyncingWallet = true, errorMessage = null) }
+            val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+            repository.syncCoinbaseControlWalletBalances(ownerAddress, rpcUrl).fold(
+                onSuccess = { telemetry ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isSyncingWallet = false,
+                            walletTelemetry = telemetry,
+                            bannerMessage = "Synced Base Wallet ${telemetry.address.take(8)}…: ${telemetry.ethBalanceFormatted}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isSyncingWallet = false,
+                            errorMessage = err.localizedMessage ?: "Base RPC sync failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun linkBaseAssetToAnikaRegistry(
+        assetSymbol: String,
+        assetName: String,
+        standard: String,
+        contractAddress: String,
+        ownerAddress: String,
+        linkedDivision: String,
+        linkedProjectOrIpTitle: String,
+    ) {
+        viewModelScope.launch {
+            repository.linkBaseAssetToAnika(
+                assetSymbol, assetName, standard, contractAddress, ownerAddress, linkedDivision, linkedProjectOrIpTitle,
+            ).fold(
+                onSuccess = { link ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Linked ${link.assetSymbol} -> ${link.linkedProjectOrIpTitle} in Base Asset Registry.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun createCoinbasePaymentInvoice(
+        title: String,
+        assetSymbol: String,
+        amountDecimal: String,
+        recipientAddress: String,
+    ) {
+        viewModelScope.launch {
+            repository.createCoinbasePaymentInvoice(title, assetSymbol, amountDecimal, recipientAddress).fold(
+                onSuccess = { inv ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Invoice ${inv.id} created (${inv.amountDecimal} ${inv.assetSymbol}). Human signature required in Coinbase Wallet.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun payInvoiceViaCoinbaseWallet(invoiceId: String) {
+        val invoice = _coinbaseControlMeta.value.paymentInvoices.firstOrNull { it.id == invoiceId } ?: return
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _coinbaseControlMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) not installed. Copy EIP-681 URI or install Coinbase Wallet.")
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _coinbaseControlMeta.update {
+                it.copy(errorMessage = "Connect Coinbase Wallet first in Wallet Manager before signing payment.")
+            }
+            return
+        }
+        val toTarget = invoice.contractAddress ?: invoice.recipientAddress
+        val weiHex = if (invoice.contractAddress == null) {
+            LeonardGarciaRegistry.ethDecimalToWeiHex(invoice.amountDecimal)
+        } else {
+            "0x0"
+        }
+        client.sendTransaction(
+            fromAddress = fromAddress,
+            toAddress = toTarget,
+            valueWeiHex = weiHex,
+            dataHex = invoice.calldataHex,
+            chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+        ) { result ->
+            viewModelScope.launch {
+                result.fold(
+                    onSuccess = { txHash ->
+                        repository.recordCoinbaseInvoiceWalletDispatch(invoiceId, txHash, null)
+                        _coinbaseControlMeta.update {
+                            it.copy(errorMessage = null, bannerMessage = "Payment tx dispatched via Coinbase Wallet: ${txHash.take(12)}…")
+                        }
+                    },
+                    onFailure = { err ->
+                        repository.recordCoinbaseInvoiceWalletDispatch(invoiceId, null, err.localizedMessage)
+                        _coinbaseControlMeta.update {
+                            it.copy(errorMessage = err.localizedMessage ?: "Wallet payment declined.")
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun reconcileCoinbasePaymentOnBase(invoiceId: String?, txHash: String) {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isVerifyingTx = true, errorMessage = null) }
+            val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+            repository.reconcileCoinbasePaymentOnBase(invoiceId, txHash, rpcUrl).fold(
+                onSuccess = { res ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isVerifyingTx = false,
+                            verifiedTxResult = res,
+                            bannerMessage = "Base RPC verified ${res.txHash.take(10)}… -> ${res.statusLabel}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(isVerifyingTx = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun inspectBaseSmartContract(
+        contractAddress: String,
+        ownerAddress: String,
+        standard: String,
+        tokenId: String = "1",
+    ) {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isVerifyingTx = true, errorMessage = null) }
+            val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+            repository.inspectBaseSmartContract(contractAddress, ownerAddress, standard, tokenId, rpcUrl).fold(
+                onSuccess = { check ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isVerifyingTx = false,
+                            inspectedContract = check,
+                            bannerMessage = "Contract ${check.contractAddress.take(10)}… bytecode=${check.contractHasBytecode}, balance=${check.balanceRaw}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(isVerifyingTx = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun constructCoinbaseWalletTxPreview(
+        label: String,
+        toAddress: String,
+        ethValueDecimal: String,
+        calldataHex: String,
+        estimatedUsd: Double,
+    ) {
+        viewModelScope.launch {
+            repository.constructCoinbaseWalletTxPreview(label, toAddress, ethValueDecimal, calldataHex, estimatedUsd).fold(
+                onSuccess = { preview ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            stagedTxPreview = preview,
+                            aiTxAnalysis = null,
+                            errorMessage = null,
+                            bannerMessage = "Staged tx preview '${preview.label}' — run AI Transaction Analyst before signing.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(errorMessage = err.localizedMessage ?: "Tx construction blocked.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun signStagedTxViaCoinbaseWallet(preview: StagedWalletTxPreview) {
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _coinbaseControlMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) not installed on device.")
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _coinbaseControlMeta.update {
+                it.copy(errorMessage = "Connect Coinbase Wallet first before signing staged transaction.")
+            }
+            return
+        }
+        client.sendTransaction(
+            fromAddress = fromAddress,
+            toAddress = preview.toAddress,
+            valueWeiHex = preview.valueWeiHex,
+            dataHex = preview.calldataHex,
+            chainId = preview.chainId,
+        ) { result ->
+            viewModelScope.launch {
+                result.fold(
+                    onSuccess = { txHash ->
+                        _coinbaseControlMeta.update {
+                            it.copy(
+                                errorMessage = null,
+                                bannerMessage = "Signed & broadcast ${preview.label}: ${txHash.take(12)}…",
+                            )
+                        }
+                        reconcileCoinbasePaymentOnBase(null, txHash)
+                    },
+                    onFailure = { err ->
+                        _coinbaseControlMeta.update {
+                            it.copy(errorMessage = err.localizedMessage ?: "Signature declined in Coinbase Wallet.")
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun runAiTransactionAnalysis() {
+        val preview = _coinbaseControlMeta.value.stagedTxPreview
+        if (preview == null) {
+            _coinbaseControlMeta.update {
+                it.copy(errorMessage = "Build a transaction preview in Payments & Contracts or select a pending invoice first.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isAnalyzingAi = true, errorMessage = null) }
+            repository.analyzeStagedWalletTx(preview).fold(
+                onSuccess = { report ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isAnalyzingAi = false,
+                            aiTxAnalysis = report,
+                            bannerMessage = "AI Transaction Analyst (${report.modelUsed}) rated risk=${report.riskLevel}. Human approval still required.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isAnalyzingAi = false,
+                            errorMessage = err.localizedMessage ?: "AI Transaction Analyst failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun runAiPortfolioAndIpAnalysis() {
+        viewModelScope.launch {
+            _coinbaseControlMeta.update { it.copy(isAnalyzingAi = true, errorMessage = null) }
+            val state = _coinbaseControlMeta.value
+            val quotesSummary = state.marketQuotes.joinToString("; ") { "${it.pair}=$${String.format(Locale.US, "%.2f", it.spotUsd)}" }
+                .ifBlank { "No spot quotes synced yet; request live Coinbase quotes." }
+            val assetsSummary = state.baseAssetLinks.joinToString("; ") { "${it.assetSymbol} (${it.balanceLabel}) -> ${it.linkedProjectOrIpTitle}" }
+                .ifBlank { "Standard Base holdings seeded." }
+            val ipSummary = _ipValuationMeta.value.ipAssets.take(4).joinToString("; ") {
+                "${it.assetName}: owner=$${String.format(Locale.US, "%,.0f", it.ownerAssignedValueUsd)}, indicative=$${String.format(Locale.US, "%,.0f", it.aiIndicativeValueUsd)}"
+            }.ifBlank { "Anika IP & Music Catalog (${_musicRegistryMeta.value.musicAssets.size} track(s))." }
+
+            repository.analyzeCoinbasePortfolioAndIp(quotesSummary, assetsSummary, ipSummary).fold(
+                onSuccess = { report ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isAnalyzingAi = false,
+                            aiPortfolioReport = report,
+                            bannerMessage = "AI Portfolio & IP Analysis complete (${report.modelUsed}). Indicative only.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            isAnalyzingAi = false,
+                            errorMessage = err.localizedMessage ?: "AI portfolio valuation failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun updateAgentKitPolicy(
+        maxTxUsd: Double,
+        dailySpendLimitUsd: Double,
+        enforceAllowlist: Boolean,
+        resetSpentToday: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            repository.updateAgentKitPolicy(maxTxUsd, dailySpendLimitUsd, enforceAllowlist, resetSpentToday).fold(
+                onSuccess = { policy ->
+                    _coinbaseControlMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Updated AgentKit guardrails: $${String.format(Locale.US, "%.0f", policy.maxTxUsd)}/tx cap, human approval locked ON.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun addCoinbaseAllowedDestination(address: String, label: String, category: String) {
+        viewModelScope.launch {
+            repository.addCoinbaseAllowedDestination(address, label, category).fold(
+                onSuccess = { entry ->
+                    _coinbaseControlMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Allowlisted ${entry.label} (${entry.address.take(10)}…).")
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun toggleCoinbaseAllowedDestination(destinationId: String) {
+        viewModelScope.launch {
+            repository.toggleCoinbaseAllowedDestination(destinationId).fold(
+                onSuccess = { entry ->
+                    _coinbaseControlMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "${entry.label} -> allowlisted=${entry.isAllowed}.")
+                    }
+                },
+                onFailure = { err ->
+                    _coinbaseControlMeta.update { it.copy(errorMessage = err.localizedMessage) }
                 },
             )
         }

@@ -18,6 +18,13 @@ import com.example.data.local.SecurityIntelligenceDao
 import com.example.data.local.IpValuationDao
 import com.example.data.local.MusicAssetDao
 import com.example.data.local.NftAgentDao
+import com.example.data.local.CoinbaseControlDao
+import com.example.data.model.CbAccountOrderPreviewEntity
+import com.example.data.model.CbAgentKitSecurityPolicyEntity
+import com.example.data.model.CbAllowedDestinationEntity
+import com.example.data.model.CbBaseAssetLinkEntity
+import com.example.data.model.CbControlAuditEventEntity
+import com.example.data.model.CbPaymentInvoiceEntity
 import com.example.data.model.IpValuationAssetEntity
 import com.example.data.model.IpValuationMethodEntity
 import com.example.data.model.IpValuationReportEntity
@@ -38,13 +45,27 @@ import com.example.data.model.NftGitHubRepoPolicyEntity
 import com.example.data.model.NftMarketplaceConnectorEntity
 import com.example.data.model.NftMarketplaceListingEntity
 import com.example.data.model.NftServiceAccountDelegationEntity
+import com.example.nexus.AiPortfolioValuationReport
+import com.example.nexus.AiTxAnalysisReport
+import com.example.nexus.CoinbaseAccountPortfolioSnapshot
+import com.example.nexus.CoinbaseAiAnalystClient
+import com.example.nexus.CoinbaseControlCenterEngine
+import com.example.nexus.FirebaseCoinbaseAiAnalystClient
 import com.example.nexus.GitHubPrJobOutcome
 import com.example.nexus.MusicAssetRegistryEngine
 import com.example.nexus.NftAgentSuiteEngine
 import com.example.nexus.NftCommandCenterService
+import com.example.nexus.StagedWalletTxPreview
 import com.example.nexus.UniversalIpValuationEngine
 import com.example.nexus.WalletInventorySnapshot
+import com.example.wallet.BaseAddressRpcTelemetry
+import com.example.wallet.BaseRpcClient
 import com.example.wallet.BaseTxVerificationResult
+import com.example.wallet.CoinbaseInfrastructureClient
+import com.example.wallet.CoinbasePairQuote
+import com.example.wallet.HttpBaseRpcClient
+import com.example.wallet.HttpCoinbaseInfrastructureClient
+import com.example.wallet.TokenCollateralCheckResult
 import com.example.data.model.ApiEndpointEntity
 import com.example.data.model.SecurityVulnerabilityEntity
 import com.example.data.model.ContractSecurityScanEntity
@@ -133,6 +154,10 @@ class AnikaRepository(
     private val ipValuationDao: IpValuationDao? = null,
     private val musicAssetDao: MusicAssetDao? = null,
     private val nftAgentDao: NftAgentDao? = null,
+    private val coinbaseControlDao: CoinbaseControlDao? = null,
+    coinbaseInfraClientOverride: CoinbaseInfrastructureClient = HttpCoinbaseInfrastructureClient(),
+    baseRpcClientOverride: BaseRpcClient = HttpBaseRpcClient(),
+    coinbaseAiAnalystOverride: CoinbaseAiAnalystClient = FirebaseCoinbaseAiAnalystClient(),
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -1158,6 +1183,160 @@ class AnikaRepository(
         txHashOrNull: String?,
         errorOrNull: String?,
     ) = nftAgentSuiteEngine.recordWalletMintResult(draftId, txHashOrNull, errorOrNull)
+
+    private val resolvedCoinbaseControlDao: CoinbaseControlDao = coinbaseControlDao ?: object : CoinbaseControlDao {
+        override fun observeAccountOrders() = flowOf(emptyList<CbAccountOrderPreviewEntity>())
+        override suspend fun getAccountOrdersOnce() = emptyList<CbAccountOrderPreviewEntity>()
+        override suspend fun upsertAccountOrder(order: CbAccountOrderPreviewEntity) {}
+        override fun observeBaseAssetLinks() = flowOf(emptyList<CbBaseAssetLinkEntity>())
+        override suspend fun getBaseAssetLinksOnce() = emptyList<CbBaseAssetLinkEntity>()
+        override suspend fun upsertBaseAssetLink(link: CbBaseAssetLinkEntity) {}
+        override fun observePaymentInvoices() = flowOf(emptyList<CbPaymentInvoiceEntity>())
+        override suspend fun getPaymentInvoicesOnce() = emptyList<CbPaymentInvoiceEntity>()
+        override suspend fun upsertPaymentInvoice(invoice: CbPaymentInvoiceEntity) {}
+        override fun observeSecurityPolicy() = flowOf<CbAgentKitSecurityPolicyEntity?>(null)
+        override suspend fun getSecurityPolicyOnce(): CbAgentKitSecurityPolicyEntity? = null
+        override suspend fun upsertSecurityPolicy(policy: CbAgentKitSecurityPolicyEntity) {}
+        override fun observeAllowedDestinations() = flowOf(emptyList<CbAllowedDestinationEntity>())
+        override suspend fun getAllowedDestinationsOnce() = emptyList<CbAllowedDestinationEntity>()
+        override suspend fun upsertAllowedDestination(destination: CbAllowedDestinationEntity) {}
+        override fun observeControlAuditEvents() = flowOf(emptyList<CbControlAuditEventEntity>())
+        override suspend fun getControlAuditEventsOnce() = emptyList<CbControlAuditEventEntity>()
+        override suspend fun insertControlAuditEvent(event: CbControlAuditEventEntity) {}
+    }
+
+    private val coinbaseControlEngine = CoinbaseControlCenterEngine(
+        dao = resolvedCoinbaseControlDao,
+        coinbaseClient = coinbaseInfraClientOverride,
+        baseRpcClient = baseRpcClientOverride,
+        aiAnalystClient = coinbaseAiAnalystOverride,
+    )
+
+    val cbAccountOrdersFlow: Flow<List<CbAccountOrderPreviewEntity>> = coinbaseControlEngine.accountOrdersFlow
+    val cbBaseAssetLinksFlow: Flow<List<CbBaseAssetLinkEntity>> = coinbaseControlEngine.baseAssetLinksFlow
+    val cbPaymentInvoicesFlow: Flow<List<CbPaymentInvoiceEntity>> = coinbaseControlEngine.paymentInvoicesFlow
+    val cbSecurityPolicyFlow: Flow<CbAgentKitSecurityPolicyEntity?> = coinbaseControlEngine.securityPolicyFlow
+    val cbAllowedDestinationsFlow: Flow<List<CbAllowedDestinationEntity>> = coinbaseControlEngine.allowedDestinationsFlow
+    val cbAuditEventsFlow: Flow<List<CbControlAuditEventEntity>> = coinbaseControlEngine.auditEventsFlow
+
+    suspend fun ensureCoinbaseControlSeeded() = coinbaseControlEngine.ensureSeeded()
+
+    suspend fun fetchCoinbaseMarketPairs(pairs: List<String> = CoinbaseControlCenterEngine.DEFAULT_MARKET_PAIRS): Result<List<CoinbasePairQuote>> =
+        coinbaseControlEngine.fetchMarketPairs(pairs)
+
+    suspend fun probeCoinbaseAccountPortfolio(optionalBearerToken: String?): CoinbaseAccountPortfolioSnapshot =
+        coinbaseControlEngine.probeAccountPortfolio(optionalBearerToken)
+
+    suspend fun stageCoinbaseOrderPreview(
+        pair: String,
+        side: String,
+        baseAmountDecimal: String,
+        optionalBearerToken: String?,
+    ): Result<CbAccountOrderPreviewEntity> =
+        coinbaseControlEngine.stageAccountOrderPreview(pair, side, baseAmountDecimal, optionalBearerToken)
+
+    suspend fun stageCoinbaseUsdUsdcConversion(
+        amountUsdDecimal: String,
+        usdToUsdc: Boolean,
+    ): Result<CbAccountOrderPreviewEntity> =
+        coinbaseControlEngine.stageUsdUsdcConversion(amountUsdDecimal, usdToUsdc)
+
+    suspend fun stageCoinbaseInternalTransfer(
+        assetSymbol: String,
+        amountDecimal: String,
+        fromPortfolio: String,
+        toPortfolio: String,
+    ): Result<CbAccountOrderPreviewEntity> =
+        coinbaseControlEngine.stageInternalPortfolioTransfer(assetSymbol, amountDecimal, fromPortfolio, toPortfolio)
+
+    suspend fun cancelCoinbaseOrderPreview(orderId: String): Result<CbAccountOrderPreviewEntity> =
+        coinbaseControlEngine.cancelAccountOrderPreview(orderId)
+
+    suspend fun updateAgentKitPolicy(
+        maxTxUsd: Double,
+        dailySpendLimitUsd: Double,
+        enforceAllowlist: Boolean,
+        resetSpentToday: Boolean = false,
+    ): Result<CbAgentKitSecurityPolicyEntity> =
+        coinbaseControlEngine.updateAgentKitPolicy(maxTxUsd, dailySpendLimitUsd, enforceAllowlist, resetSpentToday)
+
+    suspend fun addCoinbaseAllowedDestination(
+        address: String,
+        label: String,
+        category: String,
+    ): Result<CbAllowedDestinationEntity> =
+        coinbaseControlEngine.addAllowedDestination(address, label, category)
+
+    suspend fun toggleCoinbaseAllowedDestination(destinationId: String): Result<CbAllowedDestinationEntity> =
+        coinbaseControlEngine.toggleAllowedDestination(destinationId)
+
+    suspend fun syncCoinbaseControlWalletBalances(
+        ownerAddress: String,
+        customRpcUrl: String? = null,
+    ): Result<BaseAddressRpcTelemetry> =
+        coinbaseControlEngine.syncBaseWalletBalances(ownerAddress, customRpcUrl)
+
+    suspend fun linkBaseAssetToAnika(
+        assetSymbol: String,
+        assetName: String,
+        standard: String,
+        contractAddress: String,
+        ownerAddress: String,
+        linkedDivision: String,
+        linkedProjectOrIpTitle: String,
+    ): Result<CbBaseAssetLinkEntity> =
+        coinbaseControlEngine.linkBaseAssetToAnika(
+            assetSymbol, assetName, standard, contractAddress, ownerAddress, linkedDivision, linkedProjectOrIpTitle,
+        )
+
+    suspend fun createCoinbasePaymentInvoice(
+        title: String,
+        assetSymbol: String,
+        amountDecimal: String,
+        recipientAddress: String,
+    ): Result<CbPaymentInvoiceEntity> =
+        coinbaseControlEngine.createPaymentInvoice(title, assetSymbol, amountDecimal, recipientAddress)
+
+    suspend fun recordCoinbaseInvoiceWalletDispatch(
+        invoiceId: String,
+        txHashOrNull: String?,
+        errorOrNull: String?,
+    ) = coinbaseControlEngine.recordInvoiceWalletDispatch(invoiceId, txHashOrNull, errorOrNull)
+
+    suspend fun reconcileCoinbasePaymentOnBase(
+        invoiceId: String?,
+        txHash: String,
+        customRpcUrl: String? = null,
+    ): Result<BaseTxVerificationResult> =
+        coinbaseControlEngine.reconcilePaymentTxOnBase(invoiceId, txHash, customRpcUrl)
+
+    suspend fun inspectBaseSmartContract(
+        contractAddress: String,
+        ownerAddress: String,
+        standard: String = "ERC20",
+        tokenId: String = "1",
+        customRpcUrl: String? = null,
+    ): Result<TokenCollateralCheckResult> =
+        coinbaseControlEngine.inspectSmartContract(contractAddress, ownerAddress, standard, tokenId, customRpcUrl)
+
+    suspend fun constructCoinbaseWalletTxPreview(
+        label: String,
+        toAddress: String,
+        ethValueDecimal: String,
+        calldataHex: String,
+        estimatedUsd: Double,
+    ): Result<StagedWalletTxPreview> =
+        coinbaseControlEngine.constructWalletTxPreview(label, toAddress, ethValueDecimal, calldataHex, estimatedUsd)
+
+    suspend fun analyzeStagedWalletTx(preview: StagedWalletTxPreview): Result<AiTxAnalysisReport> =
+        coinbaseControlEngine.analyzeStagedTransaction(preview)
+
+    suspend fun analyzeCoinbasePortfolioAndIp(
+        marketQuotesSummary: String,
+        linkedAssetsSummary: String,
+        ipValuationsSummary: String,
+    ): Result<AiPortfolioValuationReport> =
+        coinbaseControlEngine.analyzePortfolioAndIpValuation(marketQuotesSummary, linkedAssetsSummary, ipValuationsSummary)
 }
 
 

@@ -249,6 +249,14 @@ fun AppLauncherHubScreen(
             route = "nft_agent_suite",
             isHot = true,
         ),
+        BuiltInAppItem(
+            id = "coinbase_control_center",
+            title = "Coinbase Control",
+            subtitle = "Account, Wallet & AgentKit",
+            icon = Icons.Filled.AccountBalanceWallet,
+            route = "coinbase_control_center",
+            isHot = true,
+        ),
     )
 
     LazyVerticalGrid(
