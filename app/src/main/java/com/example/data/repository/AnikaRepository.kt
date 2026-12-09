@@ -145,6 +145,20 @@ import com.example.data.model.AgentTaskDelegationEntity
 import com.example.data.model.AgentPaymentRecordEntity
 import com.example.data.model.NexusAuditLedgerEntity
 import com.example.nexus.UniversalConnectEngine
+import com.example.data.local.GarciaExchangeDao
+import com.example.data.model.AgentCommsMessageEntity
+import com.example.data.model.BuiltAgentToolEntity
+import com.example.data.model.ExchangeAgentEntity
+import com.example.data.model.ExchangeExecutionRecordEntity
+import com.example.data.model.ExchangeSkillEntity
+import com.example.data.model.LiveBaseAssetQuoteEntity
+import com.example.nexus.AiAgentTestEvaluation
+import com.example.nexus.AiExchangeTradePlan
+import com.example.nexus.FirebaseGarciaExchangeAiClient
+import com.example.nexus.GarciaExchangeAgentEngine
+import com.example.nexus.GarciaExchangeAiClient
+import com.example.wallet.CoinbaseCandlePoint
+import com.example.wallet.CoinbaseOrderBookSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -174,9 +188,11 @@ class AnikaRepository(
     private val coinbaseControlDao: CoinbaseControlDao? = null,
     private val masterIpCatalogDao: MasterIpCatalogDao? = null,
     private val nexusToolboxDao: NexusToolboxDao? = null,
+    private val garciaExchangeDao: GarciaExchangeDao? = null,
     coinbaseInfraClientOverride: CoinbaseInfrastructureClient = HttpCoinbaseInfrastructureClient(),
     baseRpcClientOverride: BaseRpcClient = HttpBaseRpcClient(),
     coinbaseAiAnalystOverride: CoinbaseAiAnalystClient = FirebaseCoinbaseAiAnalystClient(),
+    garciaExchangeAiOverride: GarciaExchangeAiClient = FirebaseGarciaExchangeAiClient(),
 ) {
 
     private val autonomousEngine = MuseAutonomousEngine(
@@ -1507,6 +1523,139 @@ class AnikaRepository(
         txReference = txReference,
         notes = notes,
     )
+
+    private val resolvedGarciaExchangeDao: GarciaExchangeDao = garciaExchangeDao ?: object : GarciaExchangeDao {
+        override fun observeLiveBaseAssets() = flowOf(emptyList<LiveBaseAssetQuoteEntity>())
+        override suspend fun getLiveBaseAssetsOnce() = emptyList<LiveBaseAssetQuoteEntity>()
+        override suspend fun upsertLiveBaseAsset(asset: LiveBaseAssetQuoteEntity) {}
+        override suspend fun upsertLiveBaseAssets(assets: List<LiveBaseAssetQuoteEntity>) {}
+        override fun observeExchangeAgents() = flowOf(emptyList<ExchangeAgentEntity>())
+        override suspend fun getExchangeAgentsOnce() = emptyList<ExchangeAgentEntity>()
+        override suspend fun upsertExchangeAgent(agent: ExchangeAgentEntity) {}
+        override suspend fun upsertExchangeAgents(agents: List<ExchangeAgentEntity>) {}
+        override fun observeExchangeSkills() = flowOf(emptyList<ExchangeSkillEntity>())
+        override suspend fun getExchangeSkillsOnce() = emptyList<ExchangeSkillEntity>()
+        override suspend fun upsertExchangeSkill(skill: ExchangeSkillEntity) {}
+        override suspend fun upsertExchangeSkills(skills: List<ExchangeSkillEntity>) {}
+        override fun observeExecutionRecords() = flowOf(emptyList<ExchangeExecutionRecordEntity>())
+        override suspend fun getExecutionRecordsOnce() = emptyList<ExchangeExecutionRecordEntity>()
+        override suspend fun upsertExecutionRecord(record: ExchangeExecutionRecordEntity) {}
+        override fun observeAgentComms() = flowOf(emptyList<AgentCommsMessageEntity>())
+        override suspend fun getAgentCommsOnce() = emptyList<AgentCommsMessageEntity>()
+        override suspend fun insertAgentCommsMessage(message: AgentCommsMessageEntity) {}
+        override fun observeBuiltTools() = flowOf(emptyList<BuiltAgentToolEntity>())
+        override suspend fun getBuiltToolsOnce() = emptyList<BuiltAgentToolEntity>()
+        override suspend fun upsertBuiltTool(tool: BuiltAgentToolEntity) {}
+    }
+
+    private val garciaExchangeEngine = GarciaExchangeAgentEngine(
+        dao = resolvedGarciaExchangeDao,
+        coinbaseControlDao = resolvedCoinbaseControlDao,
+        nexusToolboxDao = resolvedNexusToolboxDao,
+        baseRpcClient = baseRpcClientOverride,
+        coinbaseClient = coinbaseInfraClientOverride,
+        aiClient = garciaExchangeAiOverride,
+    )
+
+    val garciaLiveAssetsFlow: Flow<List<LiveBaseAssetQuoteEntity>> = garciaExchangeEngine.liveAssetsFlow
+    val garciaAgentsFlow: Flow<List<ExchangeAgentEntity>> = garciaExchangeEngine.agentsFlow
+    val garciaSkillsFlow: Flow<List<ExchangeSkillEntity>> = garciaExchangeEngine.skillsFlow
+    val garciaExecutionRecordsFlow: Flow<List<ExchangeExecutionRecordEntity>> = garciaExchangeEngine.executionRecordsFlow
+    val garciaAgentCommsFlow: Flow<List<AgentCommsMessageEntity>> = garciaExchangeEngine.agentCommsFlow
+    val garciaBuiltToolsFlow: Flow<List<BuiltAgentToolEntity>> = garciaExchangeEngine.builtToolsFlow
+
+    suspend fun ensureGarciaExchangeSeeded(ownerAddress: String = com.example.wallet.LeonardGarciaRegistry.VALIDATOR_ADDRESS) =
+        garciaExchangeEngine.ensureSeeded(ownerAddress)
+
+    suspend fun syncGarciaLiveBaseAssets(
+        ownerAddress: String = com.example.wallet.LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+        selectedPair: String = "ETH-USD",
+        customRpcUrl: String? = null,
+    ): Result<Triple<List<LiveBaseAssetQuoteEntity>, CoinbaseOrderBookSnapshot?, List<CoinbaseCandlePoint>>> =
+        garciaExchangeEngine.syncAllLiveBaseAssets(ownerAddress, selectedPair, customRpcUrl)
+
+    suspend fun runGarciaTradingAgentPlan(
+        agentId: String,
+        objective: String,
+    ): Result<AiExchangeTradePlan> = garciaExchangeEngine.runTradingAgentPlan(agentId, objective)
+
+    suspend fun stageGarciaBaseSwapOrOrder(
+        tokenInSymbol: String,
+        tokenOutSymbol: String,
+        amountInDecimal: String,
+        slippageBps: Int,
+        estimatedDrawdownPct: Double = 0.0,
+    ): Result<ExchangeExecutionRecordEntity> = garciaExchangeEngine.stageBaseSwapOrOrder(
+        tokenInSymbol, tokenOutSymbol, amountInDecimal, slippageBps, estimatedDrawdownPct,
+    )
+
+    suspend fun editGarciaExecutionRecord(
+        recordId: String,
+        newAmountInDecimal: String,
+        newSlippageBps: Int,
+    ): Result<ExchangeExecutionRecordEntity> =
+        garciaExchangeEngine.editExecutionRecord(recordId, newAmountInDecimal, newSlippageBps)
+
+    suspend fun cancelGarciaExecutionRecord(recordId: String): Result<ExchangeExecutionRecordEntity> =
+        garciaExchangeEngine.cancelExecutionRecord(recordId)
+
+    suspend fun recordGarciaSwapWalletSignature(
+        recordId: String,
+        txHashOrNull: String?,
+        errorOrNull: String?,
+    ) = garciaExchangeEngine.recordSwapWalletSignature(recordId, txHashOrNull, errorOrNull)
+
+    suspend fun verifyGarciaSwapTxOnBase(
+        recordId: String,
+        txHash: String,
+        customRpcUrl: String? = null,
+    ): Result<BaseTxVerificationResult> = garciaExchangeEngine.verifySwapTxOnBase(recordId, txHash, customRpcUrl)
+
+    suspend fun toggleGarciaAgentAutoStopReset(agentId: String): Result<ExchangeAgentEntity> =
+        garciaExchangeEngine.toggleAgentAutoStopReset(agentId)
+
+    suspend fun createAndTestGarciaAgent(
+        name: String,
+        role: String,
+        systemPrompt: String,
+        assignedSkillsCsv: String,
+        maxTradeUsd: Double,
+        autoStopDrawdownPct: Double,
+    ): Result<Pair<ExchangeAgentEntity, AiAgentTestEvaluation?>> = garciaExchangeEngine.createAndTestAgent(
+        name, role, systemPrompt, assignedSkillsCsv, maxTradeUsd, autoStopDrawdownPct,
+    )
+
+    suspend fun testExistingGarciaAgent(agentId: String): Result<ExchangeAgentEntity> =
+        garciaExchangeEngine.testExistingAgent(agentId)
+
+    suspend fun executeGarciaSkill(
+        skillId: String,
+        parameterInput: String,
+    ): Result<ExchangeSkillEntity> = garciaExchangeEngine.executeSkill(skillId, parameterInput)
+
+    suspend fun sendGarciaAgentComms(
+        fromAgentId: String,
+        fromAgentName: String,
+        toAgentId: String,
+        toAgentName: String,
+        topic: String,
+        messagePayload: String,
+        taskStatus: String = "VERIFIED",
+    ): AgentCommsMessageEntity = garciaExchangeEngine.sendVerifiedAgentComms(
+        fromAgentId, fromAgentName, toAgentId, toAgentName, topic, messagePayload, taskStatus,
+    )
+
+    suspend fun buildAndTestGarciaAppTool(
+        prompt: String,
+        category: String,
+        publishImmediately: Boolean = true,
+    ): Result<BuiltAgentToolEntity> = garciaExchangeEngine.buildAndTestAppTool(prompt, category, publishImmediately)
+
+    suspend fun toggleGarciaToolPublished(toolId: String): Result<BuiltAgentToolEntity> =
+        garciaExchangeEngine.toggleToolPublished(toolId)
+
+    suspend fun runGarciaBuiltTool(toolId: String): Result<BuiltAgentToolEntity> =
+        garciaExchangeEngine.runBuiltTool(toolId)
 }
 
 

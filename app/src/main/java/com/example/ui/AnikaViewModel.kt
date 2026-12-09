@@ -63,6 +63,8 @@ import com.example.nexus.RawBatchFileItem
 import com.example.nexus.MasterIpCatalogUiState
 import com.example.nexus.NexusToolboxTab
 import com.example.nexus.NexusToolboxUiState
+import com.example.nexus.GarciaExchangeTab
+import com.example.nexus.GarciaExchangeUiState
 import com.example.wallet.ContractTemplateType
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -563,6 +565,8 @@ class AnikaViewModel(
     val masterIpCatalogState: StateFlow<MasterIpCatalogUiState> = _masterIpCatalogMeta.asStateFlow()
     private val _nexusToolboxMeta = MutableStateFlow(NexusToolboxUiState())
     val nexusToolboxState: StateFlow<NexusToolboxUiState> = _nexusToolboxMeta.asStateFlow()
+    private val _garciaExchangeMeta = MutableStateFlow(GarciaExchangeUiState())
+    val garciaExchangeState: StateFlow<GarciaExchangeUiState> = _garciaExchangeMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1526,6 +1530,7 @@ class AnikaViewModel(
             repository.ensureCoinbaseControlSeeded()
             repository.ensureMasterIpCatalogSeeded()
             repository.ensureNexusToolboxSeeded()
+            repository.ensureGarciaExchangeSeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1805,6 +1810,51 @@ class AnikaViewModel(
                 val maxBlk = pings.mapNotNull { it.lastBlockNumber }.maxOrNull() ?: 0L
                 if (maxBlk > 0L) {
                     _nexusToolboxMeta.update { cur -> cur.copy(baseBlockNumber = maxBlk) }
+                    _garciaExchangeMeta.update { cur -> cur.copy(baseBlockNumber = maxBlk) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            val (cdpState, cdpNote) = repository.evaluateNexusCdpConnection()
+            _garciaExchangeMeta.update { it.copy(cdpStatusBadge = cdpState.badgeText, cdpStatusNote = cdpNote) }
+        }
+        viewModelScope.launch {
+            repository.garciaLiveAssetsFlow.collect { list ->
+                _garciaExchangeMeta.update { it.copy(liveAssets = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.garciaAgentsFlow.collect { list ->
+                _garciaExchangeMeta.update { it.copy(agents = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.garciaSkillsFlow.collect { list ->
+                _garciaExchangeMeta.update { it.copy(skills = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.garciaExecutionRecordsFlow.collect { list ->
+                _garciaExchangeMeta.update { it.copy(executionRecords = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.garciaAgentCommsFlow.collect { list ->
+                _garciaExchangeMeta.update { it.copy(agentComms = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.garciaBuiltToolsFlow.collect { list ->
+                _garciaExchangeMeta.update { it.copy(builtTools = list) }
+            }
+        }
+        viewModelScope.launch {
+            _walletState.collect { ws ->
+                _garciaExchangeMeta.update {
+                    it.copy(
+                        connectedWalletAddress = ws.linkedAddress,
+                        isCoinbaseWalletInstalled = ws.isCoinbaseWalletInstalled,
+                    )
                 }
             }
         }
@@ -10077,6 +10127,368 @@ class AnikaViewModel(
 
     fun clearNexusToolboxMessages() {
         _nexusToolboxMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun selectGarciaExchangeTab(tab: GarciaExchangeTab) {
+        _garciaExchangeMeta.update { it.copy(activeTab = tab, errorMessage = null) }
+    }
+
+    fun selectGarciaMarketPair(pair: String) {
+        val clean = pair.trim().uppercase(Locale.US).ifBlank { "ETH-USD" }
+        _garciaExchangeMeta.update { it.copy(selectedMarketPair = clean) }
+        syncGarciaLiveAssets(clean)
+    }
+
+    fun syncGarciaLiveAssets(pair: String = _garciaExchangeMeta.value.selectedMarketPair) {
+        val owner = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        val (cdpState, cdpNote) = repository.evaluateNexusCdpConnection()
+        viewModelScope.launch {
+            _garciaExchangeMeta.update {
+                it.copy(
+                    isSyncingAssets = true,
+                    errorMessage = null,
+                    cdpStatusBadge = cdpState.badgeText,
+                    cdpStatusNote = cdpNote,
+                )
+            }
+            repository.syncGarciaLiveBaseAssets(owner, pair, rpcUrl).fold(
+                onSuccess = { (assets, book, candles) ->
+                    val maxBlk = assets.maxOfOrNull { it.lastSyncedBlock } ?: _garciaExchangeMeta.value.baseBlockNumber
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            isSyncingAssets = false,
+                            orderBookSnapshot = book ?: it.orderBookSnapshot,
+                            candles = if (candles.isNotEmpty()) candles else it.candles,
+                            baseBlockNumber = if (maxBlk > 0L) maxBlk else it.baseBlockNumber,
+                            bannerMessage = "Synced ${assets.size} live Base tokens & contracts ($pair).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update {
+                        it.copy(isSyncingAssets = false, errorMessage = err.localizedMessage ?: "Live Base asset sync failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun runGarciaTradingAgent(agentId: String, objective: String) {
+        viewModelScope.launch {
+            _garciaExchangeMeta.update { it.copy(isRunningAgentAi = true, errorMessage = null) }
+            repository.runGarciaTradingAgentPlan(agentId, objective).fold(
+                onSuccess = { plan ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            isRunningAgentAi = false,
+                            lastTradePlan = plan,
+                            bannerMessage = "AI Plan (${plan.modelUsed}): ${plan.recommendedSide} ${plan.recommendedPair} (~$${String.format(Locale.US, "%.2f", plan.suggestedAmountUsd)}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update {
+                        it.copy(isRunningAgentAi = false, errorMessage = err.localizedMessage ?: "Trading agent planning blocked.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun stageGarciaBaseSwap(
+        tokenInSymbol: String,
+        tokenOutSymbol: String,
+        amountInDecimal: String,
+        slippageBps: Int,
+        estimatedDrawdownPct: Double = 0.0,
+    ) {
+        viewModelScope.launch {
+            repository.stageGarciaBaseSwapOrOrder(
+                tokenInSymbol = tokenInSymbol,
+                tokenOutSymbol = tokenOutSymbol,
+                amountInDecimal = amountInDecimal,
+                slippageBps = slippageBps,
+                estimatedDrawdownPct = estimatedDrawdownPct,
+            ).fold(
+                onSuccess = { rec ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Staged ${rec.pairOrRoute} (${rec.amountInLabel}) -> Sign in Coinbase Wallet.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update {
+                        it.copy(errorMessage = err.localizedMessage ?: "Swap staging blocked by policy.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun editGarciaOrder(recordId: String, newAmountInDecimal: String, newSlippageBps: Int) {
+        viewModelScope.launch {
+            repository.editGarciaExecutionRecord(recordId, newAmountInDecimal, newSlippageBps).fold(
+                onSuccess = { rec ->
+                    _garciaExchangeMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Edited order ${rec.pairOrRoute} -> ${rec.amountInLabel}.")
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun cancelGarciaOrder(recordId: String) {
+        viewModelScope.launch {
+            repository.cancelGarciaExecutionRecord(recordId).fold(
+                onSuccess = { rec ->
+                    _garciaExchangeMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Cancelled ${rec.pairOrRoute}.")
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun signGarciaSwapInWallet(recordId: String) {
+        val record = _garciaExchangeMeta.value.executionRecords.firstOrNull { it.id == recordId } ?: return
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _garciaExchangeMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) not installed. Connect wallet for authorized signing.")
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _garciaExchangeMeta.update {
+                it.copy(errorMessage = "Connect Coinbase Wallet first before signing ${record.pairOrRoute}.")
+            }
+            return
+        }
+        client.sendTransaction(
+            fromAddress = fromAddress,
+            toAddress = record.routerOrExchangeTarget,
+            valueWeiHex = "0x0",
+            dataHex = record.calldataHex,
+            chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+        ) { txResult ->
+            viewModelScope.launch {
+                txResult.fold(
+                    onSuccess = { txHash ->
+                        repository.recordGarciaSwapWalletSignature(recordId, txHash, null)
+                        _garciaExchangeMeta.update {
+                            it.copy(
+                                errorMessage = null,
+                                bannerMessage = "Signed SwapRouter02 tx: ${txHash.take(12)}…",
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        repository.recordGarciaSwapWalletSignature(recordId, null, err.localizedMessage)
+                        _garciaExchangeMeta.update {
+                            it.copy(errorMessage = err.localizedMessage ?: "Wallet signature declined.")
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun verifyGarciaSwapOnBase(recordId: String, txHash: String) {
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        viewModelScope.launch {
+            repository.verifyGarciaSwapTxOnBase(recordId, txHash, rpcUrl).fold(
+                onSuccess = { res ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            lastVerifiedTx = res,
+                            errorMessage = null,
+                            bannerMessage = "Base RPC verified ${res.txHash.take(10)}… -> ${res.statusLabel}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun toggleGarciaAutoStop(agentId: String) {
+        viewModelScope.launch {
+            repository.toggleGarciaAgentAutoStopReset(agentId).fold(
+                onSuccess = { agent ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "${agent.name}: status=${agent.status}, autoStopArmed=${agent.isAutoStopArmed}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun createAndTestGarciaAgent(
+        name: String,
+        role: String,
+        systemPrompt: String,
+        assignedSkillsCsv: String,
+        maxTradeUsd: Double,
+        autoStopDrawdownPct: Double,
+    ) {
+        viewModelScope.launch {
+            _garciaExchangeMeta.update { it.copy(isRunningAgentAi = true, errorMessage = null) }
+            repository.createAndTestGarciaAgent(
+                name, role, systemPrompt, assignedSkillsCsv, maxTradeUsd, autoStopDrawdownPct,
+            ).fold(
+                onSuccess = { (agent, eval) ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            isRunningAgentAi = false,
+                            bannerMessage = "Deployed & tested '${agent.name}' (${eval?.modelUsed ?: "local"}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update {
+                        it.copy(isRunningAgentAi = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun testGarciaAgent(agentId: String) {
+        viewModelScope.launch {
+            _garciaExchangeMeta.update { it.copy(isRunningAgentAi = true, errorMessage = null) }
+            repository.testExistingGarciaAgent(agentId).fold(
+                onSuccess = { agent ->
+                    _garciaExchangeMeta.update {
+                        it.copy(isRunningAgentAi = false, bannerMessage = "Agent '${agent.name}' test complete (${agent.status}).")
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update {
+                        it.copy(isRunningAgentAi = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun executeGarciaSkill(skillId: String, parameterInput: String) {
+        viewModelScope.launch {
+            repository.executeGarciaSkill(skillId, parameterInput).fold(
+                onSuccess = { skill ->
+                    _garciaExchangeMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Executed ${skill.skillKey}: ${skill.lastOutputSummary}")
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun sendGarciaAgentComms(
+        fromAgentId: String,
+        toAgentId: String,
+        topic: String,
+        messagePayload: String,
+    ) {
+        val agents = _garciaExchangeMeta.value.agents
+        val fromName = agents.firstOrNull { it.id == fromAgentId }?.name ?: fromAgentId
+        val toName = agents.firstOrNull { it.id == toAgentId }?.name ?: toAgentId
+        viewModelScope.launch {
+            val msg = repository.sendGarciaAgentComms(
+                fromAgentId = fromAgentId,
+                fromAgentName = fromName,
+                toAgentId = toAgentId,
+                toAgentName = toName,
+                topic = topic,
+                messagePayload = messagePayload,
+            )
+            _garciaExchangeMeta.update {
+                it.copy(
+                    errorMessage = null,
+                    bannerMessage = "Verified agent message ${msg.verificationHash.take(10)}… sent to ${msg.toAgentName}.",
+                )
+            }
+        }
+    }
+
+    fun buildGarciaAppTool(prompt: String, category: String, publishImmediately: Boolean = true) {
+        viewModelScope.launch {
+            _garciaExchangeMeta.update { it.copy(isBuildingTool = true, errorMessage = null) }
+            repository.buildAndTestGarciaAppTool(prompt, category, publishImmediately).fold(
+                onSuccess = { tool ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            isBuildingTool = false,
+                            bannerMessage = "Built & tested '${tool.title}' (${tool.testStatus}) -> Launcher=${tool.isPublishedToLauncher}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update {
+                        it.copy(isBuildingTool = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun toggleGarciaToolPublished(toolId: String) {
+        viewModelScope.launch {
+            repository.toggleGarciaToolPublished(toolId).fold(
+                onSuccess = { tool ->
+                    _garciaExchangeMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "${tool.title} launcher publish=${tool.isPublishedToLauncher}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun runGarciaBuiltTool(toolId: String) {
+        viewModelScope.launch {
+            repository.runGarciaBuiltTool(toolId).fold(
+                onSuccess = { tool ->
+                    _garciaExchangeMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = tool.lastRunResult)
+                    }
+                    notifyMessage(tool.lastRunResult)
+                },
+                onFailure = { err ->
+                    _garciaExchangeMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun clearGarciaExchangeMessages() {
+        _garciaExchangeMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
     }
 
     class Factory(
