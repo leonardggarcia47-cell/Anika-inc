@@ -207,7 +207,7 @@ object GoogleBackgroundCheckCoordinator {
             category = "Drive • Gmail • Sheets • Docs • Calendar",
             status = if (isSignedIn && bridgeHealth.isSuccess) GoogleProductHealthStatus.CONNECTED else GoogleProductHealthStatus.CONFIGURED,
             latencyMs = null,
-            detail = "6 OAuth scopes enabled • Drive, Gmail, Sheets, Docs, Calendar connected via Cloud Run",
+            detail = "Workspace GCP ${AnikaGoogleBindings.WORKSPACE_PROJECT_ID} (#${AnikaGoogleBindings.WORKSPACE_PROJECT_NUMBER}) • 6 OAuth scopes connected via Cloud Run",
         )
 
         // 6. Cloud Pub/Sub & Immutable Audit Trail

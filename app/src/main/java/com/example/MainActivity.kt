@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
             musicAssetDao = database.musicAssetDao(),
             nftAgentDao = database.nftAgentDao(),
             coinbaseControlDao = database.coinbaseControlDao(),
+            masterIpCatalogDao = database.masterIpCatalogDao(),
+            nexusToolboxDao = database.nexusToolboxDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)

@@ -346,4 +346,56 @@ class AnikaGoogleBridgeRobolectricTest {
             .performScrollToNode(hasTestTag("connection_readiness_card"))
         composeRule.onNodeWithTag("connection_readiness_card").assertIsDisplayed()
     }
+
+    @Test
+    fun googleCloudAssetInventoryCard_displaysBothProjectsAndLaunchesConsoleUrl() {
+        assertEquals("project-f9da57cd-bc34-4d2a-99c", AnikaGoogleBindings.WORKSPACE_PROJECT_ID)
+        assertEquals("547951550102", AnikaGoogleBindings.WORKSPACE_PROJECT_NUMBER)
+        assertEquals(
+            "https://console.cloud.google.com/iam-admin/asset-inventory/resources?project=project-f9da57cd-bc34-4d2a-99c",
+            AnikaGoogleBindings.WORKSPACE_ASSET_INVENTORY_URL,
+        )
+        val inventory = AnikaGoogleBindings.provisionedAssetInventory()
+        assertTrue(inventory.any { it.projectId == AnikaGoogleBindings.WORKSPACE_PROJECT_ID })
+        assertTrue(inventory.any { it.projectId == AnikaGoogleBindings.GCP_PROJECT_ID })
+
+        var openedUrl: String? = null
+        var copiedPair: Pair<String, String>? = null
+
+        composeRule.setContent {
+            AnikaTheme(darkTheme = true) {
+                GoogleBridgeScreen(
+                    state = AnikaGoogleBridgeUiState(),
+                    isSignedIn = true,
+                    userEmail = AnikaGoogleBindings.OPERATOR_EMAIL,
+                    onSaveBridgeUrl = {},
+                    onRefreshBridge = {},
+                    onRunConnectorAction = { _, _ -> },
+                    onSyncIpMetadata = {},
+                    onSyncGarciaRoyalty = {},
+                    onRequestExplicitOperation = {},
+                    onDismissExplicitDialog = {},
+                    onConfirmExplicitOperation = { _, _ -> },
+                    onDismissError = {},
+                    onSignInClick = {},
+                    onCopyText = { label, value -> copiedPair = label to value },
+                    onOpenExternalUrl = { url -> openedUrl = url },
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("google_bridge_screen")
+            .performScrollToNode(hasTestTag("gcp_asset_inventory_card"))
+        composeRule.onNodeWithTag("gcp_asset_inventory_card").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("open_workspace_asset_inventory_btn").performClick()
+        assertEquals(
+            "https://console.cloud.google.com/iam-admin/asset-inventory/resources?project=project-f9da57cd-bc34-4d2a-99c",
+            openedUrl,
+        )
+
+        composeRule.onNodeWithTag("copy_workspace_project_id_btn").performClick()
+        assertEquals("Workspace GCP Project ID" to "project-f9da57cd-bc34-4d2a-99c", copiedPair)
+    }
 }

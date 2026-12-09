@@ -58,6 +58,22 @@ import com.example.nexus.NftCommandCenterService
 import com.example.nexus.StagedWalletTxPreview
 import com.example.nexus.UniversalIpValuationEngine
 import com.example.nexus.WalletInventorySnapshot
+import com.example.data.local.MasterIpCatalogDao
+import com.example.data.model.MasterIpAssetRecordEntity
+import com.example.data.model.DualDriveAccountConfigEntity
+import com.example.data.model.MasterIpIngestionBatchEntity
+import com.example.data.model.MasterIpCategory
+import com.example.nexus.MasterIpCatalogEngine
+import com.example.nexus.RawBatchFileItem
+import com.example.data.local.NexusToolboxDao
+import com.example.data.model.NexusWorkspaceEntity
+import com.example.data.model.NexusSecurityCheckEntity
+import com.example.data.model.NexusDeploymentRecordEntity
+import com.example.data.model.NexusGasSponsorshipLedgerEntity
+import com.example.nexus.CdpConnectionState
+import com.example.nexus.NexusToolboxEngine
+import com.example.wallet.ContractPreflightReport
+import com.example.wallet.ContractTemplateType
 import com.example.wallet.BaseAddressRpcTelemetry
 import com.example.wallet.BaseRpcClient
 import com.example.wallet.BaseTxVerificationResult
@@ -130,6 +146,7 @@ import com.example.data.model.AgentPaymentRecordEntity
 import com.example.data.model.NexusAuditLedgerEntity
 import com.example.nexus.UniversalConnectEngine
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import java.io.InputStream
 
@@ -155,6 +172,8 @@ class AnikaRepository(
     private val musicAssetDao: MusicAssetDao? = null,
     private val nftAgentDao: NftAgentDao? = null,
     private val coinbaseControlDao: CoinbaseControlDao? = null,
+    private val masterIpCatalogDao: MasterIpCatalogDao? = null,
+    private val nexusToolboxDao: NexusToolboxDao? = null,
     coinbaseInfraClientOverride: CoinbaseInfrastructureClient = HttpCoinbaseInfrastructureClient(),
     baseRpcClientOverride: BaseRpcClient = HttpBaseRpcClient(),
     coinbaseAiAnalystOverride: CoinbaseAiAnalystClient = FirebaseCoinbaseAiAnalystClient(),
@@ -1337,6 +1356,157 @@ class AnikaRepository(
         ipValuationsSummary: String,
     ): Result<AiPortfolioValuationReport> =
         coinbaseControlEngine.analyzePortfolioAndIpValuation(marketQuotesSummary, linkedAssetsSummary, ipValuationsSummary)
+
+    private val resolvedMasterIpCatalogDao: MasterIpCatalogDao = masterIpCatalogDao ?: object : MasterIpCatalogDao {
+        override fun observeAllMasterIpAssets() = flowOf(emptyList<MasterIpAssetRecordEntity>())
+        override fun observeMasterIpAssetsByCategory(category: String) = flowOf(emptyList<MasterIpAssetRecordEntity>())
+        override fun observeMasterIpAssetsByAccount(accountSource: String) = flowOf(emptyList<MasterIpAssetRecordEntity>())
+        override fun observeClusterVariants(clusterId: String) = flowOf(emptyList<MasterIpAssetRecordEntity>())
+        override suspend fun getAllMasterIpAssetsOnce() = emptyList<MasterIpAssetRecordEntity>()
+        override suspend fun getMasterIpAssetById(id: String): MasterIpAssetRecordEntity? = null
+        override suspend fun upsertMasterIpAsset(asset: MasterIpAssetRecordEntity) {}
+        override suspend fun upsertMasterIpAssets(assets: List<MasterIpAssetRecordEntity>) {}
+        override suspend fun deleteMasterIpAsset(id: String) {}
+        override suspend fun clearAllMasterIpAssets() {}
+        override fun observeDualDriveConfig() = flowOf<DualDriveAccountConfigEntity?>(null)
+        override suspend fun getDualDriveConfigOnce(): DualDriveAccountConfigEntity? = null
+        override suspend fun upsertDualDriveConfig(config: DualDriveAccountConfigEntity) {}
+        override fun observeIngestionBatches() = flowOf(emptyList<MasterIpIngestionBatchEntity>())
+        override suspend fun upsertIngestionBatch(batch: MasterIpIngestionBatchEntity) {}
+    }
+
+    private val masterIpCatalogEngine = MasterIpCatalogEngine(
+        masterCatalogDao = resolvedMasterIpCatalogDao,
+        ipValuationDao = ipValuationDao,
+    )
+
+    val masterIpAssetsFlow: Flow<List<MasterIpAssetRecordEntity>> = masterIpCatalogEngine.allAssetsFlow
+    val dualDriveConfigFlow: Flow<DualDriveAccountConfigEntity?> = masterIpCatalogEngine.dualDriveConfigFlow
+    val masterIpBatchesFlow: Flow<List<MasterIpIngestionBatchEntity>> = masterIpCatalogEngine.ingestionBatchesFlow
+
+    suspend fun ensureMasterIpCatalogSeeded() = masterIpCatalogEngine.ensureSeeded()
+
+    suspend fun updateMasterIpOwnerValue(assetId: String, declaredValueUsd: Double, askingPriceUsd: Double) =
+        masterIpCatalogEngine.updateOwnerDeclaredValue(assetId, declaredValueUsd, askingPriceUsd)
+
+    suspend fun runMasterIpBatchIntake(accountSource: String, email: String, category: MasterIpCategory, files: List<RawBatchFileItem>) =
+        masterIpCatalogEngine.processBatchIntake(accountSource, email, category, files)
+
+    suspend fun syncMasterIpToIpLiquidator() = masterIpCatalogEngine.syncToIpValuationEngine()
+
+    suspend fun exportMasterIpCatalogJson(): String = masterIpCatalogEngine.exportMasterCatalogToIpLiquidatorJson()
+
+    private val resolvedNexusToolboxDao: NexusToolboxDao = nexusToolboxDao ?: object : NexusToolboxDao {
+        override fun observeWorkspaces() = flowOf(emptyList<NexusWorkspaceEntity>())
+        override suspend fun getWorkspacesOnce() = emptyList<NexusWorkspaceEntity>()
+        override suspend fun getWorkspaceById(workspaceId: String): NexusWorkspaceEntity? = null
+        override suspend fun upsertWorkspace(workspace: NexusWorkspaceEntity) {}
+        override suspend fun upsertWorkspaces(workspaces: List<NexusWorkspaceEntity>) {}
+        override fun observeSecurityChecks() = flowOf(emptyList<NexusSecurityCheckEntity>())
+        override suspend fun getSecurityChecksForWorkspaceOnce(workspaceId: String) = emptyList<NexusSecurityCheckEntity>()
+        override suspend fun deleteSecurityChecksForWorkspace(workspaceId: String) {}
+        override suspend fun insertSecurityChecks(checks: List<NexusSecurityCheckEntity>) {}
+        override fun observeDeployments() = flowOf(emptyList<NexusDeploymentRecordEntity>())
+        override suspend fun getDeploymentsOnce() = emptyList<NexusDeploymentRecordEntity>()
+        override suspend fun getDeploymentById(deploymentId: String): NexusDeploymentRecordEntity? = null
+        override suspend fun upsertDeployment(record: NexusDeploymentRecordEntity) {}
+        override fun observeGasLedger() = flowOf(emptyList<NexusGasSponsorshipLedgerEntity>())
+        override suspend fun getGasLedgerOnce() = emptyList<NexusGasSponsorshipLedgerEntity>()
+        override suspend fun upsertGasLedgerEntry(entry: NexusGasSponsorshipLedgerEntity) {}
+    }
+
+    private val nexusToolboxEngine = NexusToolboxEngine(
+        dao = resolvedNexusToolboxDao,
+        onchainDeploymentDao = onchainDeploymentDao,
+        baseRpcClient = baseRpcClientOverride,
+    )
+
+    val nexusWorkspacesFlow: Flow<List<NexusWorkspaceEntity>> = nexusToolboxEngine.workspacesFlow
+    val nexusSecurityChecksFlow: Flow<List<NexusSecurityCheckEntity>> = nexusToolboxEngine.securityChecksFlow
+    val nexusDeploymentsFlow: Flow<List<NexusDeploymentRecordEntity>> = nexusToolboxEngine.deploymentsFlow
+    val nexusGasLedgerFlow: Flow<List<NexusGasSponsorshipLedgerEntity>> = nexusToolboxEngine.gasLedgerFlow
+
+    fun evaluateNexusCdpConnection(): Pair<CdpConnectionState, String> = nexusToolboxEngine.evaluateCdpConnection()
+
+    suspend fun ensureNexusToolboxSeeded() {
+        val currentAssets = verifiedAssetDao.observeAllVerifiedAssets().first()
+        nexusToolboxEngine.ensureSeeded(currentAssets)
+    }
+
+    suspend fun compileNexusWorkspace(
+        workspaceId: String,
+        template: ContractTemplateType,
+        contractNameInput: String,
+        symbolInput: String,
+        bytecodeInput: String,
+        maxGasGweiInput: Double,
+        linkedIpAsset: VerifiedAssetRecord?,
+        deployerAddress: String,
+        ethUsdPrice: Double,
+    ): Result<Pair<NexusWorkspaceEntity, ContractPreflightReport>> = nexusToolboxEngine.compileAndValidateWorkspace(
+        workspaceId = workspaceId,
+        template = template,
+        contractNameInput = contractNameInput,
+        symbolInput = symbolInput,
+        bytecodeInput = bytecodeInput,
+        maxGasGweiInput = maxGasGweiInput,
+        linkedIpAsset = linkedIpAsset,
+        deployerAddress = deployerAddress,
+        ethUsdPrice = ethUsdPrice,
+    )
+
+    suspend fun runNexusSecurityValidation(workspaceId: String): Result<Pair<NexusWorkspaceEntity, List<NexusSecurityCheckEntity>>> =
+        nexusToolboxEngine.runSecurityValidation(workspaceId)
+
+    suspend fun setNexusFounderApproval(workspaceId: String, approved: Boolean): Result<NexusWorkspaceEntity> =
+        nexusToolboxEngine.setFounderApproval(workspaceId, approved)
+
+    suspend fun stageNexusFactoryDeployment(
+        workspaceId: String,
+        deployerAddress: String,
+        currentGasGwei: Double,
+        useSponsoredGasLedger: Boolean,
+    ): Result<NexusDeploymentRecordEntity> = nexusToolboxEngine.stageFactoryDeployment(
+        workspaceId = workspaceId,
+        deployerAddress = deployerAddress,
+        currentGasGwei = currentGasGwei,
+        useSponsoredGasLedger = useSponsoredGasLedger,
+    )
+
+    suspend fun recordNexusWalletDeploymentSignature(
+        deploymentId: String,
+        txHashOrNull: String?,
+        errorOrNull: String?,
+        ethUsdPrice: Double,
+    ): Result<NexusDeploymentRecordEntity> = nexusToolboxEngine.recordWalletDeploymentSignature(
+        deploymentId = deploymentId,
+        txHashOrNull = txHashOrNull,
+        errorOrNull = errorOrNull,
+        ethUsdPrice = ethUsdPrice,
+    )
+
+    suspend fun verifyNexusDeploymentOnBase(
+        deploymentId: String,
+        customRpcUrl: String? = null,
+    ): Result<BaseTxVerificationResult> = nexusToolboxEngine.verifyDeploymentOnBase(deploymentId, customRpcUrl)
+
+    suspend fun recordNexusGasAccountingEntry(
+        workspaceId: String,
+        operationType: String,
+        estimatedGasUnits: Long,
+        gasPriceGwei: Double,
+        ethUsdPrice: Double,
+        txReference: String = "LOCAL_LEDGER_ESTIMATE",
+        notes: String = "",
+    ): Result<NexusGasSponsorshipLedgerEntity> = nexusToolboxEngine.recordGasAccountingEntry(
+        workspaceId = workspaceId,
+        operationType = operationType,
+        estimatedGasUnits = estimatedGasUnits,
+        gasPriceGwei = gasPriceGwei,
+        ethUsdPrice = ethUsdPrice,
+        txReference = txReference,
+        notes = notes,
+    )
 }
 
 

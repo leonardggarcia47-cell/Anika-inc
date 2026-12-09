@@ -28,9 +28,11 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
@@ -255,6 +257,30 @@ fun AppLauncherHubScreen(
             subtitle = "Account, Wallet & AgentKit",
             icon = Icons.Filled.AccountBalanceWallet,
             route = "coinbase_control_center",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "master_ip_catalog",
+            title = "Master IP Catalog",
+            subtitle = "7 Divisions & Dual Drive Ingestion",
+            icon = Icons.Filled.Inventory,
+            route = "master_ip_catalog",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "self_publisher_portal",
+            title = "Self-Publisher Portal",
+            subtitle = "Nexus Engine & 5-Pillar Charter",
+            icon = Icons.Filled.Publish,
+            route = "self_publisher_portal",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "nexus_toolbox",
+            title = "Nexus Toolbox",
+            subtitle = "12 Workspaces • CDP Factory & Gas",
+            icon = Icons.Filled.Build,
+            route = "nexus_toolbox",
             isHot = true,
         ),
     )

@@ -57,6 +57,7 @@ fun AnikaWebPortalSection(
     portalHtml: String,
     onExportFeedback: (String) -> Unit,
     onOpenExternalUrl: (String) -> Unit,
+    onOpenNativePortal: (() -> Unit)? = null,
 ) {
     val brand = LocalAnikaBrandColors.current
     val context = LocalContext.current
@@ -127,17 +128,29 @@ fun AnikaWebPortalSection(
                     }
                 }
 
-                IconButton(
-                    onClick = { fullscreenOpen = true },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("fullscreen_web_portal_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Fullscreen,
-                        contentDescription = "Open Fullscreen Web Portal",
-                        tint = brand.emerald,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onOpenNativePortal != null) {
+                        OutlinedButton(
+                            onClick = onOpenNativePortal,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("open_native_self_publisher_portal_btn"),
+                        ) {
+                            Text("Open Portal")
+                        }
+                    }
+                    IconButton(
+                        onClick = { fullscreenOpen = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("fullscreen_web_portal_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Fullscreen,
+                            contentDescription = "Open Fullscreen Web Portal",
+                            tint = brand.emerald,
+                        )
+                    }
                 }
             }
 

@@ -101,6 +101,9 @@ import com.example.ui.screens.MuseV6CommandCenterScreen
 import com.example.ui.screens.MusicAssetRegistryScreen
 import com.example.ui.screens.NftAgentSuiteScreen
 import com.example.ui.screens.CoinbaseControlCenterScreen
+import com.example.ui.screens.MasterIpCatalogScreen
+import com.example.ui.screens.NexusToolboxScreen
+import com.example.ui.screens.SelfPublisherPortalScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
 import com.example.ui.screens.WorldsAndIpScreen
@@ -145,6 +148,9 @@ object AnikaRoutes {
     const val ROUTE_MUSIC_ASSET_REGISTRY = "music_asset_registry"
     const val ROUTE_NFT_AGENT_SUITE = "nft_agent_suite"
     const val ROUTE_COINBASE_CONTROL = "coinbase_control_center"
+    const val ROUTE_MASTER_IP_CATALOG = "master_ip_catalog"
+    const val ROUTE_SELF_PUBLISHER_PORTAL = "self_publisher_portal"
+    const val ROUTE_NEXUS_TOOLBOX = "nexus_toolbox"
 }
 
 private data class NavDestinationItem(
@@ -879,6 +885,7 @@ fun AnikaApp(
                                 onSyncPartnerFeed = { viewModel.syncPartnerDisclosureFeed(context) },
                                 onDeleteDisclosure = { id -> viewModel.deleteDataDisclosure(id, context) },
                                 onDismissDataRevenueError = viewModel::dismissDataRevenueError,
+                                onOpenSelfPublisherPortal = { navigateToRoute(AnikaRoutes.ROUTE_SELF_PUBLISHER_PORTAL) },
                                 cloudRepositoryFactory = cloudRepositoryFactory,
                             )
                         }
@@ -1137,6 +1144,9 @@ fun AnikaApp(
                                     viewModel.toggleGoogleBackgroundMonitor(context, enabled)
                                 },
                                 onNavigateRoute = navigateToRoute,
+                                onOpenExternalUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
                             )
                         }
 
@@ -1481,6 +1491,89 @@ fun AnikaApp(
                                     viewModel.notifyMessage("Copied $label")
                                 },
                                 onDismissMessages = viewModel::clearCoinbaseControlMessages,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_MASTER_IP_CATALOG) {
+                            val masterState by viewModel.masterIpCatalogState.collectAsStateWithLifecycle()
+                            MasterIpCatalogScreen(
+                                assets = masterState.assets,
+                                dualDriveConfig = masterState.dualDriveConfig,
+                                ingestionBatches = masterState.ingestionBatches,
+                                onUpdateOwnerValue = viewModel::updateMasterIpOwnerValue,
+                                onRunBatchIntake = viewModel::runMasterIpBatchIntake,
+                                onSyncIpLiquidator = viewModel::syncMasterIpToIpLiquidator,
+                                onExportJson = viewModel::exportMasterIpCatalogJson,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                                onOpenIpValuation = { navigateToRoute(AnikaRoutes.ROUTE_IP_VALUATION) },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_SELF_PUBLISHER_PORTAL) {
+                            val cloudAgreements: List<com.example.data.model.PartnershipAgreement>
+                            val cloudSkills: List<com.example.data.model.TradingSkill>
+                            val activeUser = authenticatedUser
+                            if (activeUser != null) {
+                                val cloudViewModel: Gen5CloudViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+                                    key = "portal_${activeUser.uid}",
+                                    factory = remember(activeUser.uid, cloudRepositoryFactory) {
+                                        val repo = cloudRepositoryFactory?.invoke()
+                                            ?: FirestoreCloudSyncRepository(context.applicationContext)
+                                        Gen5CloudViewModel.factory(repo, activeUser.uid)
+                                    },
+                                )
+                                val agState by cloudViewModel.agreementsState.collectAsStateWithLifecycle()
+                                val skState by cloudViewModel.tradingSkillsState.collectAsStateWithLifecycle()
+                                cloudAgreements = (agState as? CloudCollectionState.Ready)?.items.orEmpty()
+                                cloudSkills = (skState as? CloudCollectionState.Ready)?.items.orEmpty()
+                            } else {
+                                cloudAgreements = emptyList()
+                                cloudSkills = listOfNotNull(skillGenState.activeConveyedSkill)
+                            }
+                            SelfPublisherPortalScreen(
+                                operatorName = activeUser?.displayName?.ifBlank { uiState.profile.creatorName }
+                                    ?: uiState.profile.creatorName,
+                                ensName = uiState.profile.ensName,
+                                walletAddress = walletState.linkedAddress ?: AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
+                                publisherConfig = publisherConfig,
+                                publisherAttestationHex = publisherAttestationHex,
+                                isAttestingPublisher = isAttestingPublisher,
+                                coinbaseInfraState = coinbaseInfraState,
+                                ethPriceUsd = ethPriceState.currentPriceUsd,
+                                agreements = cloudAgreements,
+                                skills = cloudSkills,
+                                onRefreshCoinbaseInfra = viewModel::refreshCoinbaseInfrastructure,
+                                onAttestCharter = viewModel::attestPublisherCharter,
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onNotifyMessage = viewModel::notifyMessage,
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_NEXUS_TOOLBOX) {
+                            val toolboxState by viewModel.nexusToolboxState.collectAsStateWithLifecycle()
+                            NexusToolboxScreen(
+                                state = toolboxState,
+                                onSelectTab = viewModel::selectNexusToolboxTab,
+                                onSelectWorkspace = viewModel::selectNexusWorkspace,
+                                onRefreshStatus = viewModel::refreshNexusBaseAndCdpStatus,
+                                onCompileWorkspace = viewModel::compileNexusWorkspace,
+                                onRunSecurityScan = viewModel::runNexusSecurityValidation,
+                                onToggleFounderApproval = viewModel::setNexusFounderApproval,
+                                onDeployViaFactory = viewModel::deployNexusWorkspaceViaFactory,
+                                onVerifyDeploymentTx = viewModel::verifyNexusDeploymentOnBase,
+                                onRecordGasEstimate = viewModel::recordNexusGasEstimate,
+                                onConnectWallet = viewModel::connectCoinbaseWallet,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onDismissMessages = viewModel::clearNexusToolboxMessages,
                             )
                         }
                     }

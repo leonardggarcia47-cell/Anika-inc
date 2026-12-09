@@ -19,11 +19,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
@@ -107,6 +110,7 @@ fun GoogleBridgeScreen(
     onRunBackgroundCheck: () -> Unit = {},
     onToggleBackgroundMonitor: (Boolean) -> Unit = {},
     onNavigateRoute: (String) -> Unit = {},
+    onOpenExternalUrl: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -260,7 +264,7 @@ fun GoogleBridgeScreen(
                     HorizontalDivider(color = brand.cardBorder)
 
                     Text(
-                        text = "GCP Project: ${AnikaGoogleBindings.GCP_PROJECT_ID} (#${AnikaGoogleBindings.GCP_PROJECT_NUMBER}) • Firestore: ${AnikaGoogleBindings.FIRESTORE_DATABASE_ID}",
+                        text = "Primary GCP: ${AnikaGoogleBindings.GCP_PROJECT_ID} (#${AnikaGoogleBindings.GCP_PROJECT_NUMBER}) • Workspace GCP: ${AnikaGoogleBindings.WORKSPACE_PROJECT_ID} (#${AnikaGoogleBindings.WORKSPACE_PROJECT_NUMBER}) • Firestore: ${AnikaGoogleBindings.FIRESTORE_DATABASE_ID}",
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -348,6 +352,15 @@ fun GoogleBridgeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+
+        if (showBridgeAudit) {
+            item(key = "gcp_asset_inventory") {
+                GoogleCloudAssetInventoryCard(
+                    onOpenExternalUrl = onOpenExternalUrl,
+                    onCopyText = onCopyText,
+                )
             }
         }
 
@@ -895,4 +908,177 @@ private fun ExplicitAuthorizationDialog(
             }
         },
     )
+}
+
+@Composable
+private fun GoogleCloudAssetInventoryCard(
+    onOpenExternalUrl: (String) -> Unit,
+    onCopyText: (String, String) -> Unit,
+) {
+    val brand = LocalAnikaBrandColors.current
+    val resources = remember { AnikaGoogleBindings.provisionedAssetInventory() }
+    val workspaceCount = remember(resources) {
+        resources.count { it.projectId == AnikaGoogleBindings.WORKSPACE_PROJECT_ID }
+    }
+    val primaryCount = remember(resources) {
+        resources.count { it.projectId == AnikaGoogleBindings.GCP_PROJECT_ID }
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 880.dp)
+            .testTag("gcp_asset_inventory_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Inventory2,
+                    contentDescription = "Google Cloud Asset Inventory",
+                    tint = brand.emerald,
+                    modifier = Modifier.size(24.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "IAM & ADMIN • CLOUD ASSET INVENTORY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = brand.emerald,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Provisioned Multi-Project GCP Resources",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Badge(containerColor = brand.cyanContainer) {
+                    Text(
+                        text = "PROVISIONED CONFIG",
+                        color = brand.cyan,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "Configured resource inventory across Workspace (${AnikaGoogleBindings.WORKSPACE_PROJECT_ID} • $workspaceCount assets) and Primary Cloud Run/Firebase (${AnikaGoogleBindings.GCP_PROJECT_ID} • $primaryCount assets). Open the Google Cloud Console links below for live IAM resource inspection.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = { onOpenExternalUrl(AnikaGoogleBindings.WORKSPACE_ASSET_INVENTORY_URL) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("open_workspace_asset_inventory_btn"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Open Asset Inventory (${AnikaGoogleBindings.WORKSPACE_PROJECT_ID.take(16)}…)")
+                }
+                OutlinedButton(
+                    onClick = { onOpenExternalUrl(AnikaGoogleBindings.PRIMARY_ASSET_INVENTORY_URL) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("open_primary_asset_inventory_btn"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Primary GCP Inventory")
+                }
+                OutlinedButton(
+                    onClick = {
+                        onCopyText("Workspace GCP Project ID", AnikaGoogleBindings.WORKSPACE_PROJECT_ID)
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("copy_workspace_project_id_btn"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Copy Project ID")
+                }
+            }
+
+            HorizontalDivider(color = brand.cardBorder)
+
+            resources.forEach { asset ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("gcp_asset_item_${asset.id}"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = asset.displayName,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = asset.regionOrScope,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = brand.cyan,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                        Text(
+                            text = "${asset.assetType} • ${asset.projectId} (#${asset.projectNumber})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        Text(
+                            text = asset.resourceIdentifier,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = brand.emerald,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

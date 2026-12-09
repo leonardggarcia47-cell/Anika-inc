@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Share
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
@@ -103,6 +105,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_COMMUNITY_TRANSPARENCY, "Transparency", "AUDIT", Icons.Filled.VerifiedUser, "sidebar_community_transparency"),
     SidebarNavEntry(AnikaRoutes.ROUTE_SOUND_LAB, "Sound Lab", "432Hz", Icons.Filled.GraphicEq, "sidebar_sound_lab"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GEN5_CLOUD, "Gen-5 Cloud", "SYNC", Icons.Filled.CloudQueue, "sidebar_gen5_cloud"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_SELF_PUBLISHER_PORTAL, "Self-Publisher Portal", "PUB", Icons.Filled.Publish, "sidebar_self_publisher_portal"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GOOGLE_BRIDGE, "Google Bridge", "API", Icons.Filled.Hub, "sidebar_google_bridge"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB, "Build & Hardware", "FORGE", Icons.Filled.DeveloperBoard, "sidebar_engineering_lab"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ENGINEERING_LAB_GRID, "Engineering Lab Grid", "TOOLS", Icons.Filled.Build, "sidebar_eng_lab_grid"),
@@ -118,6 +121,8 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY, "Music Asset Registry", "MUSIC", Icons.Filled.LibraryMusic, "sidebar_music_asset_registry"),
     SidebarNavEntry(AnikaRoutes.ROUTE_NFT_AGENT_SUITE, "AI NFT Agent Suite", "NFT", Icons.Filled.AutoAwesome, "sidebar_nft_agent_suite"),
     SidebarNavEntry(AnikaRoutes.ROUTE_COINBASE_CONTROL, "Coinbase Control", "CB", Icons.Filled.AccountBalanceWallet, "sidebar_coinbase_control"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_MASTER_IP_CATALOG, "Master IP Catalog", "CATALOG", Icons.Filled.Inventory, "sidebar_master_ip_catalog"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_NEXUS_TOOLBOX, "Nexus Toolbox", "12 WS", Icons.Filled.Build, "sidebar_nexus_toolbox"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

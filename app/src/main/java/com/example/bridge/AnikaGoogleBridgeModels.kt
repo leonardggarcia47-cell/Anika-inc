@@ -61,6 +61,16 @@ enum class ExplicitAuthOperation {
     GARCIA_SOUNDS_LICENSE_GRANT,
 }
 
+data class CloudAssetResourceSpec(
+    val id: String,
+    val projectId: String,
+    val projectNumber: String,
+    val assetType: String,
+    val displayName: String,
+    val resourceIdentifier: String,
+    val regionOrScope: String,
+)
+
 object AnikaGoogleBindings {
     const val GCP_PROJECT_ID = "gen-lang-client-0783264732"
     const val GCP_PROJECT_NUMBER = "706410201219"
@@ -70,6 +80,90 @@ object AnikaGoogleBindings {
     const val OPERATOR_EMAIL = "leonardggarcia47@gmail.com"
     const val OWNER_ENS = "leonardg.base.eth"
     const val TREASURY_WALLET = "0x2E85106E70B556bc88dd36131A2650b1bd81dF16"
+
+    const val WORKSPACE_PROJECT_ID = "project-f9da57cd-bc34-4d2a-99c"
+    const val WORKSPACE_PROJECT_NUMBER = "547951550102"
+    const val WORKSPACE_AUTH_DOMAIN = "project-f9da57cd-bc34-4d2a-99c.firebaseapp.com"
+    const val WORKSPACE_STORAGE_BUCKET = "project-f9da57cd-bc34-4d2a-99c.firebasestorage.app"
+    const val WORKSPACE_ASSET_INVENTORY_URL =
+        "https://console.cloud.google.com/iam-admin/asset-inventory/resources?project=project-f9da57cd-bc34-4d2a-99c"
+    const val PRIMARY_ASSET_INVENTORY_URL =
+        "https://console.cloud.google.com/iam-admin/asset-inventory/resources?project=gen-lang-client-0783264732"
+
+    fun provisionedAssetInventory(): List<CloudAssetResourceSpec> = listOf(
+        CloudAssetResourceSpec(
+            id = "workspace_oauth_web_client",
+            projectId = WORKSPACE_PROJECT_ID,
+            projectNumber = WORKSPACE_PROJECT_NUMBER,
+            assetType = "iam.googleapis.com/OAuthClient",
+            displayName = "Workspace OAuth Client (Drive/Gmail/Sheets/Docs/Cal)",
+            resourceIdentifier = "547951550102-o1o39nb16kdpp81k0kde8iteivc74qvk.apps.googleusercontent.com",
+            regionOrScope = "global",
+        ),
+        CloudAssetResourceSpec(
+            id = "workspace_firebase_web_app",
+            projectId = WORKSPACE_PROJECT_ID,
+            projectNumber = WORKSPACE_PROJECT_NUMBER,
+            assetType = "firebase.googleapis.com/WebApp",
+            displayName = "Anika Applet Web Registration & Auth Domain",
+            resourceIdentifier = "1:547951550102:web:ea924e7ae10a6998d96cb7 ($WORKSPACE_AUTH_DOMAIN)",
+            regionOrScope = "global",
+        ),
+        CloudAssetResourceSpec(
+            id = "workspace_gcs_bucket",
+            projectId = WORKSPACE_PROJECT_ID,
+            projectNumber = WORKSPACE_PROJECT_NUMBER,
+            assetType = "storage.googleapis.com/Bucket",
+            displayName = "Workspace Firebase Storage Bucket",
+            resourceIdentifier = "gs://$WORKSPACE_STORAGE_BUCKET",
+            regionOrScope = "us-multi",
+        ),
+        CloudAssetResourceSpec(
+            id = "primary_android_sdk_app",
+            projectId = GCP_PROJECT_ID,
+            projectNumber = GCP_PROJECT_NUMBER,
+            assetType = "firebase.googleapis.com/AndroidApp",
+            displayName = "ANIKA Android Mobile SDK App",
+            resourceIdentifier = "$ANDROID_PACKAGE_NAME (1:706410201219:android:9bfa6037bc4ea541af9bb6)",
+            regionOrScope = "global",
+        ),
+        CloudAssetResourceSpec(
+            id = "primary_cloud_run_bridge",
+            projectId = GCP_PROJECT_ID,
+            projectNumber = GCP_PROJECT_NUMBER,
+            assetType = "run.googleapis.com/Service",
+            displayName = "Cloud Run ANIKA Google Bridge",
+            resourceIdentifier = "anika-google-bridge-706410201219.us-west2.run.app",
+            regionOrScope = "us-west2",
+        ),
+        CloudAssetResourceSpec(
+            id = "primary_firestore_named_db",
+            projectId = GCP_PROJECT_ID,
+            projectNumber = GCP_PROJECT_NUMBER,
+            assetType = "firestore.googleapis.com/Database",
+            displayName = "Cloud Firestore Named Database",
+            resourceIdentifier = FIRESTORE_DATABASE_ID,
+            regionOrScope = "nam5",
+        ),
+        CloudAssetResourceSpec(
+            id = "primary_gcs_bucket",
+            projectId = GCP_PROJECT_ID,
+            projectNumber = GCP_PROJECT_NUMBER,
+            assetType = "storage.googleapis.com/Bucket",
+            displayName = "Primary Asset Storage Bucket",
+            resourceIdentifier = "gs://$GCS_BUCKET_NAME",
+            regionOrScope = "us-multi",
+        ),
+        CloudAssetResourceSpec(
+            id = "primary_pubsub_topic",
+            projectId = GCP_PROJECT_ID,
+            projectNumber = GCP_PROJECT_NUMBER,
+            assetType = "pubsub.googleapis.com/Topic",
+            displayName = "Bridge Event & Audit Topic",
+            resourceIdentifier = "projects/$GCP_PROJECT_ID/topics/anika-bridge-events",
+            regionOrScope = "global",
+        ),
+    )
 }
 
 data class BridgeEndpointPreset(

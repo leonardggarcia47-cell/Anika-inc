@@ -55,6 +55,15 @@ import com.example.nexus.CoinbaseControlTab
 import com.example.nexus.CoinbaseControlUiState
 import com.example.nexus.StagedWalletTxPreview
 import com.example.nexus.UniversalConnectTab
+import com.example.data.model.MasterIpAssetRecordEntity
+import com.example.data.model.DualDriveAccountConfigEntity
+import com.example.data.model.MasterIpIngestionBatchEntity
+import com.example.data.model.MasterIpCategory
+import com.example.nexus.RawBatchFileItem
+import com.example.nexus.MasterIpCatalogUiState
+import com.example.nexus.NexusToolboxTab
+import com.example.nexus.NexusToolboxUiState
+import com.example.wallet.ContractTemplateType
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
 import com.example.bridge.EngineeringExportTarget
@@ -550,6 +559,10 @@ class AnikaViewModel(
     val nftAgentState: StateFlow<NftAgentSuiteUiState> = _nftAgentMeta.asStateFlow()
     private val _coinbaseControlMeta = MutableStateFlow(CoinbaseControlUiState())
     val coinbaseControlState: StateFlow<CoinbaseControlUiState> = _coinbaseControlMeta.asStateFlow()
+    private val _masterIpCatalogMeta = MutableStateFlow(MasterIpCatalogUiState())
+    val masterIpCatalogState: StateFlow<MasterIpCatalogUiState> = _masterIpCatalogMeta.asStateFlow()
+    private val _nexusToolboxMeta = MutableStateFlow(NexusToolboxUiState())
+    val nexusToolboxState: StateFlow<NexusToolboxUiState> = _nexusToolboxMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1511,6 +1524,8 @@ class AnikaViewModel(
             repository.ensureMusicAssetRegistrySeeded()
             repository.ensureNftAgentSuiteSeeded()
             repository.ensureCoinbaseControlSeeded()
+            repository.ensureMasterIpCatalogSeeded()
+            repository.ensureNexusToolboxSeeded()
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1707,6 +1722,89 @@ class AnikaViewModel(
                         marketplaceListings = nft.marketplaceListings,
                         nftAuditCount = nft.auditOperations.size,
                     )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.masterIpAssetsFlow.collect { list ->
+                _masterIpCatalogMeta.update { it.copy(assets = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.dualDriveConfigFlow.collect { cfg ->
+                _masterIpCatalogMeta.update { it.copy(dualDriveConfig = cfg) }
+            }
+        }
+        viewModelScope.launch {
+            repository.masterIpBatchesFlow.collect { list ->
+                _masterIpCatalogMeta.update { it.copy(ingestionBatches = list) }
+            }
+        }
+        viewModelScope.launch {
+            val (cdpState, cdpNote) = repository.evaluateNexusCdpConnection()
+            _nexusToolboxMeta.update {
+                it.copy(
+                    cdpConnectionState = cdpState,
+                    cdpCredentialNote = cdpNote,
+                )
+            }
+        }
+        viewModelScope.launch {
+            repository.nexusWorkspacesFlow.collect { list ->
+                _nexusToolboxMeta.update { cur ->
+                    val nextSelected = if (list.any { it.id == cur.selectedWorkspaceId }) {
+                        cur.selectedWorkspaceId
+                    } else {
+                        list.firstOrNull()?.id ?: cur.selectedWorkspaceId
+                    }
+                    cur.copy(workspaces = list, selectedWorkspaceId = nextSelected)
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.nexusSecurityChecksFlow.collect { list ->
+                _nexusToolboxMeta.update { it.copy(securityChecks = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nexusDeploymentsFlow.collect { list ->
+                _nexusToolboxMeta.update { it.copy(deployments = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.nexusGasLedgerFlow.collect { list ->
+                _nexusToolboxMeta.update { it.copy(gasLedger = list) }
+            }
+        }
+        viewModelScope.launch {
+            verifiedAssets.collect { list ->
+                _nexusToolboxMeta.update { it.copy(ipLiquidatorAssets = list) }
+            }
+        }
+        viewModelScope.launch {
+            _walletState.collect { ws ->
+                _nexusToolboxMeta.update {
+                    it.copy(
+                        connectedWalletAddress = ws.linkedAddress,
+                        walletChainId = ws.networkId,
+                        isCoinbaseWalletInstalled = ws.isCoinbaseWalletInstalled,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            _ethPriceState.collect { eth ->
+                val price = eth.currentPriceUsd?.takeIf { p -> p > 100.0 }
+                if (price != null) {
+                    _nexusToolboxMeta.update { cur -> cur.copy(ethUsdPrice = price) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            rpcPingStatuses.collect { pings ->
+                val maxBlk = pings.mapNotNull { it.lastBlockNumber }.maxOrNull() ?: 0L
+                if (maxBlk > 0L) {
+                    _nexusToolboxMeta.update { cur -> cur.copy(baseBlockNumber = maxBlk) }
                 }
             }
         }
@@ -9654,6 +9752,332 @@ class AnikaViewModel(
         }
     }
 
+    fun updateMasterIpOwnerValue(assetId: String, declaredValueUsd: Double, askingPriceUsd: Double) {
+        viewModelScope.launch {
+            runCatching {
+                repository.updateMasterIpOwnerValue(assetId, declaredValueUsd, askingPriceUsd)
+            }.fold(
+                onSuccess = {
+                    _masterIpCatalogMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Updated owner-declared valuation to $declaredValueUsd.")
+                    }
+                },
+                onFailure = { err ->
+                    _masterIpCatalogMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun runMasterIpBatchIntake(
+        accountSource: String,
+        email: String,
+        category: MasterIpCategory,
+        files: List<RawBatchFileItem>,
+    ) {
+        viewModelScope.launch {
+            _masterIpCatalogMeta.update { it.copy(isIngesting = true, errorMessage = null) }
+            runCatching {
+                repository.runMasterIpBatchIntake(accountSource, email, category, files)
+            }.fold(
+                onSuccess = { batch ->
+                    _masterIpCatalogMeta.update {
+                        it.copy(
+                            isIngesting = false,
+                            errorMessage = null,
+                            bannerMessage = "Batch completed: ${batch.totalItems} assets imported, ${batch.versionsPreserved} versions preserved.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _masterIpCatalogMeta.update { it.copy(isIngesting = false, errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun syncMasterIpToIpLiquidator() {
+        viewModelScope.launch {
+            runCatching {
+                repository.syncMasterIpToIpLiquidator()
+            }.fold(
+                onSuccess = {
+                    _masterIpCatalogMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Master IP Catalog successfully synced to IP-LIQUIDATOR!")
+                    }
+                },
+                onFailure = { err ->
+                    _masterIpCatalogMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun exportMasterIpCatalogJson(): String {
+        return try {
+            kotlinx.coroutines.runBlocking { repository.exportMasterIpCatalogJson() }
+        } catch (_: Exception) {
+            "{}"
+        }
+    }
+
+    fun dismissMasterIpMessages() {
+        _masterIpCatalogMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun selectNexusToolboxTab(tab: NexusToolboxTab) {
+        _nexusToolboxMeta.update { it.copy(activeTab = tab, errorMessage = null) }
+    }
+
+    fun selectNexusWorkspace(workspaceId: String) {
+        _nexusToolboxMeta.update { it.copy(selectedWorkspaceId = workspaceId, lastPreflightReport = null, errorMessage = null) }
+    }
+
+    fun refreshNexusBaseAndCdpStatus() {
+        val (cdpState, cdpNote) = repository.evaluateNexusCdpConnection()
+        _nexusToolboxMeta.update { it.copy(cdpConnectionState = cdpState, cdpCredentialNote = cdpNote) }
+        viewModelScope.launch {
+            val rpcUrl = _ethPriceState.value.customRpcUrl.ifBlank { "https://mainnet.base.org" }
+            val probe = runCatching { baseRpcClient.pingEndpoint(rpcUrl) }.getOrNull()
+            val gasGwei = _gasEstimateState.value?.currentBaseFeeGwei?.takeIf { it > 0.0 }
+                ?: _nexusToolboxMeta.value.baseGasGwei
+            if (probe != null && probe.isSuccess && (probe.blockNumber ?: 0L) > 0L) {
+                val blk = probe.blockNumber ?: 0L
+                _nexusToolboxMeta.update {
+                    it.copy(
+                        baseBlockNumber = blk,
+                        baseGasGwei = gasGwei,
+                        bannerMessage = "Synced Base Mainnet #$blk (${String.format(Locale.US, "%.4f", gasGwei)} gwei). CDP: ${cdpState.badgeText}",
+                    )
+                }
+            } else {
+                _nexusToolboxMeta.update {
+                    it.copy(bannerMessage = "CDP: ${cdpState.badgeText} • Base Mainnet (8453) local telemetry active.")
+                }
+            }
+        }
+    }
+
+    fun compileNexusWorkspace(
+        workspaceId: String,
+        template: ContractTemplateType,
+        contractNameInput: String,
+        symbolInput: String,
+        bytecodeInput: String,
+        maxGasGweiInput: Double,
+        linkedIpAsset: VerifiedAssetRecord?,
+    ) {
+        viewModelScope.launch {
+            _nexusToolboxMeta.update { it.copy(isCompiling = true, errorMessage = null) }
+            val deployer = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+                ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+            val ethUsd = _ethPriceState.value.currentPriceUsd?.takeIf { it > 100.0 } ?: 1690.29
+            repository.compileNexusWorkspace(
+                workspaceId = workspaceId,
+                template = template,
+                contractNameInput = contractNameInput,
+                symbolInput = symbolInput,
+                bytecodeInput = bytecodeInput,
+                maxGasGweiInput = maxGasGweiInput,
+                linkedIpAsset = linkedIpAsset,
+                deployerAddress = deployer,
+                ethUsdPrice = ethUsd,
+            ).fold(
+                onSuccess = { (ws, report) ->
+                    _nexusToolboxMeta.update {
+                        it.copy(
+                            isCompiling = false,
+                            lastPreflightReport = report,
+                            baseGasGwei = report.currentGasGwei,
+                            errorMessage = if (report.blockingIssues.isEmpty()) null else report.blockingIssues.joinToString("; "),
+                            bannerMessage = "${ws.contractName}: ${report.statusLabel} • ${report.bytecodeBytes} bytes • Predicted ${report.predictedContractAddress.take(12)}…",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nexusToolboxMeta.update {
+                        it.copy(isCompiling = false, errorMessage = err.localizedMessage ?: "Contract compilation failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun runNexusSecurityValidation(workspaceId: String) {
+        viewModelScope.launch {
+            _nexusToolboxMeta.update { it.copy(isRunningSecurity = true, errorMessage = null) }
+            repository.runNexusSecurityValidation(workspaceId).fold(
+                onSuccess = { (ws, checks) ->
+                    val passedCount = checks.count { it.passed }
+                    _nexusToolboxMeta.update {
+                        it.copy(
+                            isRunningSecurity = false,
+                            bannerMessage = "Security Lab: ${ws.contractName} passed $passedCount/${checks.size} checks (${ws.securityStatus}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nexusToolboxMeta.update {
+                        it.copy(isRunningSecurity = false, errorMessage = err.localizedMessage ?: "Security scan failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun setNexusFounderApproval(workspaceId: String, approved: Boolean) {
+        viewModelScope.launch {
+            repository.setNexusFounderApproval(workspaceId, approved).fold(
+                onSuccess = { ws ->
+                    _nexusToolboxMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = if (ws.founderApproved) {
+                                "Founder approval recorded for ${ws.contractName} (${ws.founderApprovedBy}). Ready for Coinbase Wallet signature."
+                            } else {
+                                "Founder approval cleared for ${ws.contractName}."
+                            },
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nexusToolboxMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun deployNexusWorkspaceViaFactory(workspaceId: String, useSponsoredGasLedger: Boolean) {
+        val ws = _nexusToolboxMeta.value.workspaces.firstOrNull { it.id == workspaceId } ?: return
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _nexusToolboxMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) not detected on device. Authorized wallet signature required.")
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _nexusToolboxMeta.update {
+                it.copy(errorMessage = "Connect Coinbase Wallet first before signing Coinbase Smart Contract Factory deployment.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _nexusToolboxMeta.update { it.copy(isDeploying = true, errorMessage = null) }
+            val currentGas = _nexusToolboxMeta.value.baseGasGwei
+            val ethUsd = _ethPriceState.value.currentPriceUsd?.takeIf { it > 100.0 } ?: 1690.29
+
+            repository.stageNexusFactoryDeployment(
+                workspaceId = workspaceId,
+                deployerAddress = fromAddress,
+                currentGasGwei = currentGas,
+                useSponsoredGasLedger = useSponsoredGasLedger,
+            ).fold(
+                onSuccess = { stagedRecord ->
+                    client.sendTransaction(
+                        fromAddress = fromAddress,
+                        toAddress = ws.factoryAddress,
+                        valueWeiHex = "0x0",
+                        dataHex = ws.bytecodeHex,
+                        chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+                    ) { txResult ->
+                        viewModelScope.launch {
+                            txResult.fold(
+                                onSuccess = { txHash ->
+                                    repository.recordNexusWalletDeploymentSignature(stagedRecord.id, txHash, null, ethUsd)
+                                    _nexusToolboxMeta.update {
+                                        it.copy(
+                                            isDeploying = false,
+                                            bannerMessage = "Authorized wallet signature submitted to Coinbase Smart Contract Factory: ${txHash.take(12)}…",
+                                        )
+                                    }
+                                },
+                                onFailure = { err ->
+                                    repository.recordNexusWalletDeploymentSignature(stagedRecord.id, null, err.localizedMessage, ethUsd)
+                                    _nexusToolboxMeta.update {
+                                        it.copy(
+                                            isDeploying = false,
+                                            errorMessage = err.localizedMessage ?: "Wallet deployment signature declined.",
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    _nexusToolboxMeta.update {
+                        it.copy(isDeploying = false, errorMessage = err.localizedMessage ?: "Deployment gate blocked.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun verifyNexusDeploymentOnBase(deploymentId: String) {
+        viewModelScope.launch {
+            _nexusToolboxMeta.update { it.copy(isDeploying = true, errorMessage = null) }
+            val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+            repository.verifyNexusDeploymentOnBase(deploymentId, rpcUrl).fold(
+                onSuccess = { verification ->
+                    _nexusToolboxMeta.update {
+                        it.copy(
+                            isDeploying = false,
+                            lastVerifiedTx = verification,
+                            bannerMessage = "Base RPC verified ${verification.txHash.take(10)}… -> ${verification.statusLabel}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nexusToolboxMeta.update {
+                        it.copy(isDeploying = false, errorMessage = err.localizedMessage ?: "Base verification failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun recordNexusGasEstimate(
+        workspaceId: String,
+        operationType: String,
+        estimatedGasUnits: Long,
+        notes: String = "",
+    ) {
+        viewModelScope.launch {
+            _nexusToolboxMeta.update { it.copy(isEstimatingGas = true, errorMessage = null) }
+            val ethUsd = _ethPriceState.value.currentPriceUsd?.takeIf { it > 100.0 } ?: 1690.29
+            val gasGwei = _nexusToolboxMeta.value.baseGasGwei
+            repository.recordNexusGasAccountingEntry(
+                workspaceId = workspaceId,
+                operationType = operationType,
+                estimatedGasUnits = estimatedGasUnits,
+                gasPriceGwei = gasGwei,
+                ethUsdPrice = ethUsd,
+                notes = notes,
+            ).fold(
+                onSuccess = { entry ->
+                    _nexusToolboxMeta.update {
+                        it.copy(
+                            isEstimatingGas = false,
+                            bannerMessage = "Recorded gas ledger entry (${entry.estimatedGasUnits} gas • ${entry.paymasterStatus}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _nexusToolboxMeta.update {
+                        it.copy(isEstimatingGas = false, errorMessage = err.localizedMessage ?: "Gas accounting failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun clearNexusToolboxMessages() {
+        _nexusToolboxMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
 
     class Factory(
         private val repository: AnikaRepository,

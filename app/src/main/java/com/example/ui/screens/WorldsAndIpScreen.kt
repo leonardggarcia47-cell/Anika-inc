@@ -123,9 +123,11 @@ import com.example.ui.AgentWalletUiState
 import com.example.ui.EthPriceTrackerUiState
 import com.example.ui.WalletVerificationUiState
 import com.example.ui.components.AgentWalletTradeCard
+import com.example.ui.components.AnimatedAssetStatusBadge
 import com.example.ui.components.BaseIpHierarchyCard
 import com.example.ui.components.CollateralLendingPanel
 import com.example.ui.components.IpCollateralUiState
+import com.example.ui.components.hoverScaleOnPointer
 import com.example.ui.theme.LocalAnikaBrandColors
 import com.example.wallet.CoinbaseWalletManager
 import com.example.wallet.HttpBaseRpcClient
@@ -1518,19 +1520,12 @@ private fun VerifiedAssetCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = accentContainer,
-                    ) {
-                        Text(
-                            text = record.statusBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
+                    AnimatedAssetStatusBadge(
+                        label = record.statusBadge,
+                        accentColor = accent,
+                        containerColor = accentContainer,
+                        modifier = Modifier.testTag("asset_status_badge_${record.id}"),
+                    )
                     val lifecycleStatus = record.status.ifBlank { "Verified" }
                     val lifeColor = when (lifecycleStatus.uppercase()) {
                         "STAGED" -> brand.amber
@@ -1544,19 +1539,12 @@ private fun VerifiedAssetCard(
                         "ACTIVE" -> brand.cyanContainer
                         else -> brand.violetContainer
                     }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = lifeContainer,
-                    ) {
-                        Text(
-                            text = lifecycleStatus.uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = lifeColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
+                    AnimatedAssetStatusBadge(
+                        label = lifecycleStatus.uppercase(),
+                        accentColor = lifeColor,
+                        containerColor = lifeContainer,
+                        modifier = Modifier.testTag("asset_lifecycle_badge_${record.id}"),
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -1845,11 +1833,16 @@ private fun VerifiedAssetEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     listOf("Staged", "Verified", "Active", "Archived").forEach { st ->
+                        val isHoverHighlight = st.equals("Staged", ignoreCase = true) ||
+                            st.equals("Verified", ignoreCase = true)
                         FilterChip(
                             selected = assetStatus.equals(st, ignoreCase = true),
                             onClick = { assetStatus = st },
                             label = { Text(st) },
-                            modifier = Modifier.minimumInteractiveComponentSize(),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .hoverScaleOnPointer(enabled = isHoverHighlight)
+                                .testTag("asset_status_chip_${st.lowercase(Locale.US)}"),
                         )
                     }
                 }
@@ -2565,17 +2558,13 @@ private fun OwnershipAttestationCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Surface(
+                    AnimatedAssetStatusBadge(
+                        label = "VERIFIED • ECDSA",
+                        accentColor = brand.emerald,
+                        containerColor = brand.emeraldContainer,
                         shape = RoundedCornerShape(6.dp),
-                        color = brand.emeraldContainer,
-                    ) {
-                        Text(
-                            text = "VERIFIED • ECDSA",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = brand.emerald,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        )
-                    }
+                        modifier = Modifier.testTag("attestation_verified_badge_${attestation.id}"),
+                    )
                     if (attestation.matchesAnikaTreasury) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),

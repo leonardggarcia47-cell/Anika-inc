@@ -113,6 +113,7 @@ fun Gen5CloudPortalScreen(
     onSyncPartnerFeed: () -> Unit = {},
     onDeleteDisclosure: (String) -> Unit = {},
     onDismissDataRevenueError: () -> Unit = {},
+    onOpenSelfPublisherPortal: () -> Unit = {},
     cloudRepositoryFactory: (() -> CloudSyncRepository)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -272,6 +273,7 @@ fun Gen5CloudPortalScreen(
                 onSyncPartnerFeed = onSyncPartnerFeed,
                 onDeleteDisclosure = onDeleteDisclosure,
                 onDismissDataRevenueError = onDismissDataRevenueError,
+                onOpenSelfPublisherPortal = onOpenSelfPublisherPortal,
                 modifier = modifier,
             )
         }
@@ -356,6 +358,7 @@ fun Gen5CloudPortalScreen(
             onSyncPartnerFeed = onSyncPartnerFeed,
             onDeleteDisclosure = onDeleteDisclosure,
             onDismissDataRevenueError = onDismissDataRevenueError,
+            onOpenSelfPublisherPortal = onOpenSelfPublisherPortal,
             modifier = modifier,
         )
     }
@@ -407,6 +410,7 @@ private fun Gen5CloudPortalBody(
     onSyncPartnerFeed: () -> Unit,
     onDeleteDisclosure: (String) -> Unit,
     onDismissDataRevenueError: () -> Unit,
+    onOpenSelfPublisherPortal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentCtx = LocalContext.current
@@ -623,6 +627,7 @@ private fun Gen5CloudPortalBody(
                     portalHtml = portalHtml,
                     onExportFeedback = onExportFeedback,
                     onOpenExternalUrl = onOpenUrl,
+                    onOpenNativePortal = onOpenSelfPublisherPortal,
                 )
             }
         }

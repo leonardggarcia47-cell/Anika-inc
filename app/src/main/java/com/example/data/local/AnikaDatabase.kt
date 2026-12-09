@@ -96,6 +96,15 @@ import com.example.data.model.CbPaymentInvoiceEntity
 import com.example.data.model.CbAgentKitSecurityPolicyEntity
 import com.example.data.model.CbAllowedDestinationEntity
 import com.example.data.model.CbControlAuditEventEntity
+import com.example.data.local.MasterIpCatalogDao
+import com.example.data.model.MasterIpAssetRecordEntity
+import com.example.data.model.DualDriveAccountConfigEntity
+import com.example.data.model.MasterIpIngestionBatchEntity
+import com.example.data.local.NexusToolboxDao
+import com.example.data.model.NexusWorkspaceEntity
+import com.example.data.model.NexusSecurityCheckEntity
+import com.example.data.model.NexusDeploymentRecordEntity
+import com.example.data.model.NexusGasSponsorshipLedgerEntity
 
 @Database(
     entities = [
@@ -179,8 +188,15 @@ import com.example.data.model.CbControlAuditEventEntity
         CbAgentKitSecurityPolicyEntity::class,
         CbAllowedDestinationEntity::class,
         CbControlAuditEventEntity::class,
+        MasterIpAssetRecordEntity::class,
+        DualDriveAccountConfigEntity::class,
+        MasterIpIngestionBatchEntity::class,
+        NexusWorkspaceEntity::class,
+        NexusSecurityCheckEntity::class,
+        NexusDeploymentRecordEntity::class,
+        NexusGasSponsorshipLedgerEntity::class,
     ],
-    version = 24,
+    version = 26,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -205,6 +221,8 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun musicAssetDao(): MusicAssetDao
     abstract fun nftAgentDao(): NftAgentDao
     abstract fun coinbaseControlDao(): CoinbaseControlDao
+    abstract fun masterIpCatalogDao(): MasterIpCatalogDao
+    abstract fun nexusToolboxDao(): NexusToolboxDao
 
     companion object {
         @Volatile
@@ -1725,6 +1743,186 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `master_ip_assets` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `subcategory` TEXT NOT NULL,
+                        `creatorAttribution` TEXT NOT NULL,
+                        `ownerDeclaredValueUsd` REAL NOT NULL,
+                        `ownerAskingPriceUsd` REAL NOT NULL,
+                        `aiIndicativeEstimateUsd` REAL NOT NULL,
+                        `collateralLtvLimitUsd` REAL NOT NULL,
+                        `accountSource` TEXT NOT NULL,
+                        `sourceAccountEmail` TEXT NOT NULL,
+                        `originalFilename` TEXT NOT NULL,
+                        `fileFormat` TEXT NOT NULL,
+                        `durationOrSize` TEXT NOT NULL,
+                        `creationDate` TEXT NOT NULL,
+                        `descriptionAndFunction` TEXT NOT NULL,
+                        `versionTag` TEXT NOT NULL,
+                        `canonicalClusterId` TEXT NOT NULL,
+                        `checksumOrSha256` TEXT NOT NULL,
+                        `isDuplicate` INTEGER NOT NULL,
+                        `duplicateResolution` TEXT NOT NULL,
+                        `sourceDriveFolder` TEXT NOT NULL,
+                        `evidenceNotes` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `dual_drive_account_configs` (
+                        `id` TEXT NOT NULL,
+                        `account1Label` TEXT NOT NULL,
+                        `account1Email` TEXT NOT NULL,
+                        `account2Label` TEXT NOT NULL,
+                        `account2Email` TEXT NOT NULL,
+                        `autoDuplicateDetection` INTEGER NOT NULL,
+                        `preserveAlternateVersions` INTEGER NOT NULL,
+                        `totalAudioAssetsCount` INTEGER NOT NULL,
+                        `totalVideoDocsAssetsCount` INTEGER NOT NULL,
+                        `lastIngestionSummary` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `master_ip_ingestion_batches` (
+                        `id` TEXT NOT NULL,
+                        `batchTitle` TEXT NOT NULL,
+                        `targetAccountSource` TEXT NOT NULL,
+                        `totalItems` INTEGER NOT NULL,
+                        `totalOwnerValueUsd` REAL NOT NULL,
+                        `duplicatesDetected` INTEGER NOT NULL,
+                        `versionsPreserved` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `detailsJson` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nexus_toolbox_workspaces` (
+                        `id` TEXT NOT NULL,
+                        `workspaceNumber` INTEGER NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `division` TEXT NOT NULL,
+                        `linkedIpAssetId` TEXT NOT NULL,
+                        `linkedIpAssetTitle` TEXT NOT NULL,
+                        `templateKey` TEXT NOT NULL,
+                        `contractName` TEXT NOT NULL,
+                        `symbolOrTag` TEXT NOT NULL,
+                        `ownerTreasuryAddress` TEXT NOT NULL,
+                        `bytecodeHex` TEXT NOT NULL,
+                        `solidityPreview` TEXT NOT NULL,
+                        `abiJson` TEXT NOT NULL,
+                        `networkName` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `factoryName` TEXT NOT NULL,
+                        `factoryAddress` TEXT NOT NULL,
+                        `maxGasGwei` REAL NOT NULL,
+                        `compileStatus` TEXT NOT NULL,
+                        `securityStatus` TEXT NOT NULL,
+                        `founderApproved` INTEGER NOT NULL,
+                        `founderApprovedBy` TEXT NOT NULL,
+                        `founderApprovedAtUtc` TEXT NOT NULL,
+                        `deploymentStatus` TEXT NOT NULL,
+                        `predictedAddress` TEXT NOT NULL,
+                        `deployedAddress` TEXT NOT NULL,
+                        `lastTxHash` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nexus_security_checks` (
+                        `id` TEXT NOT NULL,
+                        `workspaceId` TEXT NOT NULL,
+                        `contractName` TEXT NOT NULL,
+                        `checkCode` TEXT NOT NULL,
+                        `checkTitle` TEXT NOT NULL,
+                        `severity` TEXT NOT NULL,
+                        `passed` INTEGER NOT NULL,
+                        `details` TEXT NOT NULL,
+                        `verifiedAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nexus_deployment_records` (
+                        `id` TEXT NOT NULL,
+                        `workspaceId` TEXT NOT NULL,
+                        `workspaceName` TEXT NOT NULL,
+                        `contractName` TEXT NOT NULL,
+                        `templateKey` TEXT NOT NULL,
+                        `factoryName` TEXT NOT NULL,
+                        `factoryAddress` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `deployerAddress` TEXT NOT NULL,
+                        `predictedAddress` TEXT NOT NULL,
+                        `deployedAddress` TEXT NOT NULL,
+                        `txHash` TEXT NOT NULL,
+                        `founderApproved` INTEGER NOT NULL,
+                        `founderApprovedBy` TEXT NOT NULL,
+                        `walletAuthorized` INTEGER NOT NULL,
+                        `cdpStatusAtDeploy` TEXT NOT NULL,
+                        `estimatedGasUnits` INTEGER NOT NULL,
+                        `gasPriceGwei` REAL NOT NULL,
+                        `sponsoredByPaymaster` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nexus_gas_sponsorship_ledger` (
+                        `id` TEXT NOT NULL,
+                        `workspaceId` TEXT NOT NULL,
+                        `workspaceName` TEXT NOT NULL,
+                        `operationType` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `estimatedGasUnits` INTEGER NOT NULL,
+                        `gasPriceGwei` REAL NOT NULL,
+                        `sponsoredEthAmount` REAL NOT NULL,
+                        `sponsoredUsdAmount` REAL NOT NULL,
+                        `paymasterStatus` TEXT NOT NULL,
+                        `accountingStatus` TEXT NOT NULL,
+                        `txReference` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -1756,6 +1954,8 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_21_22,
                         MIGRATION_22_23,
                         MIGRATION_23_24,
+                        MIGRATION_24_25,
+                        MIGRATION_25_26,
                     )
                     .build()
                     .also { INSTANCE = it }
