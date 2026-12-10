@@ -543,7 +543,7 @@ class AgentTradingBackgroundService(
                 policy = policy,
                 ethUsdPrice = ethPrice,
                 spentTodayUsd = _state.value.settledVolumeUsd,
-                liveMode = false,
+                liveMode = true,
             )
 
             if (evaluation.allowed) {

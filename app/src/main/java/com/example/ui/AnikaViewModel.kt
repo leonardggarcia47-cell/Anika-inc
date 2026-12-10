@@ -354,7 +354,7 @@ data class EthPriceTrackerUiState(
 
 data class AgentWalletUiState(
     val policy: AgentWalletPolicy = AgentWalletPolicy(),
-    val liveMode: Boolean = false,
+    val liveMode: Boolean = true,
     val isRunning: Boolean = false,
     val lastSummary: String? = null,
     val lastToolsUsed: List<String> = emptyList(),

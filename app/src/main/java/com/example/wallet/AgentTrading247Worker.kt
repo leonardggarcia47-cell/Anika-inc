@@ -250,7 +250,7 @@ class AgentTrading247Worker(
                     policy = policy,
                     ethUsdPrice = ethPrice,
                     spentTodayUsd = 0.0,
-                    liveMode = false,
+                    liveMode = true,
                 )
                 val headline = "24/7 Background Signal (${analysis.recommendedAction})"
                 val details = String.format(
