@@ -135,6 +135,10 @@ import com.example.data.model.EnterpriseRbacPolicyEntity
 import com.example.data.model.SecurityAuthorizationGateEntity
 import com.example.data.model.SecurityIncidentV4Entity
 import com.example.data.model.ContinuityRecoveryPlanEntity
+import com.example.data.local.UniversalAssetMobilityDao
+import com.example.data.model.UniversalAssetRecordEntity
+import com.example.data.model.UniversalAssetTransferRecordEntity
+import com.example.data.model.UniversalTransferReceiptEntity
 
 @Database(
     entities = [
@@ -252,8 +256,11 @@ import com.example.data.model.ContinuityRecoveryPlanEntity
         SecurityAuthorizationGateEntity::class,
         SecurityIncidentV4Entity::class,
         ContinuityRecoveryPlanEntity::class,
+        UniversalAssetRecordEntity::class,
+        UniversalAssetTransferRecordEntity::class,
+        UniversalTransferReceiptEntity::class,
     ],
-    version = 30,
+    version = 31,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -283,6 +290,7 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun garciaExchangeDao(): GarciaExchangeDao
     abstract fun aiDevPlatformDao(): AiDevPlatformDao
     abstract fun museBusinessOpsDao(): MuseBusinessOpsDao
+    abstract fun universalAssetMobilityDao(): UniversalAssetMobilityDao
 
     companion object {
         @Volatile
@@ -2634,6 +2642,92 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_30_31 = object : Migration(30, 31) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `universal_assets` (
+                        `universalAssetId` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `assetType` TEXT NOT NULL,
+                        `owner` TEXT NOT NULL,
+                        `creator` TEXT NOT NULL,
+                        `originApplication` TEXT NOT NULL,
+                        `originalSource` TEXT NOT NULL,
+                        `storageLocation` TEXT NOT NULL,
+                        `fileOrContractRef` TEXT NOT NULL,
+                        `version` TEXT NOT NULL,
+                        `ownershipEvidence` TEXT NOT NULL,
+                        `ownerDeclaredValuationUsd` REAL NOT NULL,
+                        `otherValuationRecords` TEXT NOT NULL,
+                        `transferabilityClassification` TEXT NOT NULL,
+                        `currentCustodyLocation` TEXT NOT NULL,
+                        `currentTransferStatus` TEXT NOT NULL,
+                        `relatedAgreementsCsv` TEXT NOT NULL,
+                        `marketplaceListingStatus` TEXT NOT NULL,
+                        `marketplacePriceUsd` REAL NOT NULL,
+                        `contentDigestSha256` TEXT NOT NULL,
+                        `transactionHistoryJson` TEXT NOT NULL,
+                        `auditHistoryJson` TEXT NOT NULL,
+                        `isAutoRegistered` INTEGER NOT NULL,
+                        `isVaultLocked` INTEGER NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`universalAssetId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `universal_asset_transfers` (
+                        `transferId` TEXT NOT NULL,
+                        `universalAssetId` TEXT NOT NULL,
+                        `assetName` TEXT NOT NULL,
+                        `movementCategory` TEXT NOT NULL,
+                        `sourceApplication` TEXT NOT NULL,
+                        `destinationApplicationOrWallet` TEXT NOT NULL,
+                        `sourceCustody` TEXT NOT NULL,
+                        `targetCustody` TEXT NOT NULL,
+                        `transferType` TEXT NOT NULL,
+                        `initiatorActor` TEXT NOT NULL,
+                        `ownerAuthorized` INTEGER NOT NULL,
+                        `authorizationGateId` TEXT NOT NULL,
+                        `transferStatus` TEXT NOT NULL,
+                        `txHashOrReceiptRef` TEXT NOT NULL,
+                        `networkChainId` INTEGER NOT NULL,
+                        `legalAgreementRef` TEXT NOT NULL,
+                        `signedLegalDigestSha256` TEXT NOT NULL,
+                        `reconciliationStatus` TEXT NOT NULL,
+                        `errorDetails` TEXT NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`transferId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `universal_transfer_receipts` (
+                        `receiptId` TEXT NOT NULL,
+                        `transferId` TEXT NOT NULL,
+                        `universalAssetId` TEXT NOT NULL,
+                        `assetTitle` TEXT NOT NULL,
+                        `movementCategory` TEXT NOT NULL,
+                        `sourceNode` TEXT NOT NULL,
+                        `destinationNode` TEXT NOT NULL,
+                        `transferDigestSha256` TEXT NOT NULL,
+                        `blockOrTimestampUtc` TEXT NOT NULL,
+                        `verifiedSigner` TEXT NOT NULL,
+                        `receiptJson` TEXT NOT NULL,
+                        `issuedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`receiptId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -2671,6 +2765,7 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_27_28,
                         MIGRATION_28_29,
                         MIGRATION_29_30,
+                        MIGRATION_30_31,
                     )
                     .build()
                     .also { INSTANCE = it }

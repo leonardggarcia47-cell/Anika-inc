@@ -79,6 +79,16 @@ import com.example.nexus.AiDevCenterUiState
 import com.example.nexus.ContractFactoryCategory
 import com.example.nexus.MuseBusinessOpsUiState
 import com.example.nexus.NexusToolboxEngine
+import com.example.nexus.UniversalAssetCenterUiState
+import com.example.data.model.UniversalAssetCenterTab
+import com.example.data.model.UniversalAssetRecordEntity
+import com.example.data.model.UniversalAssetTransferRecordEntity
+import com.example.data.model.UniversalTransferReceiptEntity
+import com.example.data.model.AssetClassificationType
+import com.example.data.model.AssetAvailabilityStatus
+import com.example.data.model.AssetTransferCategory
+import com.example.data.model.AssetTransferabilityClass
+import com.example.data.model.IpLegalTransferType
 import com.example.wallet.ContractTemplateType
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -585,6 +595,8 @@ class AnikaViewModel(
     val aiDevCenterState: StateFlow<AiDevCenterUiState> = _aiDevCenterMeta.asStateFlow()
     private val _museBusinessOpsMeta = MutableStateFlow(MuseBusinessOpsUiState())
     val museBusinessOpsState: StateFlow<MuseBusinessOpsUiState> = _museBusinessOpsMeta.asStateFlow()
+    private val _universalAssetCenterMeta = MutableStateFlow(UniversalAssetCenterUiState())
+    val universalAssetCenterState: StateFlow<UniversalAssetCenterUiState> = _universalAssetCenterMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1553,6 +1565,9 @@ class AnikaViewModel(
             repository.ensureMuseBusinessOpsSeeded()
             val biKpis = repository.computeBusinessBiKpis()
             _museBusinessOpsMeta.update { it.copy(kpis = biKpis) }
+            repository.discoverAndInventoryAllEcosystemAssets()
+            val uamKpis = repository.computeUniversalAssetKpis()
+            _universalAssetCenterMeta.update { it.copy(kpiSummary = uamKpis) }
         }
         viewModelScope.launch {
             repository.bizToolsFlow.collect { list ->
@@ -1619,6 +1634,24 @@ class AnikaViewModel(
             repository.bizContinuityPlansFlow.collect { list ->
                 val posture = repository.computeSecurityPosture()
                 _museBusinessOpsMeta.update { it.copy(continuityPlans = list, securityPosture = posture) }
+            }
+        }
+        viewModelScope.launch {
+            repository.universalAssetsFlow.collect { list ->
+                val kpis = repository.computeUniversalAssetKpis()
+                _universalAssetCenterMeta.update { it.copy(assets = list, kpiSummary = kpis) }
+            }
+        }
+        viewModelScope.launch {
+            repository.universalTransfersFlow.collect { list ->
+                val kpis = repository.computeUniversalAssetKpis()
+                _universalAssetCenterMeta.update { it.copy(transfers = list, kpiSummary = kpis) }
+            }
+        }
+        viewModelScope.launch {
+            repository.universalReceiptsFlow.collect { list ->
+                val kpis = repository.computeUniversalAssetKpis()
+                _universalAssetCenterMeta.update { it.copy(receipts = list, kpiSummary = kpis) }
             }
         }
         viewModelScope.launch {
@@ -11672,6 +11705,272 @@ class AnikaViewModel(
                 },
             )
         }
+    }
+
+    // ======================================================================
+    // SECTION 52: UNIVERSAL ASSET MOBILITY ACTION HANDLERS
+    // ======================================================================
+
+    fun selectUniversalAssetTab(tab: UniversalAssetCenterTab) {
+        _universalAssetCenterMeta.update { it.copy(selectedTab = tab) }
+    }
+
+    fun setUniversalAssetSearch(query: String) {
+        _universalAssetCenterMeta.update { it.copy(searchQuery = query) }
+    }
+
+    fun setUniversalAssetTypeFilter(type: AssetClassificationType?) {
+        _universalAssetCenterMeta.update { it.copy(selectedTypeFilter = type) }
+    }
+
+    fun setUniversalAssetStatusFilter(status: AssetAvailabilityStatus?) {
+        _universalAssetCenterMeta.update { it.copy(selectedStatusFilter = status) }
+    }
+
+    fun selectAssetForDetail(asset: UniversalAssetRecordEntity?) {
+        _universalAssetCenterMeta.update { it.copy(selectedAssetForDetail = asset) }
+    }
+
+    fun selectReceiptDetail(receipt: UniversalTransferReceiptEntity?) {
+        _universalAssetCenterMeta.update { it.copy(selectedReceiptDetail = receipt) }
+    }
+
+    fun openTransferDialog(asset: UniversalAssetRecordEntity) {
+        val defaultCategory = when (asset.assetType) {
+            AssetClassificationType.NFT_BLOCKCHAIN.name -> AssetTransferCategory.EXTERNAL_DIGITAL_TRANSFER
+            AssetClassificationType.TRADEMARK_COPYRIGHT.name,
+            AssetClassificationType.PATENT_INVENTION.name,
+            AssetClassificationType.LICENSE_ROYALTY.name -> AssetTransferCategory.LEGAL_RIGHTS_TRANSFER
+            else -> AssetTransferCategory.INTERNAL_MOVEMENT
+        }
+        val defaultDest = when (defaultCategory) {
+            AssetTransferCategory.INTERNAL_MOVEMENT -> if (asset.originApplication == "IP-LIQUIDATOR") "ANIKA_NEXUS" else "IP-LIQUIDATOR"
+            AssetTransferCategory.EXTERNAL_DIGITAL_TRANSFER -> "0x2E85106E70B556bc88dd36131A2650b1bd81dF16"
+            AssetTransferCategory.LEGAL_RIGHTS_TRANSFER -> "Anika Corporate Holdings LLC"
+        }
+        _universalAssetCenterMeta.update {
+            it.copy(
+                isTransferDialogVisible = true,
+                activeTransferAsset = asset,
+                selectedTransferCategory = defaultCategory,
+                transferDestinationInput = defaultDest,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun closeTransferDialog() {
+        _universalAssetCenterMeta.update {
+            it.copy(isTransferDialogVisible = false, activeTransferAsset = null, errorMessage = null)
+        }
+    }
+
+    fun setTransferCategory(category: AssetTransferCategory) {
+        val active = _universalAssetCenterMeta.value.activeTransferAsset
+        val defaultDest = when (category) {
+            AssetTransferCategory.INTERNAL_MOVEMENT -> if (active?.originApplication == "IP-LIQUIDATOR") "ANIKA_NEXUS" else "IP-LIQUIDATOR"
+            AssetTransferCategory.EXTERNAL_DIGITAL_TRANSFER -> "0x2E85106E70B556bc88dd36131A2650b1bd81dF16"
+            AssetTransferCategory.LEGAL_RIGHTS_TRANSFER -> "Anika Corporate Holdings LLC"
+        }
+        _universalAssetCenterMeta.update {
+            it.copy(selectedTransferCategory = category, transferDestinationInput = defaultDest)
+        }
+    }
+
+    fun setTransferDestinationInput(dest: String) {
+        _universalAssetCenterMeta.update { it.copy(transferDestinationInput = dest) }
+    }
+
+    fun setLegalTransferType(type: IpLegalTransferType) {
+        _universalAssetCenterMeta.update { it.copy(legalTransferType = type) }
+    }
+
+    fun setLegalConsideration(amt: String) {
+        _universalAssetCenterMeta.update { it.copy(legalConsiderationInput = amt) }
+    }
+
+    fun setLegalRoyalty(royalty: String) {
+        _universalAssetCenterMeta.update { it.copy(legalRoyaltyInput = royalty) }
+    }
+
+    fun setLegalTerritory(territory: String) {
+        _universalAssetCenterMeta.update { it.copy(legalTerritoryInput = territory) }
+    }
+
+    fun setLegalTerm(term: String) {
+        _universalAssetCenterMeta.update { it.copy(legalTermInput = term) }
+    }
+
+    fun executeActiveTransfer() {
+        val state = _universalAssetCenterMeta.value
+        val asset = state.activeTransferAsset ?: return
+        val dest = state.transferDestinationInput.trim()
+        if (dest.isBlank()) {
+            _universalAssetCenterMeta.update { it.copy(errorMessage = "Destination cannot be blank.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _universalAssetCenterMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            val outcome = when (state.selectedTransferCategory) {
+                AssetTransferCategory.INTERNAL_MOVEMENT -> {
+                    repository.executeInternalMovement(
+                        universalAssetId = asset.universalAssetId,
+                        targetAppOrCustody = dest,
+                    )
+                }
+                AssetTransferCategory.EXTERNAL_DIGITAL_TRANSFER -> {
+                    repository.executeBaseBlockchainTransfer(
+                        universalAssetId = asset.universalAssetId,
+                        destinationWalletAddress = dest,
+                    )
+                }
+                AssetTransferCategory.LEGAL_RIGHTS_TRANSFER -> {
+                    val consideration = state.legalConsiderationInput.toDoubleOrNull() ?: 0.0
+                    val royalty = state.legalRoyaltyInput.toDoubleOrNull() ?: 0.0
+                    repository.executeIpLegalRightsTransfer(
+                        universalAssetId = asset.universalAssetId,
+                        granteeOrAssignee = dest,
+                        legalTransferType = state.legalTransferType,
+                        considerationUsd = consideration,
+                        royaltyPercent = royalty,
+                        territory = state.legalTerritoryInput,
+                        termDuration = state.legalTermInput,
+                    )
+                }
+            }
+
+            outcome.fold(
+                onSuccess = { res ->
+                    val kpis = repository.computeUniversalAssetKpis()
+                    _universalAssetCenterMeta.update {
+                        it.copy(
+                            isLoading = false,
+                            isTransferDialogVisible = false,
+                            activeTransferAsset = null,
+                            bannerMessage = res.message,
+                            selectedReceiptDetail = res.receipt,
+                            kpiSummary = kpis,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _universalAssetCenterMeta.update {
+                        it.copy(isLoading = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun openRegisterAssetDialog() {
+        _universalAssetCenterMeta.update { it.copy(isRegisterAssetDialogVisible = true, errorMessage = null) }
+    }
+
+    fun closeRegisterAssetDialog() {
+        _universalAssetCenterMeta.update { it.copy(isRegisterAssetDialogVisible = false, errorMessage = null) }
+    }
+
+    fun registerUniversalAsset(
+        name: String,
+        type: AssetClassificationType,
+        originApp: String,
+        fileOrContractRef: String,
+        declaredValuationUsd: Double,
+        transferability: AssetTransferabilityClass = AssetTransferabilityClass.UNIVERSALLY_TRANSFERABLE,
+        marketplaceListingStatus: String = "NOT_LISTED",
+        marketplacePriceUsd: Double = 0.0,
+    ) {
+        viewModelScope.launch {
+            _universalAssetCenterMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching {
+                repository.registerNewAsset(
+                    name = name,
+                    type = type,
+                    originApp = originApp,
+                    fileOrContractRef = fileOrContractRef,
+                    declaredValuationUsd = declaredValuationUsd,
+                    transferability = transferability,
+                    marketplaceListingStatus = marketplaceListingStatus,
+                    marketplacePriceUsd = marketplacePriceUsd,
+                )
+            }.fold(
+                onSuccess = { created ->
+                    val kpis = repository.computeUniversalAssetKpis()
+                    _universalAssetCenterMeta.update {
+                        it.copy(
+                            isLoading = false,
+                            isRegisterAssetDialogVisible = false,
+                            bannerMessage = "Registered asset '${created.assetName}' [${created.universalAssetId}]",
+                            kpiSummary = kpis,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _universalAssetCenterMeta.update {
+                        it.copy(isLoading = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun reconcileAllTransfers() {
+        viewModelScope.launch {
+            _universalAssetCenterMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            val reconciled = repository.reconcileAllTransfers()
+            val kpis = repository.computeUniversalAssetKpis()
+            _universalAssetCenterMeta.update {
+                it.copy(
+                    isLoading = false,
+                    bannerMessage = "Reconciliation complete: verified $reconciled transfer records.",
+                    kpiSummary = kpis,
+                )
+            }
+        }
+    }
+
+    fun recoverFailedTransfer(transferId: String) {
+        viewModelScope.launch {
+            _universalAssetCenterMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.recoverFailedTransfer(transferId).fold(
+                onSuccess = { res ->
+                    val kpis = repository.computeUniversalAssetKpis()
+                    _universalAssetCenterMeta.update {
+                        it.copy(
+                            isLoading = false,
+                            bannerMessage = res.message,
+                            selectedReceiptDetail = res.receipt,
+                            kpiSummary = kpis,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _universalAssetCenterMeta.update {
+                        it.copy(isLoading = false, errorMessage = err.localizedMessage)
+                    }
+                },
+            )
+        }
+    }
+
+    fun refreshUniversalInventory() {
+        viewModelScope.launch {
+            _universalAssetCenterMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            val count = repository.discoverAndInventoryAllEcosystemAssets()
+            val kpis = repository.computeUniversalAssetKpis()
+            _universalAssetCenterMeta.update {
+                it.copy(
+                    isLoading = false,
+                    bannerMessage = "Inventory synced: discovered and registered $count new assets.",
+                    kpiSummary = kpis,
+                )
+            }
+        }
+    }
+
+    fun dismissUniversalAssetBanner() {
+        _universalAssetCenterMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
     }
 
     class Factory(

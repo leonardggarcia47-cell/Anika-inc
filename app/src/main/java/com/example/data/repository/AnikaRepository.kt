@@ -206,6 +206,17 @@ import com.example.nexus.FirebaseMuseBusinessAiClient
 import com.example.nexus.MuseBusinessAiClient
 import com.example.nexus.MuseBusinessOperationsEngine
 import com.example.nexus.RbacEvaluationResult
+import com.example.data.local.UniversalAssetMobilityDao
+import com.example.data.model.UniversalAssetRecordEntity
+import com.example.data.model.UniversalAssetTransferRecordEntity
+import com.example.data.model.UniversalTransferReceiptEntity
+import com.example.data.model.AssetClassificationType
+import com.example.data.model.AssetTransferCategory
+import com.example.data.model.AssetTransferabilityClass
+import com.example.data.model.IpLegalTransferType
+import com.example.nexus.UniversalAssetTransferEngine
+import com.example.nexus.UniversalAssetKpiSummary
+import com.example.nexus.TransferExecutionResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -239,6 +250,7 @@ class AnikaRepository(
     private val garciaExchangeDao: GarciaExchangeDao? = null,
     private val aiDevPlatformDao: AiDevPlatformDao? = null,
     private val museBusinessOpsDao: MuseBusinessOpsDao? = null,
+    private val universalAssetMobilityDao: UniversalAssetMobilityDao? = null,
     coinbaseInfraClientOverride: CoinbaseInfrastructureClient = HttpCoinbaseInfrastructureClient(),
     baseRpcClientOverride: BaseRpcClient = HttpBaseRpcClient(),
     coinbaseAiAnalystOverride: CoinbaseAiAnalystClient = FirebaseCoinbaseAiAnalystClient(),
@@ -2242,6 +2254,160 @@ class AnikaRepository(
         accountingEntries: List<AccountingLedgerTransactionEntity>,
     ): Result<ContinuityRecoveryPlanEntity> =
         museBusinessOpsEngine.securityEngine.runRecoveryVerificationEngine(planId, accountingEntries)
+
+    // ======================================================================
+    // SECTION 52: UNIVERSAL ASSET MOBILITY & TRANSFER NETWORK
+    // ======================================================================
+
+    private val effectiveMobilityDao: UniversalAssetMobilityDao = universalAssetMobilityDao ?: object : UniversalAssetMobilityDao {
+        private val assets = java.util.concurrent.ConcurrentHashMap<String, UniversalAssetRecordEntity>()
+        private val transfers = java.util.concurrent.ConcurrentHashMap<String, UniversalAssetTransferRecordEntity>()
+        private val receipts = java.util.concurrent.ConcurrentHashMap<String, UniversalTransferReceiptEntity>()
+        private val assetsState = kotlinx.coroutines.flow.MutableStateFlow<List<UniversalAssetRecordEntity>>(emptyList())
+        private val transfersState = kotlinx.coroutines.flow.MutableStateFlow<List<UniversalAssetTransferRecordEntity>>(emptyList())
+        private val receiptsState = kotlinx.coroutines.flow.MutableStateFlow<List<UniversalTransferReceiptEntity>>(emptyList())
+
+        override fun observeAllAssets(): Flow<List<UniversalAssetRecordEntity>> = assetsState
+        override suspend fun getAllAssetsSnapshot(): List<UniversalAssetRecordEntity> = assets.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getAssetById(assetId: String): UniversalAssetRecordEntity? = assets[assetId]
+        override suspend fun getAssetCount(): Int = assets.size
+        override suspend fun upsertAsset(asset: UniversalAssetRecordEntity) {
+            assets[asset.universalAssetId] = asset
+            assetsState.value = assets.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertAssets(newAssets: List<UniversalAssetRecordEntity>) {
+            newAssets.forEach { assets[it.universalAssetId] = it }
+            assetsState.value = assets.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeAllTransfers(): Flow<List<UniversalAssetTransferRecordEntity>> = transfersState
+        override suspend fun getAllTransfersSnapshot(): List<UniversalAssetTransferRecordEntity> = transfers.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getTransferById(transferId: String): UniversalAssetTransferRecordEntity? = transfers[transferId]
+        override suspend fun upsertTransfer(transfer: UniversalAssetTransferRecordEntity) {
+            transfers[transfer.transferId] = transfer
+            transfersState.value = transfers.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertTransfers(newTransfers: List<UniversalAssetTransferRecordEntity>) {
+            newTransfers.forEach { transfers[it.transferId] = it }
+            transfersState.value = transfers.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeAllReceipts(): Flow<List<UniversalTransferReceiptEntity>> = receiptsState
+        override suspend fun getAllReceiptsSnapshot(): List<UniversalTransferReceiptEntity> = receipts.values.sortedByDescending { it.issuedAtEpochMs }
+        override suspend fun getReceiptById(receiptId: String): UniversalTransferReceiptEntity? = receipts[receiptId]
+        override suspend fun getReceiptByTransferId(transferId: String): UniversalTransferReceiptEntity? = receipts.values.firstOrNull { it.transferId == transferId }
+        override suspend fun insertReceipt(receipt: UniversalTransferReceiptEntity) {
+            receipts[receipt.receiptId] = receipt
+            receiptsState.value = receipts.values.sortedByDescending { it.issuedAtEpochMs }
+        }
+        override suspend fun insertReceipts(newReceipts: List<UniversalTransferReceiptEntity>) {
+            newReceipts.forEach { receipts[it.receiptId] = it }
+            receiptsState.value = receipts.values.sortedByDescending { it.issuedAtEpochMs }
+        }
+    }
+
+    val universalAssetTransferEngine: UniversalAssetTransferEngine = UniversalAssetTransferEngine(
+        mobilityDao = effectiveMobilityDao,
+        verifiedAssetDao = verifiedAssetDao,
+        masterIpCatalogDao = masterIpCatalogDao,
+        musicAssetDao = musicAssetDao,
+        blockchainDao = blockchainDao,
+        nftAgentDao = nftAgentDao,
+        recipeDeedDao = recipeDeedDao,
+        movieStudioDao = movieStudioDao,
+    )
+
+    val universalAssetsFlow: Flow<List<UniversalAssetRecordEntity>> = universalAssetTransferEngine.assetsFlow
+    val universalTransfersFlow: Flow<List<UniversalAssetTransferRecordEntity>> = universalAssetTransferEngine.transfersFlow
+    val universalReceiptsFlow: Flow<List<UniversalTransferReceiptEntity>> = universalAssetTransferEngine.receiptsFlow
+
+    suspend fun discoverAndInventoryAllEcosystemAssets(): Int =
+        universalAssetTransferEngine.discoverAndInventoryAllEcosystemAssets()
+
+    suspend fun registerNewAsset(
+        name: String,
+        type: AssetClassificationType,
+        originApp: String,
+        fileOrContractRef: String,
+        declaredValuationUsd: Double,
+        transferability: AssetTransferabilityClass = AssetTransferabilityClass.UNIVERSALLY_TRANSFERABLE,
+        storageLocation: String = "IPFS/Base Mainnet Storage",
+        initialCustody: String = originApp,
+        marketplaceListingStatus: String = "NOT_LISTED",
+        marketplacePriceUsd: Double = 0.0,
+        owner: String = "Leonard Garcia (leonardg.base.eth)",
+        creator: String = "Leonard Garcia",
+    ): UniversalAssetRecordEntity = universalAssetTransferEngine.registerNewAsset(
+        name = name,
+        type = type,
+        originApp = originApp,
+        fileOrContractRef = fileOrContractRef,
+        declaredValuationUsd = declaredValuationUsd,
+        transferability = transferability,
+        storageLocation = storageLocation,
+        initialCustody = initialCustody,
+        marketplaceListingStatus = marketplaceListingStatus,
+        marketplacePriceUsd = marketplacePriceUsd,
+        owner = owner,
+        creator = creator,
+    )
+
+    suspend fun executeInternalMovement(
+        universalAssetId: String,
+        targetAppOrCustody: String,
+        initiatorActor: String = "leonardg.base.eth",
+        authorizationGateId: String = "GATE-INTERNAL-SYNC",
+    ): Result<TransferExecutionResult> = universalAssetTransferEngine.executeInternalMovement(
+        universalAssetId = universalAssetId,
+        targetAppOrCustody = targetAppOrCustody,
+        initiatorActor = initiatorActor,
+        authorizationGateId = authorizationGateId,
+    )
+
+    suspend fun executeBaseBlockchainTransfer(
+        universalAssetId: String,
+        destinationWalletAddress: String,
+        gasLimitGwei: Double = 0.005,
+        initiatorActor: String = "leonardg.base.eth",
+        authorizationGateId: String = "GATE-BASE-MAINNET-TX",
+    ): Result<TransferExecutionResult> = universalAssetTransferEngine.executeBaseBlockchainTransfer(
+        universalAssetId = universalAssetId,
+        destinationWalletAddress = destinationWalletAddress,
+        gasLimitGwei = gasLimitGwei,
+        initiatorActor = initiatorActor,
+        authorizationGateId = authorizationGateId,
+    )
+
+    suspend fun executeIpLegalRightsTransfer(
+        universalAssetId: String,
+        granteeOrAssignee: String,
+        legalTransferType: IpLegalTransferType,
+        considerationUsd: Double = 0.0,
+        royaltyPercent: Double = 0.0,
+        territory: String = "Worldwide",
+        termDuration: String = "Perpetual",
+        initiatorActor: String = "leonardg.base.eth",
+        authorizationGateId: String = "GATE-IP-LEGAL-ASSIGNMENT",
+    ): Result<TransferExecutionResult> = universalAssetTransferEngine.executeIpLegalRightsTransfer(
+        universalAssetId = universalAssetId,
+        granteeOrAssignee = granteeOrAssignee,
+        legalTransferType = legalTransferType,
+        considerationUsd = considerationUsd,
+        royaltyPercent = royaltyPercent,
+        territory = territory,
+        termDuration = termDuration,
+        initiatorActor = initiatorActor,
+        authorizationGateId = authorizationGateId,
+    )
+
+    suspend fun reconcileAllTransfers(): Int =
+        universalAssetTransferEngine.reconcileAllTransfers()
+
+    suspend fun recoverFailedTransfer(transferId: String): Result<TransferExecutionResult> =
+        universalAssetTransferEngine.recoverFailedTransfer(transferId)
+
+    suspend fun computeUniversalAssetKpis(): UniversalAssetKpiSummary =
+        universalAssetTransferEngine.computeUniversalAssetKpis()
 }
 
 

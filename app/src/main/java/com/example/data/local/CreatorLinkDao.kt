@@ -107,11 +107,17 @@ interface RecipeDeedDao {
     @Query("SELECT * FROM recipe_deed_registry ORDER BY sortOrder ASC, id ASC")
     fun observeAllRecipeDeeds(): Flow<List<RecipeDeedEntry>>
 
+    @Query("SELECT * FROM recipe_deed_registry ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllRecipeDeedsOnce(): List<RecipeDeedEntry>
+
     @Query("SELECT COUNT(*) FROM recipe_deed_registry")
     suspend fun countRecipeDeeds(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRecipeDeeds(entries: List<RecipeDeedEntry>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecipeDeed(deed: RecipeDeedEntry)
 }
 
 @Dao

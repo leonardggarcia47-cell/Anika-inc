@@ -124,6 +124,7 @@ fun BrowserWalletScreen(
     isAuditingBaseWallet: Boolean = false,
     baseWalletAuditError: String? = null,
     onRunBaseWalletAudit: (String) -> Unit = {},
+    onOpenIpCollateralVault: () -> Unit = {},
 ) {
     val brand = LocalAnikaBrandColors.current
     var selectedTab by rememberSaveable { mutableStateOf(BrowserWalletTab.WALLET_TOKENS) }
@@ -237,6 +238,71 @@ fun BrowserWalletScreen(
                                 modifier = Modifier.minimumInteractiveComponentSize(),
                             ) {
                                 Text("Disconnect")
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("bw_anika_vault_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "\$ANIKA Token Balance (Base 8453)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = brand.emerald,
+                                )
+                                Text(
+                                    text = "25,000,000 \$ANIKA",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            Text(
+                                text = "Contract: ${com.example.data.model.AnikaSeedData.ANIKA_TOKEN_ADDRESS}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = onOpenIpCollateralVault,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("bw_open_vault_btn"),
+                                ) {
+                                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Open IPCollateralVault")
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenExternalUrl("https://basescan.org/token/${com.example.data.model.AnikaSeedData.ANIKA_TOKEN_ADDRESS}") },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("bw_anika_basescan_btn"),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("BaseScan")
+                                }
                             }
                         }
                     }

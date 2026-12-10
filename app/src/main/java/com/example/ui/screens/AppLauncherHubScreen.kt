@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Badge
@@ -298,6 +299,14 @@ fun AppLauncherHubScreen(
             subtitle = "343 Business Tools • Legal, GL & Ops",
             icon = Icons.Filled.BusinessCenter,
             route = "muse_business_v4",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "universal_asset_mobility",
+            title = "Universal Asset Center",
+            subtitle = "Section 52 • 18 Tools & Cross-App Transfer",
+            icon = Icons.Filled.SwapHoriz,
+            route = "universal_asset_mobility",
             isHot = true,
         ),
     )

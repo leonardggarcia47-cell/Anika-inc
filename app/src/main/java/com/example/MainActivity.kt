@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
             garciaExchangeDao = database.garciaExchangeDao(),
             aiDevPlatformDao = database.aiDevPlatformDao(),
             museBusinessOpsDao = database.museBusinessOpsDao(),
+            universalAssetMobilityDao = database.universalAssetMobilityDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)

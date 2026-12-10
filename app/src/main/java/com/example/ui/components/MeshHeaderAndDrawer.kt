@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Badge
@@ -126,6 +127,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_NEXUS_TOOLBOX, "Nexus Toolbox", "12 WS", Icons.Filled.Build, "sidebar_nexus_toolbox"),
     SidebarNavEntry(AnikaRoutes.ROUTE_AI_DEV_CENTER, "AI Dev & Base Center", "31 TOOLS", Icons.Filled.DeveloperBoard, "sidebar_ai_dev_center"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_BUSINESS_OPS, "Muse Enterprise Ops v4", "343 TOOLS", Icons.Filled.BusinessCenter, "sidebar_muse_business_v4"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER, "Universal Asset Center", "SEC 52", Icons.Filled.SwapHoriz, "sidebar_universal_asset_center"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

@@ -105,6 +105,7 @@ import com.example.ui.screens.MasterIpCatalogScreen
 import com.example.ui.screens.NexusToolboxScreen
 import com.example.ui.screens.AiDeveloperCenterScreen
 import com.example.ui.screens.MuseBusinessOpsScreen
+import com.example.ui.screens.UniversalAssetCenterScreen
 import com.example.ui.screens.SelfPublisherPortalScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
@@ -155,6 +156,7 @@ object AnikaRoutes {
     const val ROUTE_NEXUS_TOOLBOX = "nexus_toolbox"
     const val ROUTE_AI_DEV_CENTER = "ai_dev_base_center"
     const val ROUTE_MUSE_BUSINESS_OPS = "muse_business_v4"
+    const val ROUTE_UNIVERSAL_ASSET_CENTER = "universal_asset_mobility"
 }
 
 private data class NavDestinationItem(
@@ -1000,6 +1002,9 @@ fun AnikaApp(
                                 onRunBaseWalletAudit = { address ->
                                     viewModel.runBaseWalletAndContractAudit(address)
                                 },
+                                onOpenIpCollateralVault = {
+                                    navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP)
+                                },
                             )
                         }
 
@@ -1654,6 +1659,12 @@ fun AnikaApp(
                                 onAdvanceIncident = viewModel::advanceBusinessSecurityIncident,
                                 onValidateBackup = viewModel::validateBusinessBackupPlan,
                                 onVerifyRecovery = viewModel::verifyBusinessRecoveryPlan,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER) {
+                            UniversalAssetCenterScreen(
+                                viewModel = viewModel,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
                             )
                         }
                     }
