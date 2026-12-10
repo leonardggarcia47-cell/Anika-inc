@@ -40,8 +40,10 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -157,6 +159,22 @@ fun AppLauncherHubScreen(
             subtitle = "432/528 Hz Frequencies",
             icon = Icons.Filled.GraphicEq,
             route = "sound_lab",
+        ),
+        BuiltInAppItem(
+            id = "mp3_to_wav_studio",
+            title = "MP3 to WAV",
+            subtitle = "MediaCodec Converter & DSP",
+            icon = Icons.Filled.Transform,
+            route = "mp3_to_wav_studio",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "video_production_maker",
+            title = "Video Maker",
+            subtitle = "On-Device H.264 MP4 Studio",
+            icon = Icons.Filled.Videocam,
+            route = "video_production_maker",
+            isHot = true,
         ),
         BuiltInAppItem(
             id = "gen5_cloud",

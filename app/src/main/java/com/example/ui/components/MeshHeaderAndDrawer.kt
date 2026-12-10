@@ -106,6 +106,8 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_WORLDS_IP, "Worlds & IP", "BASE", Icons.Filled.AutoAwesome, "sidebar_worlds_ip"),
     SidebarNavEntry(AnikaRoutes.ROUTE_COMMUNITY_TRANSPARENCY, "Transparency", "AUDIT", Icons.Filled.VerifiedUser, "sidebar_community_transparency"),
     SidebarNavEntry(AnikaRoutes.ROUTE_SOUND_LAB, "Sound Lab", "432Hz", Icons.Filled.GraphicEq, "sidebar_sound_lab"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_MP3_TO_WAV, "MP3 to WAV", "DSP", Icons.Filled.GraphicEq, "sidebar_mp3_to_wav"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_VIDEO_PRODUCTION, "Video Maker", "MP4", Icons.Filled.AutoAwesome, "sidebar_video_production"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GEN5_CLOUD, "Gen-5 Cloud", "SYNC", Icons.Filled.CloudQueue, "sidebar_gen5_cloud"),
     SidebarNavEntry(AnikaRoutes.ROUTE_SELF_PUBLISHER_PORTAL, "Self-Publisher Portal", "PUB", Icons.Filled.Publish, "sidebar_self_publisher_portal"),
     SidebarNavEntry(AnikaRoutes.ROUTE_GOOGLE_BRIDGE, "Google Bridge", "API", Icons.Filled.Hub, "sidebar_google_bridge"),

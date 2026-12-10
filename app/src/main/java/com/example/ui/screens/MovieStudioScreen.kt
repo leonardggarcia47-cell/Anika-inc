@@ -59,6 +59,7 @@ fun MovieStudioScreen(
     onCreateProject: (String, String, String, String, String, String) -> Unit,
     onSubmitJob: (String, String) -> Unit,
     onDismissMessages: () -> Unit,
+    onOpenVideoProductionMaker: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -140,7 +141,11 @@ fun MovieStudioScreen(
                 MovieStudioTab.CASTING -> CastingAndCharactersTab(state)
                 MovieStudioTab.LOCATIONS -> LocationsAndScheduleTab(state)
                 MovieStudioTab.SHOTS -> ShotsAndSoundTab(state)
-                MovieStudioTab.JOBS -> ProductionJobsTab(state, onSubmitJob)
+                MovieStudioTab.JOBS -> ProductionJobsTab(
+                    state = state,
+                    onSubmitJob = onSubmitJob,
+                    onOpenVideoProductionMaker = onOpenVideoProductionMaker,
+                )
             }
         }
     }
@@ -477,6 +482,7 @@ private fun ShotsAndSoundTab(state: MovieStudioUiState) {
 private fun ProductionJobsTab(
     state: MovieStudioUiState,
     onSubmitJob: (String, String) -> Unit,
+    onOpenVideoProductionMaker: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -531,32 +537,27 @@ private fun ProductionJobsTab(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "On-Device MP4 Video Production Maker",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = "Assemble storyboard images, title cards, transitions, and converted WAV audio into a verified local H.264 MP4 via Android MediaCodec + MediaMuxer.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onOpenVideoProductionMaker,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = "Render Job: Fortune 500 Epic MP4",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFE8F5E9),
-                        ) {
-                            Text(
-                                text = "COMPLETED",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF2E7D32),
-                            )
-                        }
+                        Text("Open Video Production Maker")
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Output URI: https://anika.nexus/renders/fortune-500-epic-v1.mp4", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    Text("Progress: 100% | Verified by Nexus Audit Trail", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

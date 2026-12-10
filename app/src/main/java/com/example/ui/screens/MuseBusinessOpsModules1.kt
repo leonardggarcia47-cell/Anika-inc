@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.BusinessDepartment
 import com.example.data.model.BusinessHubSection
 import com.example.data.model.BusinessLifecycleState
+import com.example.data.model.OnchainDeploymentRecord
 import com.example.nexus.MuseBusinessOpsUiState
+import com.example.nexus.UccArticle3DraftInput
 import com.example.ui.theme.LocalAnikaBrandColors
 import java.util.Locale
 
@@ -333,6 +335,21 @@ fun LazyListScope.bizFormationLegalGovSection(
     onConfirmAgencyReceipt: (String, String) -> Unit,
     onCreateContract: (String, String, String, Double, String) -> Unit,
     onAdvanceContract: (String, Boolean) -> Unit,
+    onchainDeployments: List<OnchainDeploymentRecord> = emptyList(),
+    linkedWalletAddress: String? = null,
+    ethUsdPrice: Double = 2500.0,
+    onDispatchUccLiveTx: (
+        UccArticle3DraftInput,
+        String,
+        String,
+        String,
+        String,
+        Double,
+        String,
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
+    onToggleUccMaturityMonitor: (Boolean) -> Unit = {},
+    onScanUccMaturitiesNow: () -> Unit = {},
+    onUccCalendarSynced: (String?, String) -> Unit = { _, _ -> },
 ) {
     item(key = "formation_new_filing") {
         var filingType by remember { mutableStateOf("Annual Report & Good Standing Prep") }
@@ -396,6 +413,24 @@ fun LazyListScope.bizFormationLegalGovSection(
                 }
             }
         }
+    }
+
+    item(key = "legal_ucc_article_3") {
+        UccArticle3Panel(
+            onStageUccContract = onCreateContract,
+            trackedContracts = state.contracts,
+            trackedOnchainTxs = onchainDeployments,
+            linkedWalletAddress = linkedWalletAddress,
+            ethUsdPrice = ethUsdPrice,
+            onAdvanceContract = onAdvanceContract,
+            onDispatchLiveTx = onDispatchUccLiveTx,
+            autoMaturityMonitorEnabled = state.uccMaturityMonitorEnabled,
+            calendarSyncedContractIds = state.uccCalendarSyncedContractIds,
+            lastMaturityScanSummary = state.uccLastMaturityScanSummary,
+            onToggleAutoMaturityMonitor = onToggleUccMaturityMonitor,
+            onScanMaturitiesNow = onScanUccMaturitiesNow,
+            onCalendarSynced = onUccCalendarSynced,
+        )
     }
 
     item(key = "legal_new_contract") {

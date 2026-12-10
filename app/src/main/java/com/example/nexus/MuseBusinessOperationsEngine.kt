@@ -90,6 +90,9 @@ data class MuseBusinessOpsUiState(
     val isBusy: Boolean = false,
     val bannerMessage: String? = null,
     val errorMessage: String? = null,
+    val uccMaturityMonitorEnabled: Boolean = true,
+    val uccCalendarSyncedContractIds: Set<String> = emptySet(),
+    val uccLastMaturityScanSummary: String? = null,
 )
 
 class MuseBusinessOperationsEngine(
@@ -615,6 +618,14 @@ class MuseBusinessOperationsEngine(
         val nowUtc = nowIsoUtc()
         val cleanValue = valueUsd.coerceAtLeast(0.0)
         val riskScore = if (cleanValue > 50_000.0) 48 else 22
+        val cleanObligations = obligationsCsv.trim().ifBlank { "Deliver Scope,Invoice Net-30" }
+        val explicitMaturityIso = cleanObligations
+            .split(",")
+            .firstOrNull { it.trim().startsWith("MaturityDate:", ignoreCase = true) }
+            ?.substringAfter(":")
+            ?.trim()
+            ?.takeIf { UccMaturitySchedulerEngine.parseIsoDateToEpochMs(it) != null }
+            ?: "2027-12-31"
         val contract = BusinessContractEntity(
             contractId = shortId("CON"),
             contractType = contractType.trim().ifBlank { "Master Service Agreement" },
@@ -622,11 +633,11 @@ class MuseBusinessOperationsEngine(
             counterpartyName = counterpartyName.trim().ifBlank { "Counterparty Entity" },
             counterpartyVerified = false,
             effectiveDateUtc = nowUtc.substring(0, 10),
-            expirationDateUtc = "2027-12-31",
+            expirationDateUtc = explicitMaturityIso,
             valueUsd = cleanValue,
             paymentTerms = "Net 30 · USD or Base USDC",
             clausesSummary = "Governing Law WA · Mutual Confidentiality · Unlocked IP Ownership Retained by ANIKA INC",
-            obligationsCsv = obligationsCsv.trim().ifBlank { "Deliver Scope,Invoice Net-30" },
+            obligationsCsv = cleanObligations,
             riskScore = riskScore,
             riskNotes = "Standard review pending counterparty verification.",
             lifecycleStage = ContractLifecycleStage.DRAFT.name,

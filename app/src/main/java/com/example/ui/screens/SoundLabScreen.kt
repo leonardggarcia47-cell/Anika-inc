@@ -84,6 +84,7 @@ import com.example.audio.BitDepthOption
 import com.example.audio.ChannelOption
 import com.example.audio.ExportedStemArtifact
 import com.example.audio.SampleRateOption
+import com.example.audio.WavMasterProcessConfig
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.FrequencyTrack
 import com.example.ui.SoundLabSection
@@ -120,6 +121,9 @@ fun SoundLabScreen(
     onExportConvertedWav: (AudioConversionRecord, Uri) -> Unit = { _, _ -> },
     onSendConvertedWavToSunoAudit: (AudioConversionRecord) -> Unit = {},
     onComputeConvertedWavRoyaltySplit: (AudioConversionRecord) -> Unit = {},
+    onAnalyzeConvertedWav: (AudioConversionRecord) -> Unit = {},
+    onMasterConvertedWavDsp: (AudioConversionRecord, WavMasterProcessConfig) -> Unit = { _, _ -> },
+    onSendWavToVideoMaker: (AudioConversionRecord) -> Unit = {},
     onClearAudioConversionHistory: () -> Unit = {},
     onOpenMusicAssetRegistry: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -190,6 +194,9 @@ fun SoundLabScreen(
                 onExportWavToUri = onExportConvertedWav,
                 onSendToSunoAudit = onSendConvertedWavToSunoAudit,
                 onComputeOperatorRoyaltySplit = onComputeConvertedWavRoyaltySplit,
+                onAnalyzeWav = onAnalyzeConvertedWav,
+                onMasterWavDsp = onMasterConvertedWavDsp,
+                onSendWavToVideoMaker = onSendWavToVideoMaker,
                 onClearHistory = onClearAudioConversionHistory,
                 modifier = Modifier.weight(1f),
             )

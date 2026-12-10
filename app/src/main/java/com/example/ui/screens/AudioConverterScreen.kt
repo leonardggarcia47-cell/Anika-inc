@@ -70,6 +70,8 @@ import com.example.audio.ConversionStatus
 import com.example.audio.ExportedStemArtifact
 import com.example.audio.ImportedAudioFileInfo
 import com.example.audio.SampleRateOption
+import com.example.audio.WavMasterAnalysisReport
+import com.example.audio.WavMasterProcessConfig
 import com.example.ui.theme.LocalAnikaBrandColors
 import com.example.wallet.AnikaOperatorTools
 import java.util.Locale
@@ -83,6 +85,8 @@ data class AudioConverterUiState(
     val lastError: String? = null,
     val statusMessage: String? = null,
     val lastRoyaltySummary: String? = null,
+    val isProcessingDsp: Boolean = false,
+    val lastDspReport: WavMasterAnalysisReport? = null,
 ) {
     val latestCompletedRecord: AudioConversionRecord?
         get() = conversionHistory.firstOrNull { it.status == ConversionStatus.COMPLETED && it.validatedWav }
@@ -107,6 +111,9 @@ fun AudioConverterScreen(
     onExportWavToUri: (AudioConversionRecord, Uri) -> Unit = { _, _ -> },
     onSendToSunoAudit: (AudioConversionRecord) -> Unit = {},
     onComputeOperatorRoyaltySplit: (AudioConversionRecord) -> Unit = {},
+    onAnalyzeWav: (AudioConversionRecord) -> Unit = {},
+    onMasterWavDsp: (AudioConversionRecord, WavMasterProcessConfig) -> Unit = { _, _ -> },
+    onSendWavToVideoMaker: (AudioConversionRecord) -> Unit = {},
     onClearHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -652,6 +659,76 @@ fun AudioConverterScreen(
                                     Text("Export WAV")
                                 }
                             }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onAnalyzeWav(latest) },
+                                    enabled = !state.isProcessingDsp,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("analyze_wav_btn"),
+                                ) {
+                                    Text("Measure Peak/RMS")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        onMasterWavDsp(
+                                            latest,
+                                            WavMasterProcessConfig(
+                                                normalizeToTargetDbfs = true,
+                                                targetPeakDbfs = -1.0,
+                                                fadeInMs = 250,
+                                                fadeOutMs = 500,
+                                                trackTitle = latest.outputFileName.substringBeforeLast('.'),
+                                            ),
+                                        )
+                                    },
+                                    enabled = !state.isProcessingDsp,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("master_wav_btn"),
+                                ) {
+                                    Text("Master -1 dBFS + Fades")
+                                }
+                                Button(
+                                    onClick = { onSendWavToVideoMaker(latest) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("send_wav_to_video_btn"),
+                                ) {
+                                    Text("Use in Video Maker")
+                                }
+                            }
+
+                            state.lastDspReport?.let { dsp ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("wav_dsp_report_card"),
+                                ) {
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "PCM DSP (%s): Peak %.2f dBFS • RMS %.2f dBFS • Clipped %d • DC %.4f",
+                                            dsp.fileName,
+                                            dsp.peakDbfs,
+                                            dsp.rmsDbfs,
+                                            dsp.clippedSamplesCount,
+                                            dsp.dcOffsetNorm,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = brand.cyan,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -823,6 +900,14 @@ fun AudioConverterScreen(
                                             .testTag("royalty_history_${record.id}"),
                                     ) {
                                         Text("Royalty Split")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onSendWavToVideoMaker(record) },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("video_maker_history_${record.id}"),
+                                    ) {
+                                        Text("Video Maker")
                                     }
                                 }
                             }

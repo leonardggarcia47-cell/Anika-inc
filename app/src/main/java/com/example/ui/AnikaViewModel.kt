@@ -2,12 +2,14 @@ package com.example.ui
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.audio.AudioConversionConfig
 import com.example.audio.AudioConversionRecord
 import com.example.audio.AudioOutputFormat
+import com.example.audio.AudioWavMasterDsp
 import com.example.audio.BitDepthOption
 import com.example.audio.ChannelOption
 import com.example.audio.ConversionProgressState
@@ -20,7 +22,20 @@ import com.example.audio.ImportedAudioFileInfo
 import com.example.audio.Mp3ToWavConversionEngine
 import com.example.audio.Mp3ToWavConverterClient
 import com.example.audio.SampleRateOption
+import com.example.audio.WavMasterProcessConfig
+import com.example.ui.components.BaseWalletToolsUiState
 import com.example.ui.screens.AudioConverterUiState
+import com.example.ui.screens.VideoProductionUiState
+import com.example.video.RenderedVideoArtifact
+import com.example.video.VideoAspectPreset
+import com.example.video.VideoGradePreset
+import com.example.video.VideoProductionEngine
+import com.example.video.VideoStoryboardSlide
+import com.example.wallet.BaseCalldataPreset
+import com.example.wallet.BaseWalletCodec
+import com.example.wallet.BaseWalletToolsEngine
+import java.io.File
+import java.math.BigInteger
 import com.example.bridge.AgentBlueprintUiState
 import com.example.bridge.AgentExecutableSkill
 import com.example.bridge.AgentToolBinding
@@ -179,6 +194,9 @@ import com.example.lending.CollateralLedgerManager
 import com.example.lending.HttpCollateralBackendClient
 import com.example.lending.IpExchangeRuntimeConfig
 import com.example.lending.IpValuationEngine
+import com.example.nexus.UccArticle3DraftInput
+import com.example.nexus.UccArticle3Engine
+import com.example.nexus.UccLiveSettlementTxSpec
 import com.example.ui.components.IpCollateralUiState
 import com.example.wallet.Agent247PrefsStore
 import com.example.wallet.AgentTrading247Scheduler
@@ -601,6 +619,14 @@ class AnikaViewModel(
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
     val universalConnectV5State: StateFlow<UniversalConnectUiState> = _universalConnectMeta.asStateFlow()
+
+    private val baseWalletToolsEngine = BaseWalletToolsEngine()
+    private val _baseWalletToolsState = MutableStateFlow(BaseWalletToolsUiState())
+    val baseWalletToolsState: StateFlow<BaseWalletToolsUiState> = _baseWalletToolsState.asStateFlow()
+
+    private val _videoProductionState = MutableStateFlow(VideoProductionUiState())
+    val videoProductionState: StateFlow<VideoProductionUiState> = _videoProductionState.asStateFlow()
+    private var videoRenderJob: Job? = null
 
     private var appContextRef: Context? = null
 
@@ -7086,10 +7112,569 @@ class AnikaViewModel(
                 audioConverter = state.audioConverter.copy(
                     conversionHistory = emptyList(),
                     lastRoyaltySummary = null,
+                    lastDspReport = null,
                     statusMessage = "Cleared local conversion history.",
                 ),
             )
         }
+    }
+
+    fun analyzeConvertedWav(record: AudioConversionRecord) {
+        viewModelScope.launch {
+            soundLabState.update {
+                it.copy(audioConverter = it.audioConverter.copy(isProcessingDsp = true, lastError = null))
+            }
+            val result = withContext(Dispatchers.IO) { AudioWavMasterDsp.analyzeWav(record.outputFile) }
+            result.fold(
+                onSuccess = { report ->
+                    soundLabState.update {
+                        it.copy(
+                            audioConverter = it.audioConverter.copy(
+                                isProcessingDsp = false,
+                                lastDspReport = report,
+                                statusMessage = String.format(
+                                    Locale.US,
+                                    "Analyzed %s: Peak %.2f dBFS, RMS %.2f dBFS, %d clipped samples.",
+                                    report.fileName,
+                                    report.peakDbfs,
+                                    report.rmsDbfs,
+                                    report.clippedSamplesCount,
+                                ),
+                            ),
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    soundLabState.update {
+                        it.copy(
+                            audioConverter = it.audioConverter.copy(
+                                isProcessingDsp = false,
+                                lastError = err.localizedMessage ?: "Failed to analyze WAV PCM.",
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun masterConvertedWavDsp(
+        context: Context,
+        record: AudioConversionRecord,
+        config: WavMasterProcessConfig,
+    ) {
+        viewModelScope.launch {
+            soundLabState.update {
+                it.copy(audioConverter = it.audioConverter.copy(isProcessingDsp = true, lastError = null))
+            }
+            val outDir = File(context.filesDir, "wav_masters").apply { mkdirs() }
+            val masteredFile = File(
+                outDir,
+                "${record.outputFile.nameWithoutExtension}_mastered.wav",
+            )
+            val result = withContext(Dispatchers.IO) {
+                AudioWavMasterDsp.processAndMasterWav(
+                    sourceWav = record.outputFile,
+                    destWav = masteredFile,
+                    config = config,
+                )
+            }
+            result.fold(
+                onSuccess = { report ->
+                    val masteredRecord = AudioConversionRecord(
+                        id = "wav-dsp-${UUID.randomUUID().toString().take(8)}",
+                        sourceFileName = record.outputFileName,
+                        outputFileName = masteredFile.name,
+                        outputFilePath = masteredFile.absolutePath,
+                        sampleRateHz = report.sampleRateHz,
+                        bitDepth = report.bitDepth,
+                        channels = report.channels,
+                        durationMs = report.durationMs,
+                        outputSizeBytes = masteredFile.length(),
+                        status = ConversionStatus.COMPLETED,
+                        validatedWav = true,
+                        timestampUtc = currentUtcTimestamp(),
+                        auditTxId = "anika-dsp-${UUID.randomUUID().toString().take(8)}",
+                    )
+                    recordAudioConversionAudit(masteredRecord)
+                    soundLabState.update { state ->
+                        val conv = state.audioConverter
+                        state.copy(
+                            audioConverter = conv.copy(
+                                isProcessingDsp = false,
+                                lastDspReport = report,
+                                conversionHistory = listOf(masteredRecord) + conv.conversionHistory,
+                                statusMessage = String.format(
+                                    Locale.US,
+                                    "Mastered %s (Peak %.2f dBFS, RMS %.2f dBFS).",
+                                    masteredFile.name,
+                                    report.peakDbfs,
+                                    report.rmsDbfs,
+                                ),
+                            ),
+                        )
+                    }
+                    _messages.tryEmit("Mastered ${masteredFile.name}")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "WAV mastering failed."
+                    soundLabState.update {
+                        it.copy(audioConverter = it.audioConverter.copy(isProcessingDsp = false, lastError = msg))
+                    }
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun attachWavRecordToVideoMaker(record: AudioConversionRecord) {
+        _videoProductionState.update { vp ->
+            vp.copy(
+                config = vp.config.copy(
+                    audioLocalPath = record.outputFilePath,
+                    audioUriString = null,
+                    audioDisplayName = record.outputFileName,
+                ),
+                statusMessage = "Attached converted WAV '${record.outputFileName}' to Video Production Maker.",
+                errorMessage = null,
+            )
+        }
+        _messages.tryEmit("Attached ${record.outputFileName} to Video Maker")
+    }
+
+    // -------------------------------------------------------------------------
+    // Base Wallet Tools (EIP-55, Contract/EOA Inspector, ERC-20, Calldata, Gas)
+    // -------------------------------------------------------------------------
+
+    fun formatEip55ChecksumTool(address: String) {
+        BaseWalletCodec.toEip55Checksum(address).fold(
+            onSuccess = { cs ->
+                _baseWalletToolsState.update {
+                    it.copy(
+                        checksumPreview = cs,
+                        toolError = null,
+                        toolStatus = "Formatted valid EIP-55 checksum address.",
+                    )
+                }
+            },
+            onFailure = { err ->
+                _baseWalletToolsState.update {
+                    it.copy(toolError = err.localizedMessage ?: "Invalid EVM address.")
+                }
+            },
+        )
+    }
+
+    fun inspectBaseAddressWithTools(address: String) {
+        viewModelScope.launch {
+            _baseWalletToolsState.update {
+                it.copy(isInspectingAddress = true, toolError = null, toolStatus = null)
+            }
+            val inspection = baseWalletToolsEngine.inspectAddressOnBase(address)
+            _baseWalletToolsState.update {
+                it.copy(
+                    isInspectingAddress = false,
+                    addressInspection = inspection,
+                    checksumPreview = inspection.checksumAddress ?: it.checksumPreview,
+                    toolError = inspection.errorMessage,
+                    toolStatus = if (inspection.errorMessage == null) {
+                        "Base RPC verified ${inspection.accountKind} (${inspection.bytecodeBytes} bytes)."
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+
+    fun queryBaseErc20BalanceTool(
+        tokenAddress: String,
+        holderAddress: String,
+        symbolHint: String,
+    ) {
+        viewModelScope.launch {
+            _baseWalletToolsState.update {
+                it.copy(isQueryingErc20 = true, toolError = null, toolStatus = null)
+            }
+            val fallbackDecimals = when (symbolHint) {
+                "USDC" -> 6
+                "cbBTC" -> 8
+                else -> 18
+            }
+            baseWalletToolsEngine.queryErc20Balance(
+                tokenAddress = tokenAddress,
+                holderAddress = holderAddress,
+                fallbackSymbol = symbolHint,
+                fallbackDecimals = fallbackDecimals,
+            ).fold(
+                onSuccess = { bal ->
+                    _baseWalletToolsState.update {
+                        it.copy(
+                            isQueryingErc20 = false,
+                            erc20BalanceResult = bal,
+                            toolError = null,
+                            toolStatus = "Base 8453 balanceOf: ${bal.formattedBalance}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseWalletToolsState.update {
+                        it.copy(
+                            isQueryingErc20 = false,
+                            toolError = err.localizedMessage ?: "ERC-20 balance query failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun encodeBaseCalldataTool(
+        preset: BaseCalldataPreset,
+        targetAddress: String,
+        decimalAmount: String,
+        decimals: Int,
+    ) {
+        val rawUnits = if (preset == BaseCalldataPreset.ERC20_BALANCE_OF) {
+            BigInteger.ZERO
+        } else {
+            BaseWalletCodec.decimalToTokenUnits(decimalAmount, decimals).getOrElse { err ->
+                _baseWalletToolsState.update { it.copy(toolError = err.localizedMessage) }
+                return
+            }
+        }
+        BaseWalletCodec.encodeErc20Calldata(preset, targetAddress, rawUnits).fold(
+            onSuccess = { hex ->
+                val decoded = BaseWalletCodec.decodeCalldata(hex).getOrNull()
+                _baseWalletToolsState.update {
+                    it.copy(
+                        encodedCalldataHex = hex,
+                        decodedCalldataResult = decoded,
+                        toolError = null,
+                        toolStatus = "Encoded ${preset.signature} (${(hex.length - 2) / 2} bytes).",
+                    )
+                }
+            },
+            onFailure = { err ->
+                _baseWalletToolsState.update { it.copy(toolError = err.localizedMessage ?: "ABI encoding failed.") }
+            },
+        )
+    }
+
+    fun decodeBaseCalldataTool(rawHex: String) {
+        BaseWalletCodec.decodeCalldata(rawHex).fold(
+            onSuccess = { decoded ->
+                _baseWalletToolsState.update {
+                    it.copy(
+                        decodedCalldataResult = decoded,
+                        toolError = null,
+                        toolStatus = "Decoded ${decoded.selectorHex} (${decoded.wordCount} ABI words).",
+                    )
+                }
+            },
+            onFailure = { err ->
+                _baseWalletToolsState.update { it.copy(toolError = err.localizedMessage ?: "ABI decoding failed.") }
+            },
+        )
+    }
+
+    fun estimateBaseTxGasTool(
+        fromAddress: String,
+        toAddress: String,
+        valueEth: String,
+        dataHex: String,
+    ) {
+        viewModelScope.launch {
+            _baseWalletToolsState.update {
+                it.copy(isEstimatingGas = true, toolError = null, toolStatus = null)
+            }
+            val valueWeiHex = runCatching {
+                val wei = (valueEth.trim().toBigDecimalOrNull() ?: BigDecimal.ZERO)
+                    .multiply(BigDecimal.TEN.pow(18))
+                    .toBigInteger()
+                "0x" + wei.toString(16)
+            }.getOrDefault("0x0")
+
+            baseWalletToolsEngine.estimateBaseTransactionFee(
+                fromAddress = fromAddress,
+                toAddress = toAddress,
+                valueWeiHex = valueWeiHex,
+                dataHex = dataHex,
+                ethUsdPrice = _ethPriceState.value.currentPriceUsd,
+            ).fold(
+                onSuccess = { est ->
+                    _baseWalletToolsState.update {
+                        it.copy(
+                            isEstimatingGas = false,
+                            gasFeeEstimate = est,
+                            toolError = null,
+                            toolStatus = "Base gas estimate: ${est.gasLimit} units (${est.totalFeeEth} ETH).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseWalletToolsState.update {
+                        it.copy(
+                            isEstimatingGas = false,
+                            toolError = err.localizedMessage ?: "Base gas estimation failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // On-Device Video Production Maker (MediaCodec + MediaMuxer MP4)
+    // -------------------------------------------------------------------------
+
+    fun updateVideoProjectTitle(title: String) {
+        _videoProductionState.update { it.copy(config = it.config.copy(projectTitle = title)) }
+    }
+
+    fun selectVideoAspectPreset(preset: VideoAspectPreset) {
+        _videoProductionState.update { it.copy(config = it.config.copy(aspectPreset = preset)) }
+    }
+
+    fun selectVideoGradePreset(grade: VideoGradePreset) {
+        _videoProductionState.update { it.copy(config = it.config.copy(gradePreset = grade)) }
+    }
+
+    fun selectVideoFps(fps: Int) {
+        _videoProductionState.update { it.copy(config = it.config.copy(fps = fps.coerceIn(12, 30))) }
+    }
+
+    fun importStoryboardImages(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val newSlides = uris.mapIndexed { idx, uri ->
+            val name = resolveDisplayNameFromUri(context, uri) ?: "Visual ${idx + 1}"
+            VideoStoryboardSlide(
+                imageUriString = uri.toString(),
+                displayName = name,
+                titleOverlay = name.substringBeforeLast('.').take(28).ifBlank { "SCENE ${idx + 1}" },
+                subtitleOverlay = _videoProductionState.value.config.projectTitle,
+                durationSec = 3,
+            )
+        }
+        _videoProductionState.update {
+            it.copy(
+                slides = it.slides + newSlides,
+                statusMessage = "Added ${newSlides.size} storyboard visual slide(s) via Photo Picker.",
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun addStoryboardTitleSlide() {
+        val nextNum = _videoProductionState.value.slides.size + 1
+        val slide = VideoStoryboardSlide(
+            displayName = "Title Card $nextNum",
+            titleOverlay = "SCENE $nextNum • ANIKA INC",
+            subtitleOverlay = "Base 8453 Creator Network",
+            durationSec = 3,
+        )
+        _videoProductionState.update {
+            it.copy(
+                slides = it.slides + slide,
+                statusMessage = "Added title card slide #$nextNum.",
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun updateStoryboardSlide(updated: VideoStoryboardSlide) {
+        _videoProductionState.update { state ->
+            state.copy(slides = state.slides.map { if (it.id == updated.id) updated else it })
+        }
+    }
+
+    fun moveStoryboardSlide(index: Int, delta: Int) {
+        _videoProductionState.update { state ->
+            val target = index + delta
+            if (index !in state.slides.indices || target !in state.slides.indices) {
+                state
+            } else {
+                val mutable = state.slides.toMutableList()
+                val item = mutable.removeAt(index)
+                mutable.add(target, item)
+                state.copy(slides = mutable)
+            }
+        }
+    }
+
+    fun removeStoryboardSlide(slideId: String) {
+        _videoProductionState.update { state ->
+            if (state.slides.size <= 1) state else state.copy(slides = state.slides.filterNot { it.id == slideId })
+        }
+    }
+
+    fun attachAudioUriToVideo(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            val name = resolveDisplayNameFromUri(context, uri) ?: "Attached Audio Track"
+            var localWavPath: String? = null
+            if (name.lowercase(Locale.US).endsWith(".wav")) {
+                val audioDir = File(context.filesDir, "video_audio").apply { mkdirs() }
+                val dest = File(audioDir, "attached_${System.currentTimeMillis()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
+                val copied = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            dest.outputStream().use { out -> input.copyTo(out) }
+                        }
+                        dest.takeIf { it.exists() && it.length() > 44L }?.absolutePath
+                    }.getOrNull()
+                }
+                localWavPath = copied
+            }
+            _videoProductionState.update {
+                it.copy(
+                    config = it.config.copy(
+                        audioUriString = uri.toString(),
+                        audioLocalPath = localWavPath,
+                        audioDisplayName = name,
+                    ),
+                    statusMessage = "Attached audio '$name' to Video Production timeline.",
+                    errorMessage = null,
+                )
+            }
+        }
+    }
+
+    fun clearVideoAudio() {
+        _videoProductionState.update {
+            it.copy(
+                config = it.config.copy(
+                    audioUriString = null,
+                    audioLocalPath = null,
+                    audioDisplayName = null,
+                ),
+                statusMessage = "Detached audio track from video timeline.",
+            )
+        }
+    }
+
+    fun renderVideoProductionMp4(context: Context) {
+        val snap = _videoProductionState.value
+        if (snap.isRendering) return
+        if (snap.slides.isEmpty()) {
+            _videoProductionState.update { it.copy(errorMessage = "Add at least one storyboard slide before rendering.") }
+            return
+        }
+        videoRenderJob = viewModelScope.launch {
+            _videoProductionState.update {
+                it.copy(
+                    isRendering = true,
+                    renderProgress = 0.02f,
+                    renderStageLabel = "Preparing MediaCodec encoder…",
+                    errorMessage = null,
+                    statusMessage = null,
+                )
+            }
+            try {
+                val result = VideoProductionEngine.renderProductionToMp4(
+                    context = context,
+                    slides = snap.slides,
+                    config = snap.config,
+                    onProgress = { frac, label ->
+                        _videoProductionState.update {
+                            it.copy(renderProgress = frac, renderStageLabel = label)
+                        }
+                    },
+                )
+                result.fold(
+                    onSuccess = { artifact ->
+                        val auditEntry = LedgerAuditEntry(
+                            transactionId = "anika-mp4-${UUID.randomUUID().toString().take(8)}",
+                            seq = 0,
+                            block = 8453L,
+                            timestamp = currentUtcTimestamp(),
+                            sourceNode = artifact.title,
+                            targetNode = File(artifact.outputFilePath).name,
+                            amountUsd = artifact.fileSizeBytes,
+                            rail = "On-Device H.264 MediaCodec",
+                            category = "VIDEO_MP4_PRODUCTION",
+                            status = if (artifact.verifiedByExtractor) "VERIFIED_MP4" else "RENDERED",
+                            txHash = artifact.id,
+                            merkleProof = "${artifact.width}x${artifact.height}@${artifact.fps}fps-${artifact.trackCount}tracks",
+                        )
+                        repository.upsertLedgerAuditEntries(listOf(auditEntry))
+                        _videoProductionState.update {
+                            it.copy(
+                                isRendering = false,
+                                renderProgress = 1f,
+                                renderStageLabel = "Completed",
+                                renderedVideos = listOf(artifact) + it.renderedVideos,
+                                statusMessage = "Rendered & verified MP4 '${artifact.title}' (${artifact.fileSizeBytes / 1024} KB).",
+                                errorMessage = null,
+                            )
+                        }
+                        _messages.tryEmit("MP4 production rendered & verified")
+                    },
+                    onFailure = { err ->
+                        val msg = err.localizedMessage ?: "On-device MP4 render failed."
+                        _videoProductionState.update {
+                            it.copy(
+                                isRendering = false,
+                                renderProgress = 0f,
+                                renderStageLabel = "Failed",
+                                errorMessage = msg,
+                            )
+                        }
+                        _messages.tryEmit(msg)
+                    },
+                )
+            } catch (_: CancellationException) {
+                _videoProductionState.update {
+                    it.copy(
+                        isRendering = false,
+                        renderProgress = 0f,
+                        renderStageLabel = "Cancelled",
+                        statusMessage = "MP4 render cancelled cleanly.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelVideoProductionRender() {
+        videoRenderJob?.cancel()
+        videoRenderJob = null
+    }
+
+    fun exportRenderedMp4ToSafUri(
+        context: Context,
+        artifact: RenderedVideoArtifact,
+        destUri: Uri,
+    ) {
+        viewModelScope.launch {
+            VideoProductionEngine.exportMp4ToSafUri(context, File(artifact.outputFilePath), destUri).fold(
+                onSuccess = { bytes ->
+                    _videoProductionState.update {
+                        it.copy(
+                            statusMessage = "Exported '${artifact.title}.mp4' (${bytes / 1024} KB) via SAF.",
+                            errorMessage = null,
+                        )
+                    }
+                    _messages.tryEmit("Exported MP4 via SAF")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "SAF MP4 export failed."
+                    _videoProductionState.update { it.copy(errorMessage = msg) }
+                    _messages.tryEmit(msg)
+                },
+            )
+        }
+    }
+
+    fun clearVideoProductionMessages() {
+        _videoProductionState.update { it.copy(statusMessage = null, errorMessage = null) }
+    }
+
+    private fun resolveDisplayNameFromUri(context: Context, uri: Uri): String? {
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
     }
 
     fun triggerRegisteredInfraTool(toolId: String, context: Context) {
@@ -11312,6 +11897,172 @@ class AnikaViewModel(
                 onFailure = { err ->
                     _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
                 },
+            )
+        }
+    }
+
+    fun dispatchUccArticle3LiveTransaction(
+        draftInput: UccArticle3DraftInput,
+        recipientAddress: String,
+        ethAmountDecimal: String,
+        title: String,
+        counterpartyName: String,
+        valueUsd: Double,
+        obligationsCsv: String,
+    ) {
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    errorMessage = "Coinbase Wallet (org.toshi) not installed. Connect Coinbase Wallet to sign & broadcast live Base 8453 ${draftInput.instrumentType.shortTitle} transactions.",
+                )
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    errorMessage = "Connect Coinbase Wallet in Wallet Manager before running a live Base 8453 ${draftInput.instrumentType.shortTitle} transaction.",
+                )
+            }
+            return
+        }
+
+        val specResult = UccArticle3Engine.buildLiveSettlementTxSpec(
+            input = draftInput,
+            recipientAddress = recipientAddress,
+            ethAmountDecimal = ethAmountDecimal,
+            ethUsdPrice = _ethPriceState.value.currentPriceUsd ?: 0.0,
+        )
+        val spec = specResult.getOrElse { err ->
+            _museBusinessOpsMeta.update {
+                it.copy(errorMessage = err.localizedMessage ?: "Invalid UCC Article 3 live transaction parameters.")
+            }
+            return
+        }
+
+        _museBusinessOpsMeta.update {
+            it.copy(errorMessage = null, bannerMessage = "Awaiting Coinbase Wallet signature for ${spec.summaryLabel}…")
+        }
+
+        client.sendTransaction(
+            fromAddress = fromAddress,
+            toAddress = spec.targetAddress,
+            valueWeiHex = spec.valueWeiHex,
+            dataHex = spec.calldataHex,
+            chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+        ) { txResult ->
+            viewModelScope.launch {
+                txResult.fold(
+                    onSuccess = { txHash ->
+                        val nowMs = System.currentTimeMillis()
+                        val contract = repository.createBusinessContract(
+                            contractType = draftInput.instrumentType.contractTypeLabel,
+                            title = "$title [TX ${txHash.take(10)}…]",
+                            counterpartyName = counterpartyName,
+                            valueUsd = valueUsd,
+                            obligationsCsv = "$obligationsCsv,OnchainTxHash:$txHash",
+                        )
+                        repository.saveOnchainDeploymentRecord(
+                            OnchainDeploymentRecord(
+                                id = "ucc3_$nowMs",
+                                recordType = "UCC_ART3_SETTLEMENT",
+                                title = "${draftInput.instrumentType.shortTitle}: $title",
+                                contractOrTokenAddress = spec.targetAddress,
+                                txHashOrSignature = txHash,
+                                chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+                                amountLabel = "${spec.ethAmountDecimal} ETH",
+                                payloadJson = """{"contractId":"${contract.contractId}","instrument":"${draftInput.instrumentType.name}"}""",
+                                status = "SUBMITTED_ONCHAIN",
+                                timestampUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                                createdAtEpochMs = nowMs,
+                            ),
+                        )
+                        _museBusinessOpsMeta.update {
+                            it.copy(
+                                errorMessage = null,
+                                bannerMessage = "Live Base 8453 ${draftInput.instrumentType.shortTitle} tx broadcast & logged: $txHash",
+                            )
+                        }
+                        _messages.tryEmit("UCC Article 3 live tx broadcast: $txHash")
+                    },
+                    onFailure = { err ->
+                        _museBusinessOpsMeta.update {
+                            it.copy(
+                                errorMessage = err.localizedMessage ?: "Coinbase Wallet declined or failed live ${draftInput.instrumentType.shortTitle} transaction.",
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun toggleUccMaturityMonitor(context: android.content.Context, enabled: Boolean) {
+        if (enabled) {
+            runCatching {
+                com.example.nexus.UccMaturityWorkScheduler.schedulePeriodicMaturityMonitor(context)
+            }
+        } else {
+            runCatching {
+                com.example.nexus.UccMaturityWorkScheduler.cancelPeriodicMaturityMonitor(context)
+            }
+        }
+        _museBusinessOpsMeta.update {
+            it.copy(
+                uccMaturityMonitorEnabled = enabled,
+                errorMessage = null,
+                bannerMessage = if (enabled) {
+                    "Automated 12h WorkManager UCC Article 3 maturity alerts enabled."
+                } else {
+                    "Automated background UCC maturity alerts paused."
+                },
+            )
+        }
+    }
+
+    fun scanAndNotifyUccMaturitiesNow(context: android.content.Context) {
+        viewModelScope.launch {
+            val contracts = _museBusinessOpsMeta.value.contracts
+            val synced = _museBusinessOpsMeta.value.uccCalendarSyncedContractIds
+            val scheduleItems = com.example.nexus.UccMaturitySchedulerEngine.extractMaturityScheduleItems(
+                contracts = contracts,
+                syncedContractIds = synced,
+            )
+            val dueItems = com.example.nexus.UccMaturitySchedulerEngine.filterDueAlertItems(scheduleItems)
+            val hasPerm = com.example.nexus.UccMaturityNotifier.hasNotificationPermission(context)
+            val postedCount = com.example.nexus.UccMaturityNotifier.notifyMaturingInstruments(context, dueItems)
+            val summary = when {
+                dueItems.isEmpty() ->
+                    "Scanned ${scheduleItems.size} UCC instrument(s): none maturing within lead window."
+                !hasPerm ->
+                    "${dueItems.size} maturing UCC instrument(s) found — grant notification permission to deliver system alerts."
+                else ->
+                    "Scanned ${scheduleItems.size} UCC instrument(s): $postedCount notification alert(s) dispatched (${dueItems.size} due/overdue)."
+            }
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    errorMessage = null,
+                    uccLastMaturityScanSummary = summary,
+                    bannerMessage = summary,
+                )
+            }
+            _messages.tryEmit(summary)
+        }
+    }
+
+    fun markUccCalendarSynced(contractId: String?, label: String) {
+        _museBusinessOpsMeta.update { current ->
+            val updatedSynced = if (contractId != null) {
+                current.uccCalendarSyncedContractIds + contractId
+            } else {
+                current.uccCalendarSyncedContractIds
+            }
+            current.copy(
+                errorMessage = null,
+                uccCalendarSyncedContractIds = updatedSynced,
+                bannerMessage = "Calendar event prepared for $label.",
             )
         }
     }

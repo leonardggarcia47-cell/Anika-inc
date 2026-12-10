@@ -109,6 +109,8 @@ import com.example.ui.screens.UniversalAssetCenterScreen
 import com.example.ui.screens.SelfPublisherPortalScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
+import com.example.ui.screens.AudioConverterScreen
+import com.example.ui.screens.VideoProductionScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -157,6 +159,8 @@ object AnikaRoutes {
     const val ROUTE_AI_DEV_CENTER = "ai_dev_base_center"
     const val ROUTE_MUSE_BUSINESS_OPS = "muse_business_v4"
     const val ROUTE_UNIVERSAL_ASSET_CENTER = "universal_asset_mobility"
+    const val ROUTE_MP3_TO_WAV = "mp3_to_wav_studio"
+    const val ROUTE_VIDEO_PRODUCTION = "video_production_maker"
 }
 
 private data class NavDestinationItem(
@@ -276,6 +280,8 @@ fun AnikaApp(
     val toolsInfraState by viewModel.toolsInfraState.collectAsStateWithLifecycle()
     val communityTransparencyState by viewModel.communityTransparencyState.collectAsStateWithLifecycle()
     val museV6State by viewModel.museV6State.collectAsStateWithLifecycle()
+    val baseWalletToolsState by viewModel.baseWalletToolsState.collectAsStateWithLifecycle()
+    val videoProductionState by viewModel.videoProductionState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = uiState.isDarkThemeOverride ?: true // Default to Obsidian dark-first aesthetic unless user toggles light
     val context = LocalContext.current
@@ -615,6 +621,18 @@ fun AnikaApp(
                                 },
                                 onSendConvertedWavToSunoAudit = viewModel::sendConvertedWavToSunoAudit,
                                 onComputeConvertedWavRoyaltySplit = viewModel::computeConvertedWavRoyaltySplit,
+                                onAnalyzeConvertedWav = viewModel::analyzeConvertedWav,
+                                onMasterConvertedWavDsp = { record, cfg ->
+                                    viewModel.masterConvertedWavDsp(
+                                        context = context,
+                                        record = record,
+                                        config = cfg,
+                                    )
+                                },
+                                onSendWavToVideoMaker = { record ->
+                                    viewModel.attachWavRecordToVideoMaker(record)
+                                    navigateToRoute(AnikaRoutes.ROUTE_VIDEO_PRODUCTION)
+                                },
                                 onClearAudioConversionHistory = viewModel::clearAudioConversionHistory,
                                 onOpenMusicAssetRegistry = { navigateToRoute(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY) },
                             )
@@ -1005,6 +1023,14 @@ fun AnikaApp(
                                 onOpenIpCollateralVault = {
                                     navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP)
                                 },
+                                baseWalletToolsState = baseWalletToolsState,
+                                ethUsdPrice = ethPriceState.currentPriceUsd ?: baseMeshTelemetry.ethUsdPrice,
+                                onToolInspectAddress = viewModel::inspectBaseAddressWithTools,
+                                onToolFormatChecksum = viewModel::formatEip55ChecksumTool,
+                                onToolQueryErc20Balance = viewModel::queryBaseErc20BalanceTool,
+                                onToolEncodeCalldata = viewModel::encodeBaseCalldataTool,
+                                onToolDecodeCalldata = viewModel::decodeBaseCalldataTool,
+                                onToolEstimateGas = viewModel::estimateBaseTxGasTool,
                             )
                         }
 
@@ -1341,6 +1367,9 @@ fun AnikaApp(
                                 onCreateProject = viewModel::createMovieProject,
                                 onSubmitJob = viewModel::submitMovieProductionJob,
                                 onDismissMessages = viewModel::clearMovieStudioMessages,
+                                onOpenVideoProductionMaker = {
+                                    navigateToRoute(AnikaRoutes.ROUTE_VIDEO_PRODUCTION)
+                                },
                             )
                         }
 
@@ -1659,12 +1688,106 @@ fun AnikaApp(
                                 onAdvanceIncident = viewModel::advanceBusinessSecurityIncident,
                                 onValidateBackup = viewModel::validateBusinessBackupPlan,
                                 onVerifyRecovery = viewModel::verifyBusinessRecoveryPlan,
+                                onchainDeployments = onchainDeployments,
+                                linkedWalletAddress = walletState.linkedAddress,
+                                ethUsdPrice = ethPriceState.currentPriceUsd ?: 0.0,
+                                onDispatchUccLiveTx = viewModel::dispatchUccArticle3LiveTransaction,
+                                onToggleUccMaturityMonitor = { enabled ->
+                                    viewModel.toggleUccMaturityMonitor(context, enabled)
+                                },
+                                onScanUccMaturitiesNow = {
+                                    viewModel.scanAndNotifyUccMaturitiesNow(context)
+                                },
+                                onUccCalendarSynced = viewModel::markUccCalendarSynced,
                             )
                         }
                         composable(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER) {
                             UniversalAssetCenterScreen(
                                 viewModel = viewModel,
                                 onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_MP3_TO_WAV) {
+                            AudioConverterScreen(
+                                state = uiState.soundLab.audioConverter,
+                                activeHarmonicStem = uiState.soundLab.lastExportedStem,
+                                onImportSafUris = { uris ->
+                                    viewModel.importAudioSafUris(context = context, uris = uris)
+                                },
+                                onImportHarmonicStem = { artifact ->
+                                    viewModel.importHarmonicStemIntoConverter(context = context, artifact = artifact)
+                                },
+                                onRemoveImportedFile = viewModel::removeImportedAudioFile,
+                                onClearImportedQueue = viewModel::clearImportedAudioQueue,
+                                onSelectOutputFormat = viewModel::updateAudioConverterFormat,
+                                onSelectSampleRate = viewModel::updateAudioConverterSampleRate,
+                                onSelectBitDepth = viewModel::updateAudioConverterBitDepth,
+                                onSelectChannels = viewModel::updateAudioConverterChannels,
+                                onStartConversion = {
+                                    viewModel.startBatchAudioConversion(context = context)
+                                },
+                                onCancelConversion = viewModel::cancelAudioConversion,
+                                onPreviewRecord = viewModel::previewConvertedWav,
+                                onStopPreview = viewModel::stopConvertedWavPreview,
+                                onExportWavToUri = { record, destUri ->
+                                    viewModel.exportConvertedWavToSafUri(
+                                        context = context,
+                                        record = record,
+                                        destinationUri = destUri,
+                                    )
+                                },
+                                onSendToSunoAudit = { record ->
+                                    viewModel.sendConvertedWavToSunoAudit(record)
+                                    navigateToRoute(AnikaRoutes.ROUTE_SOUND_LAB)
+                                },
+                                onComputeOperatorRoyaltySplit = viewModel::computeConvertedWavRoyaltySplit,
+                                onAnalyzeWav = viewModel::analyzeConvertedWav,
+                                onMasterWavDsp = { record, cfg ->
+                                    viewModel.masterConvertedWavDsp(
+                                        context = context,
+                                        record = record,
+                                        config = cfg,
+                                    )
+                                },
+                                onSendWavToVideoMaker = { record ->
+                                    viewModel.attachWavRecordToVideoMaker(record)
+                                    navigateToRoute(AnikaRoutes.ROUTE_VIDEO_PRODUCTION)
+                                },
+                                onClearHistory = viewModel::clearAudioConversionHistory,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_VIDEO_PRODUCTION) {
+                            VideoProductionScreen(
+                                state = videoProductionState,
+                                latestConvertedWav = uiState.soundLab.audioConverter.latestCompletedRecord,
+                                onUpdateProjectTitle = viewModel::updateVideoProjectTitle,
+                                onSelectAspectPreset = viewModel::selectVideoAspectPreset,
+                                onSelectGradePreset = viewModel::selectVideoGradePreset,
+                                onSelectFps = viewModel::selectVideoFps,
+                                onImportImageUris = { uris ->
+                                    viewModel.importStoryboardImages(context = context, uris = uris)
+                                },
+                                onAddTitleSlide = viewModel::addStoryboardTitleSlide,
+                                onUpdateSlide = viewModel::updateStoryboardSlide,
+                                onMoveSlide = viewModel::moveStoryboardSlide,
+                                onRemoveSlide = viewModel::removeStoryboardSlide,
+                                onAttachAudioUri = { uri ->
+                                    viewModel.attachAudioUriToVideo(context = context, uri = uri)
+                                },
+                                onAttachConvertedWav = viewModel::attachWavRecordToVideoMaker,
+                                onClearAudio = viewModel::clearVideoAudio,
+                                onRenderMp4 = {
+                                    viewModel.renderVideoProductionMp4(context = context)
+                                },
+                                onCancelRender = viewModel::cancelVideoProductionRender,
+                                onExportMp4ToUri = { artifact, destUri ->
+                                    viewModel.exportRenderedMp4ToSafUri(
+                                        context = context,
+                                        artifact = artifact,
+                                        destUri = destUri,
+                                    )
+                                },
+                                onClearMessages = viewModel::clearVideoProductionMessages,
                             )
                         }
                     }

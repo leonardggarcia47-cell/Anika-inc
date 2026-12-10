@@ -71,8 +71,11 @@ import com.example.data.model.OnchainDeploymentRecord
 import com.example.ui.BrowserWalletUiState
 import com.example.ui.SmartContractSkillUiState
 import com.example.ui.WalletVerificationUiState
+import com.example.ui.components.BaseWalletToolsPanel
+import com.example.ui.components.BaseWalletToolsUiState
 import com.example.ui.components.SmartContractDeploySkillCard
 import com.example.ui.theme.LocalAnikaBrandColors
+import com.example.wallet.BaseCalldataPreset
 import com.example.wallet.BaseWalletAuditSnapshot
 import com.example.wallet.ContractTemplateType
 import com.example.wallet.IntegratedTokenSpec
@@ -84,6 +87,7 @@ import java.util.Locale
 
 private enum class BrowserWalletTab(val label: String, val tag: String) {
     WALLET_TOKENS("Wallet & Tokens", "bw_tab_tokens"),
+    BASE_TOOLS("Base Tools", "bw_tab_tools"),
     CONTRACTS_DEPLOY("Contracts & Deploy", "bw_tab_contracts"),
     WEB3_BROWSER("Web3 Browser", "bw_tab_dapp"),
     ETHERSCAN_V2("Etherscan V2", "bw_tab_etherscan"),
@@ -125,6 +129,14 @@ fun BrowserWalletScreen(
     baseWalletAuditError: String? = null,
     onRunBaseWalletAudit: (String) -> Unit = {},
     onOpenIpCollateralVault: () -> Unit = {},
+    baseWalletToolsState: BaseWalletToolsUiState = BaseWalletToolsUiState(),
+    ethUsdPrice: Double? = null,
+    onToolInspectAddress: (String) -> Unit = {},
+    onToolFormatChecksum: (String) -> Unit = {},
+    onToolQueryErc20Balance: (String, String, String) -> Unit = { _, _, _ -> },
+    onToolEncodeCalldata: (BaseCalldataPreset, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onToolDecodeCalldata: (String) -> Unit = {},
+    onToolEstimateGas: (String, String, String, String) -> Unit = { _, _, _, _ -> },
 ) {
     val brand = LocalAnikaBrandColors.current
     var selectedTab by rememberSaveable { mutableStateOf(BrowserWalletTab.WALLET_TOKENS) }
@@ -1008,6 +1020,24 @@ fun BrowserWalletScreen(
                             }
                         }
                     }
+                }
+            }
+
+            BrowserWalletTab.BASE_TOOLS -> {
+                item {
+                    BaseWalletToolsPanel(
+                        toolsState = baseWalletToolsState,
+                        activeWalletAddress = walletState.linkedAddress ?: browserState.activeAddress,
+                        ethUsdPrice = ethUsdPrice,
+                        onInspectAddress = onToolInspectAddress,
+                        onFormatChecksum = onToolFormatChecksum,
+                        onQueryErc20Balance = onToolQueryErc20Balance,
+                        onEncodeCalldata = onToolEncodeCalldata,
+                        onDecodeCalldata = onToolDecodeCalldata,
+                        onEstimateGas = onToolEstimateGas,
+                        onSendEncodedTx = onSendBaseTx,
+                        onCopyText = onCopyText,
+                    )
                 }
             }
         }

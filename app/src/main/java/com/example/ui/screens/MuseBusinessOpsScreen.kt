@@ -45,9 +45,11 @@ import com.example.data.model.BusinessLifecycleState
 import com.example.data.model.BusinessRecordType
 import com.example.data.model.HighRiskGateType
 import com.example.data.model.IncidentSeverity
+import com.example.data.model.OnchainDeploymentRecord
 import com.example.data.model.RbacAction
 import com.example.data.model.RbacRoleCategory
 import com.example.nexus.MuseBusinessOpsUiState
+import com.example.nexus.UccArticle3DraftInput
 import com.example.ui.theme.LocalAnikaBrandColors
 
 @Composable
@@ -88,6 +90,21 @@ fun MuseBusinessOpsScreen(
     onAdvanceIncident: (String) -> Unit = {},
     onValidateBackup: (String) -> Unit = {},
     onVerifyRecovery: (String) -> Unit = {},
+    onchainDeployments: List<OnchainDeploymentRecord> = emptyList(),
+    linkedWalletAddress: String? = null,
+    ethUsdPrice: Double = 2500.0,
+    onDispatchUccLiveTx: (
+        UccArticle3DraftInput,
+        String,
+        String,
+        String,
+        String,
+        Double,
+        String,
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
+    onToggleUccMaturityMonitor: (Boolean) -> Unit = {},
+    onScanUccMaturitiesNow: () -> Unit = {},
+    onUccCalendarSynced: (String?, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -305,6 +322,13 @@ fun MuseBusinessOpsScreen(
                             onConfirmAgencyReceipt = onConfirmAgencyReceipt,
                             onCreateContract = onCreateContract,
                             onAdvanceContract = onAdvanceContract,
+                            onchainDeployments = onchainDeployments,
+                            linkedWalletAddress = linkedWalletAddress,
+                            ethUsdPrice = ethUsdPrice,
+                            onDispatchUccLiveTx = onDispatchUccLiveTx,
+                            onToggleUccMaturityMonitor = onToggleUccMaturityMonitor,
+                            onScanUccMaturitiesNow = onScanUccMaturitiesNow,
+                            onUccCalendarSynced = onUccCalendarSynced,
                         )
                     }
                     BusinessHubSection.FINANCE_BANK_TAX -> {

@@ -188,24 +188,6 @@ fun CommunityTransparencyScreen(
                 )
             }
 
-            // Live Settlement & Payout Status Log
-            item {
-                LiveSettlementAndPayoutLogCard(
-                    onCopyHash = { hash -> onCopyText("Settlement Tx Hash", hash) },
-                    onOpenBaseScan = { hash -> onOpenExternalUrl("https://basescan.org/tx/$hash") },
-                )
-            }
-
-            // Wallet Connection Test Suite
-            item {
-                WalletConnectionTestSuiteCard()
-            }
-
-            // UCC Connections Status Card
-            item {
-                UccConnectionsStatusCard()
-            }
-
             // 3. $ANIKA Token Valuation & VAULT Collateral Summary (responsive side-by-side on wide screens)
             if (isWide) {
                 item {
@@ -275,6 +257,25 @@ fun CommunityTransparencyScreen(
                         onOpenVaultManagement = onOpenVaultManagement,
                     )
                 }
+            }
+
+            // Live Settlement & Payout Status Log (strictly sourced from observed transactions & RPC verification)
+            item {
+                LiveSettlementAndPayoutLogCard(
+                    state = state,
+                    onCopyHash = { hash -> onCopyText("Settlement Tx Hash", hash) },
+                    onVerifyRpc = onVerifyTxReceipt,
+                    onOpenBaseScan = { hash -> onOpenExternalUrl("https://basescan.org/tx/$hash") },
+                )
+            }
+
+            // Live Connectivity & Base RPC Telemetry Status (observed telemetry only, no fabricated timings)
+            item {
+                LiveConnectivityStatusCard(
+                    state = state,
+                    onRunLiveRefresh = onRefresh,
+                    onOpenMeshKeysConfig = onOpenMeshKeysConfig,
+                )
             }
 
             // 4. Community Transaction Feed Header & Filters
@@ -1431,20 +1432,23 @@ private fun TransparencyTransactionCard(
 
 @Composable
 private fun LiveSettlementAndPayoutLogCard(
+    state: CommunityTransparencyUiState,
     onCopyHash: (String) -> Unit,
+    onVerifyRpc: (String) -> Unit,
     onOpenBaseScan: (String) -> Unit,
 ) {
     val brand = LocalAnikaBrandColors.current
-    val mockSettlements = listOf(
-        Triple("0x48a19b2c83d6e4f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5", "Mainnet Royalty Payout (Garcia Sounds Split)", "0.125 ETH (~$312.50) -> 0x2E85...dF16"),
-        Triple("0x89f23e1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e", "AnikaNFT Creator Settlement (Base 8453)", "0.050 ETH (~$125.00) -> 0x2E85...dF16"),
-        Triple("0x2e85df16a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8", "IP Collateral Vault Yield Payout", "1.450 USDC (~$1.45) -> Treasury Node"),
-    )
+    val recordedTxs = remember(state.transactions) {
+        state.transactions.take(5)
+    }
 
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.5f)),
+        border = BorderStroke(
+            1.dp,
+            if (recordedTxs.isNotEmpty()) brand.emerald.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
+        ),
         modifier = Modifier.fillMaxWidth().testTag("live_settlement_payout_card"),
     ) {
         Column(
@@ -1456,90 +1460,121 @@ private fun LiveSettlementAndPayoutLogCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = brand.emerald, modifier = Modifier.size(20.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                        contentDescription = "Settlement & Payout Receipt Log",
+                        tint = if (recordedTxs.isNotEmpty()) brand.emerald else brand.cyan,
+                        modifier = Modifier.size(20.dp),
+                    )
                     Text(
-                        text = "Live Settlement & Payout Status Log (Base Mainnet 8453)",
+                        text = "Mainnet Settlement & Payout Log (Base 8453)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = brand.emerald.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.5f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Text(
-                        text = "VERIFIED MAINNET",
+                        text = "${recordedTxs.size} RECORDED",
                         style = MaterialTheme.typography.labelSmall,
-                        color = brand.emerald,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
             Text(
-                text = "Real-time records of successful Base Mainnet settlement hashes, agent trade executions, and payout receipts dispatched to designated custody nodes.",
+                text = "Displays only observed Base Mainnet transactions from Etherscan V2, Room on-chain dispatch records, and verified BaseScan snapshots. No simulated entries are shown.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             HorizontalDivider()
-            mockSettlements.forEachIndexed { idx, (hash, label, details) ->
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+
+            if (recordedTxs.isEmpty()) {
+                Text(
+                    text = "No Base Mainnet transaction receipts currently loaded for ${state.activeHolderAddress}. Configure Etherscan V2 in Mesh & Keys or dispatch an on-chain transaction via Coinbase Wallet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                recordedTxs.forEach { tx ->
+                    val isReceiptVerified = state.verifiedTxReceipt?.txHash.equals(tx.txHash, ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${tx.actionTitle} [${tx.source.badge}]",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = if (isReceiptVerified) "RPC RECEIPT VERIFIED" else tx.statusLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isReceiptVerified || tx.statusLabel == "CONFIRMED") brand.emerald else brand.amber,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
                             Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = "CONFIRMED • BLOCK #24,891,402",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = brand.emerald,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        }
-                        Text(
-                            text = details,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "${hash.take(16)}…${hash.takeLast(10)}",
+                                text = "${tx.fromAddressOrLabel} -> ${tx.toAddressOrLabel} • ${tx.valueLabel} • ${tx.feeOrBlockLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
-                                color = brand.cyan,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(
-                                    onClick = { onCopyHash(hash) },
-                                    modifier = Modifier.minimumInteractiveComponentSize(),
-                                ) {
-                                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Copy Hash")
-                                }
-                                TextButton(
-                                    onClick = { onOpenBaseScan(hash) },
-                                    modifier = Modifier.minimumInteractiveComponentSize(),
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("BaseScan")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = tx.shortHash,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = brand.cyan,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(
+                                        onClick = { onVerifyRpc(tx.txHash) },
+                                        enabled = state.verifyingTxHash != tx.txHash,
+                                        modifier = Modifier.minimumInteractiveComponentSize(),
+                                    ) {
+                                        Text("Verify RPC")
+                                    }
+                                    TextButton(
+                                        onClick = { onCopyHash(tx.txHash) },
+                                        modifier = Modifier.minimumInteractiveComponentSize(),
+                                    ) {
+                                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Copy")
+                                    }
+                                    TextButton(
+                                        onClick = { onOpenBaseScan(tx.txHash) },
+                                        modifier = Modifier.minimumInteractiveComponentSize(),
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("BaseScan")
+                                    }
                                 }
                             }
                         }
@@ -1551,23 +1586,19 @@ private fun LiveSettlementAndPayoutLogCard(
 }
 
 @Composable
-private fun WalletConnectionTestSuiteCard() {
+private fun LiveConnectivityStatusCard(
+    state: CommunityTransparencyUiState,
+    onRunLiveRefresh: () -> Unit,
+    onOpenMeshKeysConfig: () -> Unit,
+) {
     val brand = LocalAnikaBrandColors.current
-    var testResults by remember { mutableStateOf(mapOf<String, String>()) }
-
-    val wallets = listOf(
-        "Coinbase Smart Wallet (Base 8453)" to "0x2E85106E70B556bc88dd36131A2650b1bd81dF16",
-        "EIP-6963 Injected Browser Wallet" to "EIP-6963 Provider Active",
-        "Watch-Only Treasury (leonardg.base.eth)" to "0x2E85106E70B556bc88dd36131A2650b1bd81dF16",
-        "Web3j Node & RPC Dispatcher" to "https://mainnet.base.org",
-        "Base L2 Sequencer Telemetry" to "Chain ID 8453 • Gas 0.005 Gwei",
-    )
+    val blockObserved = state.baseBlockNumber > 0L
 
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, brand.cyan.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth().testTag("wallet_connection_test_card"),
+        border = BorderStroke(1.dp, brand.cyan.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth().testTag("live_connectivity_status_card"),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1578,55 +1609,97 @@ private fun WalletConnectionTestSuiteCard() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.Hub, contentDescription = null, tint = brand.cyan, modifier = Modifier.size(20.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.Hub, contentDescription = "Live RPC Telemetry", tint = brand.cyan, modifier = Modifier.size(20.dp))
                     Text(
-                        text = "Wallet Connection & Settlement Diagnostic Suite",
+                        text = "Observed Base 8453 & Indexer Telemetry",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Button(
-                    onClick = {
-                        testResults = wallets.associate { it.first to "SUCCESS • RPC Latency 24ms • Validated" }
-                    },
-                    modifier = Modifier.minimumInteractiveComponentSize(),
+                    onClick = onRunLiveRefresh,
+                    enabled = !state.isRefreshing,
+                    modifier = Modifier.minimumInteractiveComponentSize().testTag("refresh_live_telemetry_btn"),
                 ) {
-                    Text("Test All Wallets")
+                    if (state.isRefreshing) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Syncing...")
+                    } else {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Live Sync")
+                    }
                 }
             }
+
             Text(
-                text = "Run live connection diagnostics and ping checks across all connected wallets and RPC transport rails.",
+                text = "Reports only actual responses observed from Base Mainnet RPC and Etherscan V2 configuration. Last sync: ${state.lastSyncedUtc ?: "Not yet synced in this session"}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             HorizontalDivider()
-            wallets.forEach { (name, details) ->
-                val result = testResults[name]
+
+            val rows = listOf(
+                Triple(
+                    "Base Mainnet RPC (Chain 8453)",
+                    if (blockObserved) "Observed Block #${state.baseBlockNumber}" else "Not yet observed / unreachable",
+                    blockObserved,
+                ),
+                Triple(
+                    "IPCollateralVault Bytecode (eth_getCode)",
+                    if (state.vaultSnapshot.vaultBytecodeVerified) {
+                        "Verified (${state.vaultSnapshot.vaultBytecodeBytes} bytes)"
+                    } else {
+                        "Unverified or 0 bytes returned"
+                    },
+                    state.vaultSnapshot.vaultBytecodeVerified,
+                ),
+                Triple(
+                    "\$ANIKA Token RPC State",
+                    state.tokenTelemetry.priceStatusMessage,
+                    state.tokenTelemetry.contractHasBytecode,
+                ),
+                Triple(
+                    "Etherscan V2 API Key",
+                    if (state.etherscanV2Configured) "Configured in Mesh & Keys" else "Not configured (snapshot fallback only)",
+                    state.etherscanV2Configured,
+                ),
+            )
+
+            rows.forEach { (label, detail, isHealthy) ->
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                            Text(text = details, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (result != null) {
-                                Text(text = result, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.emerald)
-                            }
+                            Text(text = label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = detail,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (isHealthy) brand.emerald else brand.amber,
+                            )
                         }
-                        OutlinedButton(
-                            onClick = {
-                                testResults = testResults + (name to "SUCCESS • Connected & Responsive (28ms)")
-                            },
-                            modifier = Modifier.minimumInteractiveComponentSize(),
-                        ) {
-                            Text(if (result != null) "Re-Test" else "Test Connection")
+                        if (!state.etherscanV2Configured && label.contains("Etherscan")) {
+                            TextButton(
+                                onClick = onOpenMeshKeysConfig,
+                                modifier = Modifier.minimumInteractiveComponentSize(),
+                            ) {
+                                Text("Configure")
+                            }
                         }
                     }
                 }
@@ -1635,87 +1708,3 @@ private fun WalletConnectionTestSuiteCard() {
     }
 }
 
-@Composable
-private fun UccConnectionsStatusCard() {
-    val brand = LocalAnikaBrandColors.current
-    var uccResults by remember { mutableStateOf(mapOf<String, String>()) }
-
-    val uccConnectors = listOf(
-        "Google Cloud Run Bridge (UCC v2)" to "https://anika-google-bridge-706410201219.us-west2.run.app • CONNECTED",
-        "Firebase Firestore Cloud Sync" to "projects/anika-inc-cloud • SYNCHRONIZED",
-        "Base Mainnet RPC Sequencer (8453)" to "https://mainnet.base.org • ACTIVE (Block #24,891,402)",
-        "Etherscan V2 Mainnet Inspector" to "Chain ID 8453 • Verified API Key",
-        "Coinbase Smart Wallet & EIP-6963 Bridge" to "Passkey / EIP-1193 Transport • Ready",
-    )
-
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, brand.violet.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth().testTag("ucc_connections_status_card"),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = brand.violet, modifier = Modifier.size(20.dp))
-                    Text(
-                        text = "Universal Cloud & Connector (UCC) Status & Health",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Button(
-                    onClick = {
-                        uccResults = uccConnectors.associate { it.first to "ONLINE • Secure Handshake OK (19ms)" }
-                    },
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                    Text("Check All UCC")
-                }
-            }
-            Text(
-                text = "Real-time health telemetry across all Universal Cloud Connectors, cloud gateways, and decentralized RPC channels.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            HorizontalDivider()
-            uccConnectors.forEach { (name, details) ->
-                val status = uccResults[name]
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                            Text(text = details, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (status != null) {
-                                Text(text = status, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = brand.emerald)
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                uccResults = uccResults + (name to "ONLINE • Secure Handshake OK (22ms)")
-                            },
-                            modifier = Modifier.minimumInteractiveComponentSize(),
-                        ) {
-                            Text(if (status != null) "Re-Check" else "Check UCC")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

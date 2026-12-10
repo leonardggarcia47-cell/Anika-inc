@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.AnikaDatabase
 import com.example.data.repository.AnikaRepository
+import com.example.nexus.UccMaturityWorkScheduler
 import com.example.ui.AnikaApp
 import com.example.ui.AnikaViewModel
 import com.example.ui.MeshBrowserViewModel
@@ -69,6 +70,9 @@ class MainActivity : ComponentActivity() {
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)
+        }
+        runCatching {
+            UccMaturityWorkScheduler.schedulePeriodicMaturityMonitor(applicationContext)
         }
         val priceAlertNotifier = AndroidPriceAlertNotifier(applicationContext)
 
