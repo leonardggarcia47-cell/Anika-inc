@@ -105,6 +105,36 @@ import com.example.data.model.NexusWorkspaceEntity
 import com.example.data.model.NexusSecurityCheckEntity
 import com.example.data.model.NexusDeploymentRecordEntity
 import com.example.data.model.NexusGasSponsorshipLedgerEntity
+import com.example.data.local.GarciaExchangeDao
+import com.example.data.model.LiveBaseAssetQuoteEntity
+import com.example.data.model.ExchangeAgentEntity
+import com.example.data.model.ExchangeSkillEntity
+import com.example.data.model.ExchangeExecutionRecordEntity
+import com.example.data.model.AgentCommsMessageEntity
+import com.example.data.model.BuiltAgentToolEntity
+import com.example.data.local.AiDevPlatformDao
+import com.example.data.model.DevWorkspaceFileEntity
+import com.example.data.model.DevRepoCommitEntity
+import com.example.data.model.DevToolRegistryEntity
+import com.example.data.model.DevBuildTestReportEntity
+import com.example.data.model.SmartContractArtifactEntity
+import com.example.data.model.BaseBroadcastBatchEntity
+import com.example.data.model.BaseBroadcastAssetItemEntity
+import com.example.data.model.AgentDevCapabilityEntity
+import com.example.data.model.AgentDevTaskEntity
+import com.example.data.local.MuseBusinessOpsDao
+import com.example.data.model.BusinessToolRegistryEntity
+import com.example.data.model.BusinessMasterRecordEntity
+import com.example.data.model.CorporateFormationFilingEntity
+import com.example.data.model.BusinessContractEntity
+import com.example.data.model.AccountingLedgerTransactionEntity
+import com.example.data.model.BusinessWorkflowRunEntity
+import com.example.data.model.ExternalServiceOrderEntity
+import com.example.data.model.BusinessOpsAuditEntity
+import com.example.data.model.EnterpriseRbacPolicyEntity
+import com.example.data.model.SecurityAuthorizationGateEntity
+import com.example.data.model.SecurityIncidentV4Entity
+import com.example.data.model.ContinuityRecoveryPlanEntity
 
 @Database(
     entities = [
@@ -195,8 +225,35 @@ import com.example.data.model.NexusGasSponsorshipLedgerEntity
         NexusSecurityCheckEntity::class,
         NexusDeploymentRecordEntity::class,
         NexusGasSponsorshipLedgerEntity::class,
+        LiveBaseAssetQuoteEntity::class,
+        ExchangeAgentEntity::class,
+        ExchangeSkillEntity::class,
+        ExchangeExecutionRecordEntity::class,
+        AgentCommsMessageEntity::class,
+        BuiltAgentToolEntity::class,
+        DevWorkspaceFileEntity::class,
+        DevRepoCommitEntity::class,
+        DevToolRegistryEntity::class,
+        DevBuildTestReportEntity::class,
+        SmartContractArtifactEntity::class,
+        BaseBroadcastBatchEntity::class,
+        BaseBroadcastAssetItemEntity::class,
+        AgentDevCapabilityEntity::class,
+        AgentDevTaskEntity::class,
+        BusinessToolRegistryEntity::class,
+        BusinessMasterRecordEntity::class,
+        CorporateFormationFilingEntity::class,
+        BusinessContractEntity::class,
+        AccountingLedgerTransactionEntity::class,
+        BusinessWorkflowRunEntity::class,
+        ExternalServiceOrderEntity::class,
+        BusinessOpsAuditEntity::class,
+        EnterpriseRbacPolicyEntity::class,
+        SecurityAuthorizationGateEntity::class,
+        SecurityIncidentV4Entity::class,
+        ContinuityRecoveryPlanEntity::class,
     ],
-    version = 26,
+    version = 30,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -223,6 +280,9 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun coinbaseControlDao(): CoinbaseControlDao
     abstract fun masterIpCatalogDao(): MasterIpCatalogDao
     abstract fun nexusToolboxDao(): NexusToolboxDao
+    abstract fun garciaExchangeDao(): GarciaExchangeDao
+    abstract fun aiDevPlatformDao(): AiDevPlatformDao
+    abstract fun museBusinessOpsDao(): MuseBusinessOpsDao
 
     companion object {
         @Volatile
@@ -1923,6 +1983,657 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `garcia_live_base_assets` (
+                        `id` TEXT NOT NULL,
+                        `symbol` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `assetClass` TEXT NOT NULL,
+                        `standard` TEXT NOT NULL,
+                        `contractAddress` TEXT NOT NULL,
+                        `decimals` INTEGER NOT NULL,
+                        `deploymentStatus` TEXT NOT NULL,
+                        `bytecodeBytes` INTEGER NOT NULL,
+                        `ownerAddress` TEXT NOT NULL,
+                        `walletBalanceDecimal` REAL NOT NULL,
+                        `totalSupplyFormatted` TEXT NOT NULL,
+                        `unitPriceUsd` REAL NOT NULL,
+                        `holdingValueUsd` REAL NOT NULL,
+                        `priceSource` TEXT NOT NULL,
+                        `tradeRouteTarget` TEXT NOT NULL,
+                        `baseScanUrl` TEXT NOT NULL,
+                        `lastSyncedBlock` INTEGER NOT NULL,
+                        `lastSyncedUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `garcia_exchange_agents` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `systemPrompt` TEXT NOT NULL,
+                        `assignedSkillIdsCsv` TEXT NOT NULL,
+                        `maxTradeUsd` REAL NOT NULL,
+                        `autoStopDrawdownPct` REAL NOT NULL,
+                        `isAutoStopArmed` INTEGER NOT NULL,
+                        `isKillSwitchTripped` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `lastTestSummary` TEXT NOT NULL,
+                        `runCount` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `garcia_exchange_skills` (
+                        `id` TEXT NOT NULL,
+                        `skillKey` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `inputSchemaSummary` TEXT NOT NULL,
+                        `executionPromptTemplate` TEXT NOT NULL,
+                        `isEnabled` INTEGER NOT NULL,
+                        `executionCount` INTEGER NOT NULL,
+                        `lastOutputSummary` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `garcia_execution_records` (
+                        `id` TEXT NOT NULL,
+                        `orderOrSwapType` TEXT NOT NULL,
+                        `pairOrRoute` TEXT NOT NULL,
+                        `side` TEXT NOT NULL,
+                        `amountInLabel` TEXT NOT NULL,
+                        `amountOutLabel` TEXT NOT NULL,
+                        `estimatedUsd` REAL NOT NULL,
+                        `commissionOrGasUsd` REAL NOT NULL,
+                        `slippageBps` INTEGER NOT NULL,
+                        `routerOrExchangeTarget` TEXT NOT NULL,
+                        `calldataHex` TEXT NOT NULL,
+                        `txHashOrOrderId` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `baseBlockNumber` INTEGER NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `garcia_agent_comms` (
+                        `id` TEXT NOT NULL,
+                        `fromAgentId` TEXT NOT NULL,
+                        `fromAgentName` TEXT NOT NULL,
+                        `toAgentId` TEXT NOT NULL,
+                        `toAgentName` TEXT NOT NULL,
+                        `topic` TEXT NOT NULL,
+                        `messagePayload` TEXT NOT NULL,
+                        `verificationHash` TEXT NOT NULL,
+                        `taskStatus` TEXT NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `garcia_built_tools` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `specSummary` TEXT NOT NULL,
+                        `actionInstruction` TEXT NOT NULL,
+                        `generatedImplementation` TEXT NOT NULL,
+                        `testStatus` TEXT NOT NULL,
+                        `isPublishedToLauncher` INTEGER NOT NULL,
+                        `createdByAgent` TEXT NOT NULL,
+                        `runCount` INTEGER NOT NULL,
+                        `lastRunResult` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_workspace_files` (
+                        `id` TEXT NOT NULL,
+                        `relativePath` TEXT NOT NULL,
+                        `moduleCategory` TEXT NOT NULL,
+                        `language` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `previousContent` TEXT NOT NULL,
+                        `branchName` TEXT NOT NULL,
+                        `versionNumber` INTEGER NOT NULL,
+                        `isSandboxEditable` INTEGER NOT NULL,
+                        `isReadOnlyProjectRef` INTEGER NOT NULL,
+                        `sha256Digest` TEXT NOT NULL,
+                        `lastModifiedByAgent` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_repo_history` (
+                        `id` TEXT NOT NULL,
+                        `actionType` TEXT NOT NULL,
+                        `branchName` TEXT NOT NULL,
+                        `releaseTag` TEXT NOT NULL,
+                        `commitHash` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `diffSummary` TEXT NOT NULL,
+                        `affectedPathsCsv` TEXT NOT NULL,
+                        `authorAgent` TEXT NOT NULL,
+                        `remoteRepoStatus` TEXT NOT NULL,
+                        `isRolledBack` INTEGER NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_tool_registry` (
+                        `toolId` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `displayName` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `interfaceSignature` TEXT NOT NULL,
+                        `implementationSource` TEXT NOT NULL,
+                        `inputSchemaJson` TEXT NOT NULL,
+                        `outputSchemaJson` TEXT NOT NULL,
+                        `permissionTier` TEXT NOT NULL,
+                        `versionTag` TEXT NOT NULL,
+                        `createdByAgent` TEXT NOT NULL,
+                        `unitTestStatus` TEXT NOT NULL,
+                        `securityReviewStatus` TEXT NOT NULL,
+                        `isCustomCreated` INTEGER NOT NULL,
+                        `isEnabled` INTEGER NOT NULL,
+                        `executionCount` INTEGER NOT NULL,
+                        `avgLatencyMs` INTEGER NOT NULL,
+                        `lastOutputSummary` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`toolId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_build_reports` (
+                        `id` TEXT NOT NULL,
+                        `toolId` TEXT NOT NULL,
+                        `reportType` TEXT NOT NULL,
+                        `targetScope` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `findingsCount` INTEGER NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `detailLog` TEXT NOT NULL,
+                        `triggeredByAgent` TEXT NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_smart_contracts` (
+                        `id` TEXT NOT NULL,
+                        `contractName` TEXT NOT NULL,
+                        `contractType` TEXT NOT NULL,
+                        `symbolOrTag` TEXT NOT NULL,
+                        `soliditySource` TEXT NOT NULL,
+                        `interfaceSource` TEXT NOT NULL,
+                        `deployScriptSource` TEXT NOT NULL,
+                        `upgradePlanSource` TEXT NOT NULL,
+                        `testSuiteSource` TEXT NOT NULL,
+                        `abiJson` TEXT NOT NULL,
+                        `bytecodeHex` TEXT NOT NULL,
+                        `ownerTreasuryAddress` TEXT NOT NULL,
+                        `existingContractRef` TEXT NOT NULL,
+                        `testingLabScore` INTEGER NOT NULL,
+                        `testingLabStatus` TEXT NOT NULL,
+                        `gateResultsJson` TEXT NOT NULL,
+                        `securityAuditNotes` TEXT NOT NULL,
+                        `predictedAddress` TEXT NOT NULL,
+                        `deployedAddress` TEXT NOT NULL,
+                        `deployTxHash` TEXT NOT NULL,
+                        `estimatedGasUnits` INTEGER NOT NULL,
+                        `estimatedCostEth` TEXT NOT NULL,
+                        `deploymentStatus` TEXT NOT NULL,
+                        `createdByAgent` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_broadcast_batches` (
+                        `id` TEXT NOT NULL,
+                        `batchTitle` TEXT NOT NULL,
+                        `targetContractName` TEXT NOT NULL,
+                        `targetContractAddress` TEXT NOT NULL,
+                        `contractStandard` TEXT NOT NULL,
+                        `assetCount` INTEGER NOT NULL,
+                        `totalDeclaredValueUsd` REAL NOT NULL,
+                        `metadataBundleDigestSha256` TEXT NOT NULL,
+                        `ipfsPinStatus` TEXT NOT NULL,
+                        `simulatedCalldataHex` TEXT NOT NULL,
+                        `estimatedGasUnits` INTEGER NOT NULL,
+                        `gasPriceGwei` REAL NOT NULL,
+                        `estimatedCostUsd` REAL NOT NULL,
+                        `walletApprovalStatus` TEXT NOT NULL,
+                        `txHash` TEXT NOT NULL,
+                        `verifiedBlockNumber` INTEGER NOT NULL,
+                        `ledgerReconciliationId` TEXT NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_broadcast_items` (
+                        `id` TEXT NOT NULL,
+                        `batchId` TEXT NOT NULL,
+                        `sourceRegistry` TEXT NOT NULL,
+                        `sourceAssetId` TEXT NOT NULL,
+                        `assetTitle` TEXT NOT NULL,
+                        `assetCategory` TEXT NOT NULL,
+                        `ownerDeclaredValueUsd` REAL NOT NULL,
+                        `lockStatusInvariant` TEXT NOT NULL,
+                        `metadataJson` TEXT NOT NULL,
+                        `contentDigestSha256` TEXT NOT NULL,
+                        `cidReference` TEXT NOT NULL,
+                        `matchedContractAddress` TEXT NOT NULL,
+                        `broadcastStatus` TEXT NOT NULL,
+                        `onchainTokenOrProofRef` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_agent_profiles` (
+                        `id` TEXT NOT NULL,
+                        `agentName` TEXT NOT NULL,
+                        `roleTitle` TEXT NOT NULL,
+                        `specialty` TEXT NOT NULL,
+                        `devSandboxAccess` TEXT NOT NULL,
+                        `prodWalletAccess` TEXT NOT NULL,
+                        `assignedToolsCsv` TEXT NOT NULL,
+                        `currentStage` TEXT NOT NULL,
+                        `tasksCompleted` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `lastActionSummary` TEXT NOT NULL,
+                        `lastActiveEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_dev_agent_tasks` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `objective` TEXT NOT NULL,
+                        `assignedAgentName` TEXT NOT NULL,
+                        `currentCycleStage` TEXT NOT NULL,
+                        `stageIndex` INTEGER NOT NULL,
+                        `requiresOwnerWalletApproval` INTEGER NOT NULL,
+                        `ownerApproved` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `evidenceLog` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_28_29 = object : Migration(28, 29) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_tools` (
+                        `toolId` TEXT NOT NULL,
+                        `sectionNumber` INTEGER NOT NULL,
+                        `toolOrderInSection` INTEGER NOT NULL,
+                        `department` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `inputSchemaJson` TEXT NOT NULL,
+                        `outputSchemaJson` TEXT NOT NULL,
+                        `requiredPermission` TEXT NOT NULL,
+                        `dependenciesCsv` TEXT NOT NULL,
+                        `integrationMethod` TEXT NOT NULL,
+                        `reuseTargetEngine` TEXT NOT NULL,
+                        `lifecycleStage` TEXT NOT NULL,
+                        `lifecycleState` TEXT NOT NULL,
+                        `installed` INTEGER NOT NULL,
+                        `configured` INTEGER NOT NULL,
+                        `connected` INTEGER NOT NULL,
+                        `tested` INTEGER NOT NULL,
+                        `authorized` INTEGER NOT NULL,
+                        `lastTestResult` TEXT NOT NULL,
+                        `executionCount` INTEGER NOT NULL,
+                        `lastExecutedUtc` TEXT NOT NULL,
+                        `lastOutputSummary` TEXT NOT NULL,
+                        `version` TEXT NOT NULL,
+                        `versionHistoryJson` TEXT NOT NULL,
+                        `ownerMaintainer` TEXT NOT NULL,
+                        `operationalStatus` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`toolId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_master_records` (
+                        `recordId` TEXT NOT NULL,
+                        `recordType` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `subtitle` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `department` TEXT NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `sourceOrigin` TEXT NOT NULL,
+                        `authorityClass` TEXT NOT NULL,
+                        `payloadJson` TEXT NOT NULL,
+                        `version` INTEGER NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`recordId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_formation_filings` (
+                        `filingId` TEXT NOT NULL,
+                        `domainCategory` TEXT NOT NULL,
+                        `entityName` TEXT NOT NULL,
+                        `entityStructure` TEXT NOT NULL,
+                        `jurisdiction` TEXT NOT NULL,
+                        `agencyName` TEXT NOT NULL,
+                        `agencyUrl` TEXT NOT NULL,
+                        `filingType` TEXT NOT NULL,
+                        `submissionMethod` TEXT NOT NULL,
+                        `authRequirement` TEXT NOT NULL,
+                        `apiOrPortalStatus` TEXT NOT NULL,
+                        `filingFeeUsd` REAL NOT NULL,
+                        `deadlineUtc` TEXT NOT NULL,
+                        `documentPrepared` INTEGER NOT NULL,
+                        `ownerReviewed` INTEGER NOT NULL,
+                        `ownerApproved` INTEGER NOT NULL,
+                        `submittedExternal` INTEGER NOT NULL,
+                        `agencyConfirmed` INTEGER NOT NULL,
+                        `evidenceRef` TEXT NOT NULL,
+                        `rejectionOrCorrectionNote` TEXT NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`filingId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_contracts` (
+                        `contractId` TEXT NOT NULL,
+                        `contractType` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `counterpartyName` TEXT NOT NULL,
+                        `counterpartyVerified` INTEGER NOT NULL,
+                        `effectiveDateUtc` TEXT NOT NULL,
+                        `expirationDateUtc` TEXT NOT NULL,
+                        `valueUsd` REAL NOT NULL,
+                        `paymentTerms` TEXT NOT NULL,
+                        `clausesSummary` TEXT NOT NULL,
+                        `obligationsCsv` TEXT NOT NULL,
+                        `riskScore` INTEGER NOT NULL,
+                        `riskNotes` TEXT NOT NULL,
+                        `lifecycleStage` TEXT NOT NULL,
+                        `ownerApproved` INTEGER NOT NULL,
+                        `eSignatureProviderStatus` TEXT NOT NULL,
+                        `signedDigestSha256` TEXT NOT NULL,
+                        `amendmentCount` INTEGER NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`contractId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_accounting_entries` (
+                        `entryId` TEXT NOT NULL,
+                        `entryCategory` TEXT NOT NULL,
+                        `debitAccount` TEXT NOT NULL,
+                        `creditAccount` TEXT NOT NULL,
+                        `amountCents` INTEGER NOT NULL,
+                        `authorityClass` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `bankPermissionTier` TEXT NOT NULL,
+                        `isBankReconciled` INTEGER NOT NULL,
+                        `counterpartyName` TEXT NOT NULL,
+                        `dueDateUtc` TEXT NOT NULL,
+                        `periodLabel` TEXT NOT NULL,
+                        `sourceDocRef` TEXT NOT NULL,
+                        `linkedRecordId` TEXT NOT NULL,
+                        `memo` TEXT NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`entryId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_workflow_runs` (
+                        `workflowId` TEXT NOT NULL,
+                        `workflowType` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `currentStepIndex` INTEGER NOT NULL,
+                        `totalSteps` INTEGER NOT NULL,
+                        `currentStepLabel` TEXT NOT NULL,
+                        `stepsSummaryJson` TEXT NOT NULL,
+                        `assignedAgentsCsv` TEXT NOT NULL,
+                        `approvalGateRequired` INTEGER NOT NULL,
+                        `ownerApproved` INTEGER NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        `lastError` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`workflowId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_external_service_orders` (
+                        `orderId` TEXT NOT NULL,
+                        `providerName` TEXT NOT NULL,
+                        `serviceCategory` TEXT NOT NULL,
+                        `serviceTitle` TEXT NOT NULL,
+                        `scopeDescription` TEXT NOT NULL,
+                        `isExternalService` INTEGER NOT NULL,
+                        `providerAvailabilityStatus` TEXT NOT NULL,
+                        `quotedPriceUsd` REAL NOT NULL,
+                        `onboardingRequirements` TEXT NOT NULL,
+                        `contractTermsSummary` TEXT NOT NULL,
+                        `ownerAuthorized` INTEGER NOT NULL,
+                        `deliverableRef` TEXT NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`orderId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_audit_events` (
+                        `auditId` TEXT NOT NULL,
+                        `correlationId` TEXT NOT NULL,
+                        `department` TEXT NOT NULL,
+                        `actor` TEXT NOT NULL,
+                        `actionType` TEXT NOT NULL,
+                        `targetId` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `detail` TEXT NOT NULL,
+                        `sourceOrigin` TEXT NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `epochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`auditId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_29_30 = object : Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_rbac_policies` (
+                        `principalId` TEXT NOT NULL,
+                        `principalName` TEXT NOT NULL,
+                        `roleCategory` TEXT NOT NULL,
+                        `departmentScope` TEXT NOT NULL,
+                        `allowedToolLevelsCsv` TEXT NOT NULL,
+                        `allowedRecordTypesCsv` TEXT NOT NULL,
+                        `allowedActionsCsv` TEXT NOT NULL,
+                        `allowedToolIdsCsv` TEXT NOT NULL,
+                        `jurisdictionScope` TEXT NOT NULL,
+                        `amountThresholdUsd` REAL NOT NULL,
+                        `sensitivityCeiling` TEXT NOT NULL,
+                        `isStandingPrivilegeAllowed` INTEGER NOT NULL,
+                        `lastAccessReviewUtc` TEXT NOT NULL,
+                        `accessReviewStatus` TEXT NOT NULL,
+                        `expiresAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`principalId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_security_gates` (
+                        `gateId` TEXT NOT NULL,
+                        `gateType` TEXT NOT NULL,
+                        `targetRecordId` TEXT NOT NULL,
+                        `department` TEXT NOT NULL,
+                        `requestedByActor` TEXT NOT NULL,
+                        `requestedActionSummary` TEXT NOT NULL,
+                        `amountUsd` REAL NOT NULL,
+                        `requiresMfa` INTEGER NOT NULL,
+                        `mfaVerified` INTEGER NOT NULL,
+                        `requiresDualControl` INTEGER NOT NULL,
+                        `firstApproverActor` TEXT NOT NULL,
+                        `secondApproverActor` TEXT NOT NULL,
+                        `justificationNote` TEXT NOT NULL,
+                        `credentialVaultChecked` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `expiresAtEpochMs` INTEGER NOT NULL,
+                        `linkedWorkflowId` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`gateId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_security_incidents_v4` (
+                        `incidentId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `severity` TEXT NOT NULL,
+                        `stage` TEXT NOT NULL,
+                        `detectionSource` TEXT NOT NULL,
+                        `summary` TEXT NOT NULL,
+                        `containmentActionsCsv` TEXT NOT NULL,
+                        `investigationTimelineJson` TEXT NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `recoveryVerified` INTEGER NOT NULL,
+                        `lessonsLearned` TEXT NOT NULL,
+                        `accessReviewTriggered` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `detectedAtUtc` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`incidentId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `biz_continuity_plans` (
+                        `planId` TEXT NOT NULL,
+                        `planCategory` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `criticalityTier` TEXT NOT NULL,
+                        `targetSystemOrDept` TEXT NOT NULL,
+                        `rtoMinutes` INTEGER NOT NULL,
+                        `rpoMinutes` INTEGER NOT NULL,
+                        `retentionPolicy` TEXT NOT NULL,
+                        `backupChecksumSha256` TEXT NOT NULL,
+                        `lastValidatedUtc` TEXT NOT NULL,
+                        `restoreTestPassed` INTEGER NOT NULL,
+                        `permissionsVerified` INTEGER NOT NULL,
+                        `secretsVerified` INTEGER NOT NULL,
+                        `auditTrailVerified` INTEGER NOT NULL,
+                        `operationalToolsVerified` INTEGER NOT NULL,
+                        `recoveryVerificationStatus` TEXT NOT NULL,
+                        `ownerRunbookNotes` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`planId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -1956,6 +2667,10 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_23_24,
                         MIGRATION_24_25,
                         MIGRATION_25_26,
+                        MIGRATION_26_27,
+                        MIGRATION_27_28,
+                        MIGRATION_28_29,
+                        MIGRATION_29_30,
                     )
                     .build()
                     .also { INSTANCE = it }

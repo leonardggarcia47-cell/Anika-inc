@@ -224,6 +224,16 @@ fun MuseV6CommandCenterScreen(
                             InventoryStatPill("Room Audit", "${state.inventorySnapshot.ledgerEntriesCount}", MaterialTheme.colorScheme.primary)
                         }
 
+                        OutlinedButton(
+                            onClick = { onNavigateRoute("muse_business_v4") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("muse_v6_open_business_v4_btn"),
+                        ) {
+                            Text("Open Meta Muse v4.0 Enterprise Business Suite (343 Tools · Sec 30–49)")
+                        }
+
                         state.lastStatusMessage?.let { status ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),

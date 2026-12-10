@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeveloperBoard
@@ -123,6 +124,8 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_COINBASE_CONTROL, "Coinbase Control", "CB", Icons.Filled.AccountBalanceWallet, "sidebar_coinbase_control"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MASTER_IP_CATALOG, "Master IP Catalog", "CATALOG", Icons.Filled.Inventory, "sidebar_master_ip_catalog"),
     SidebarNavEntry(AnikaRoutes.ROUTE_NEXUS_TOOLBOX, "Nexus Toolbox", "12 WS", Icons.Filled.Build, "sidebar_nexus_toolbox"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_AI_DEV_CENTER, "AI Dev & Base Center", "31 TOOLS", Icons.Filled.DeveloperBoard, "sidebar_ai_dev_center"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_BUSINESS_OPS, "Muse Enterprise Ops v4", "343 TOOLS", Icons.Filled.BusinessCenter, "sidebar_muse_business_v4"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

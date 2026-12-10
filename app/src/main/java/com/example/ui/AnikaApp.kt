@@ -103,6 +103,8 @@ import com.example.ui.screens.NftAgentSuiteScreen
 import com.example.ui.screens.CoinbaseControlCenterScreen
 import com.example.ui.screens.MasterIpCatalogScreen
 import com.example.ui.screens.NexusToolboxScreen
+import com.example.ui.screens.AiDeveloperCenterScreen
+import com.example.ui.screens.MuseBusinessOpsScreen
 import com.example.ui.screens.SelfPublisherPortalScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
@@ -151,6 +153,8 @@ object AnikaRoutes {
     const val ROUTE_MASTER_IP_CATALOG = "master_ip_catalog"
     const val ROUTE_SELF_PUBLISHER_PORTAL = "self_publisher_portal"
     const val ROUTE_NEXUS_TOOLBOX = "nexus_toolbox"
+    const val ROUTE_AI_DEV_CENTER = "ai_dev_base_center"
+    const val ROUTE_MUSE_BUSINESS_OPS = "muse_business_v4"
 }
 
 private data class NavDestinationItem(
@@ -1574,6 +1578,82 @@ fun AnikaApp(
                                     viewModel.notifyMessage("Copied $label")
                                 },
                                 onDismissMessages = viewModel::clearNexusToolboxMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_AI_DEV_CENTER) {
+                            val aiDevState by viewModel.aiDevCenterState.collectAsStateWithLifecycle()
+                            AiDeveloperCenterScreen(
+                                state = aiDevState,
+                                onSelectSection = viewModel::selectAiDevSection,
+                                onSelectWorkspaceFile = viewModel::selectAiDevWorkspaceFile,
+                                onSelectContract = viewModel::selectAiDevContract,
+                                onExecuteTool = viewModel::executeAiDevTool,
+                                onGenerateAiCode = viewModel::generateAiDevCodeWithAi,
+                                onBuildCustomTool = viewModel::buildCustomAiDevTool,
+                                onInspectContracts = viewModel::inspectExistingBaseContracts,
+                                onGenerateContract = viewModel::generateSmartContract,
+                                onRunElevenGateLab = viewModel::runContractElevenGateLab,
+                                onDeployContractWithWallet = viewModel::deploySmartContractWithWallet,
+                                onVerifyContractReceipt = viewModel::verifySmartContractDeployReceipt,
+                                onDiscoverBroadcastAssets = viewModel::discoverBroadcastIpCandidates,
+                                onToggleBroadcastCandidate = viewModel::toggleBroadcastCandidate,
+                                onStageBroadcastBatch = viewModel::stageIpBroadcastBatch,
+                                onSignBroadcastWithWallet = viewModel::signAndSendBroadcastBatchWithWallet,
+                                onVerifyBroadcastReceipt = viewModel::verifyBroadcastBatchReceipt,
+                                onCreateCycleTask = viewModel::createAiDevCycleTask,
+                                onAdvanceCycleStage = viewModel::advanceAiDevCycleStage,
+                                onRefreshBaseMonitor = viewModel::refreshAiDevBaseMonitor,
+                                onConnectWallet = viewModel::connectCoinbaseWallet,
+                                onCopyText = { label, value ->
+                                    copyToClipboard(context, label, value)
+                                    viewModel.notifyMessage("Copied $label")
+                                },
+                                onDismissMessages = viewModel::clearAiDevCenterMessages,
+                            )
+                        }
+
+                        composable(AnikaRoutes.ROUTE_MUSE_BUSINESS_OPS) {
+                            val bizState by viewModel.museBusinessOpsState.collectAsStateWithLifecycle()
+                            MuseBusinessOpsScreen(
+                                state = bizState,
+                                onSelectSection = viewModel::selectBusinessHubSection,
+                                onSelectDepartmentFilter = viewModel::selectBusinessDepartmentFilter,
+                                onSelectLifecycleFilter = viewModel::selectBusinessLifecycleFilter,
+                                onUpdateSearchQuery = viewModel::updateBusinessToolSearch,
+                                onDiscoverOrCreateTool = viewModel::discoverOrCreateBusinessTool,
+                                onAdvanceToolLifecycle = viewModel::advanceBusinessToolLifecycle,
+                                onExecuteTool = viewModel::executeBusinessTool,
+                                onCreateFiling = viewModel::createBusinessFormationFiling,
+                                onApproveFiling = viewModel::approveBusinessFiling,
+                                onRecordFilingSubmission = viewModel::recordBusinessExternalFilingSubmission,
+                                onConfirmAgencyReceipt = viewModel::confirmBusinessAgencyReceipt,
+                                onCreateContract = viewModel::createBusinessContract,
+                                onAdvanceContract = viewModel::advanceBusinessContractLifecycle,
+                                onPostJournalEntry = viewModel::postBalancedBusinessJournalEntry,
+                                onUpdatePaymentEntry = viewModel::authorizeOrReconcileBusinessPayment,
+                                onRecordQuarterlyTaxEstimate = viewModel::recordBusinessQuarterlyTaxEstimate,
+                                onCreateCommercialSale = viewModel::createCommercialCustomerSale,
+                                onRunThreeWayMatch = viewModel::runProcurementThreeWayMatch,
+                                onOnboardWorkforce = viewModel::onboardBusinessWorkforceMember,
+                                onCreateIntellgusOrder = viewModel::createIntellgusExternalOrder,
+                                onAuthorizeIntellgusOrder = viewModel::authorizeIntellgusExternalOrder,
+                                onStartWorkflow = viewModel::startBusinessWorkflow,
+                                onAdvanceWorkflow = viewModel::advanceBusinessWorkflowStep,
+                                onRecoverWorkflow = viewModel::recoverBusinessWorkflowError,
+                                onGenerateAiBrief = viewModel::generateBusinessAiExecutiveBrief,
+                                onDismissMessages = viewModel::clearBusinessOpsMessages,
+                                onEvaluateRbac = { pId, dept, recType, act ->
+                                    viewModel.evaluateBusinessRbacAccess(pId, dept, recType, act)
+                                },
+                                onAssignRbacPrincipal = viewModel::assignBusinessRbacPrincipal,
+                                onCertifyAccessReview = viewModel::certifyBusinessAccessReview,
+                                onRequestHighRiskGate = viewModel::requestBusinessHighRiskGate,
+                                onAuthorizeHighRiskGate = viewModel::authorizeBusinessHighRiskGate,
+                                onCreateIncident = viewModel::createBusinessSecurityIncident,
+                                onAdvanceIncident = viewModel::advanceBusinessSecurityIncident,
+                                onValidateBackup = viewModel::validateBusinessBackupPlan,
+                                onVerifyRecovery = viewModel::verifyBusinessRecoveryPlan,
                             )
                         }
                     }

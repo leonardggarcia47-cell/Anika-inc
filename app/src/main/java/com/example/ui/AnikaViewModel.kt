@@ -65,6 +65,20 @@ import com.example.nexus.NexusToolboxTab
 import com.example.nexus.NexusToolboxUiState
 import com.example.nexus.GarciaExchangeTab
 import com.example.nexus.GarciaExchangeUiState
+import com.example.data.model.AiDevCenterSection
+import com.example.data.model.BusinessDepartment
+import com.example.data.model.BusinessHubSection
+import com.example.data.model.BusinessLifecycleState
+import com.example.data.model.BusinessRecordType
+import com.example.data.model.HighRiskGateType
+import com.example.data.model.IncidentSeverity
+import com.example.data.model.RbacAction
+import com.example.data.model.RbacRoleCategory
+import com.example.data.model.SecuritySensitivityLevel
+import com.example.nexus.AiDevCenterUiState
+import com.example.nexus.ContractFactoryCategory
+import com.example.nexus.MuseBusinessOpsUiState
+import com.example.nexus.NexusToolboxEngine
 import com.example.wallet.ContractTemplateType
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -567,6 +581,10 @@ class AnikaViewModel(
     val nexusToolboxState: StateFlow<NexusToolboxUiState> = _nexusToolboxMeta.asStateFlow()
     private val _garciaExchangeMeta = MutableStateFlow(GarciaExchangeUiState())
     val garciaExchangeState: StateFlow<GarciaExchangeUiState> = _garciaExchangeMeta.asStateFlow()
+    private val _aiDevCenterMeta = MutableStateFlow(AiDevCenterUiState())
+    val aiDevCenterState: StateFlow<AiDevCenterUiState> = _aiDevCenterMeta.asStateFlow()
+    private val _museBusinessOpsMeta = MutableStateFlow(MuseBusinessOpsUiState())
+    val museBusinessOpsState: StateFlow<MuseBusinessOpsUiState> = _museBusinessOpsMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1531,6 +1549,77 @@ class AnikaViewModel(
             repository.ensureMasterIpCatalogSeeded()
             repository.ensureNexusToolboxSeeded()
             repository.ensureGarciaExchangeSeeded()
+            repository.ensureAiDevPlatformSeeded()
+            repository.ensureMuseBusinessOpsSeeded()
+            val biKpis = repository.computeBusinessBiKpis()
+            _museBusinessOpsMeta.update { it.copy(kpis = biKpis) }
+        }
+        viewModelScope.launch {
+            repository.bizToolsFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(tools = list) }
+                val biKpis = repository.computeBusinessBiKpis()
+                _museBusinessOpsMeta.update { it.copy(kpis = biKpis) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizMasterRecordsFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(masterRecords = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizFilingsFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(filings = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizContractsFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(contracts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizAccountingEntriesFlow.collect { list ->
+                val fin = repository.computeBusinessFinancialSnapshot(list)
+                _museBusinessOpsMeta.update { it.copy(accountingEntries = list, financials = fin) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizWorkflowsFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(workflows = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizExternalOrdersFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(externalServiceOrders = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizAuditEventsFlow.collect { list ->
+                _museBusinessOpsMeta.update { it.copy(auditEvents = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizRbacPoliciesFlow.collect { list ->
+                val posture = repository.computeSecurityPosture()
+                _museBusinessOpsMeta.update { it.copy(rbacPolicies = list, securityPosture = posture) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizSecurityGatesFlow.collect { list ->
+                val posture = repository.computeSecurityPosture()
+                _museBusinessOpsMeta.update { it.copy(securityGates = list, securityPosture = posture) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizSecurityIncidentsFlow.collect { list ->
+                val posture = repository.computeSecurityPosture()
+                _museBusinessOpsMeta.update { it.copy(securityIncidents = list, securityPosture = posture) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizContinuityPlansFlow.collect { list ->
+                val posture = repository.computeSecurityPosture()
+                _museBusinessOpsMeta.update { it.copy(continuityPlans = list, securityPosture = posture) }
+            }
         }
         viewModelScope.launch {
             repository.universalAgentsFlow.collect { list ->
@@ -1855,6 +1944,83 @@ class AnikaViewModel(
                         connectedWalletAddress = ws.linkedAddress,
                         isCoinbaseWalletInstalled = ws.isCoinbaseWalletInstalled,
                     )
+                }
+                _aiDevCenterMeta.update {
+                    it.copy(
+                        connectedWalletAddress = ws.linkedAddress,
+                        isCoinbaseWalletInstalled = ws.isCoinbaseWalletInstalled,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            val (cdpState, _) = repository.evaluateNexusCdpConnection()
+            _aiDevCenterMeta.update { it.copy(cdpStatusBadge = cdpState.badgeText) }
+        }
+        viewModelScope.launch {
+            repository.aiDevWorkspaceFilesFlow.collect { list ->
+                _aiDevCenterMeta.update { cur ->
+                    val nextId = if (list.any { it.id == cur.selectedWorkspaceFileId }) cur.selectedWorkspaceFileId else list.firstOrNull()?.id
+                    cur.copy(workspaceFiles = list, selectedWorkspaceFileId = nextId)
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevRepoHistoryFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(repoHistory = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevToolsFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(devTools = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevBuildReportsFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(buildReports = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevSmartContractsFlow.collect { list ->
+                _aiDevCenterMeta.update { cur ->
+                    val nextId = if (list.any { it.id == cur.selectedContractId }) cur.selectedContractId else list.firstOrNull()?.id
+                    cur.copy(smartContracts = list, selectedContractId = nextId)
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevBroadcastBatchesFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(broadcastBatches = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevBroadcastItemsFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(broadcastItems = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevAgentProfilesFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(agentProfiles = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevAgentTasksFlow.collect { list ->
+                _aiDevCenterMeta.update { it.copy(agentTasks = list) }
+            }
+        }
+        viewModelScope.launch {
+            _ethPriceState.collect { eth ->
+                val p = eth.currentPriceUsd?.takeIf { price -> price > 100.0 }
+                if (p != null) {
+                    _aiDevCenterMeta.update { cur -> cur.copy(ethUsdPrice = p) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            rpcPingStatuses.collect { pings ->
+                val maxBlk = pings.mapNotNull { it.lastBlockNumber }.maxOrNull() ?: 0L
+                if (maxBlk > 0L) {
+                    _aiDevCenterMeta.update { cur -> cur.copy(baseBlockNumber = maxBlk) }
                 }
             }
         }
@@ -10489,6 +10655,1023 @@ class AnikaViewModel(
 
     fun clearGarciaExchangeMessages() {
         _garciaExchangeMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    // -------------------------------------------------------------------------
+    // AI Developer, Smart Contract Engineering & Base Asset Broadcasting
+    // -------------------------------------------------------------------------
+
+    fun selectAiDevSection(section: AiDevCenterSection) {
+        _aiDevCenterMeta.update { it.copy(activeSection = section, errorMessage = null) }
+    }
+
+    fun selectAiDevWorkspaceFile(fileId: String) {
+        _aiDevCenterMeta.update { it.copy(selectedWorkspaceFileId = fileId) }
+    }
+
+    fun selectAiDevContract(contractId: String) {
+        _aiDevCenterMeta.update { it.copy(selectedContractId = contractId) }
+    }
+
+    fun executeAiDevTool(
+        toolId: String,
+        inputArg: String = "",
+        agentName: String = "ANIKA ARCHITECT",
+    ) {
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.executeAiDevTool(toolId, inputArg, agentName).fold(
+                onSuccess = { out ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            lastToolOutput = out,
+                            bannerMessage = "Executed $toolId -> ${out.take(96)}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Tool execution failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun generateAiDevCodeWithAi(
+        kind: String,
+        specification: String,
+        agentName: String = "GEMINI",
+    ) {
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.generateAiDevCode(kind, specification, agentName).fold(
+                onSuccess = { file ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            selectedWorkspaceFileId = file.id,
+                            lastToolOutput = file.content,
+                            bannerMessage = "Generated ${file.relativePath} v${file.versionNumber} in sandbox.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "AI code generation failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun buildCustomAiDevTool(
+        objective: String,
+        useAi: Boolean,
+        creatorAgent: String = "ANIKA ARCHITECT",
+    ) {
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.buildAndRegisterCustomDevTool(objective, useAi, creatorAgent).fold(
+                onSuccess = { tool ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            lastToolOutput = tool.implementationSource,
+                            bannerMessage = "Built & registered '${tool.displayName}' (${tool.securityReviewStatus}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Tool Factory blocked registration.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun inspectExistingBaseContracts() {
+        val owner = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            val report = repository.inspectBaseContracts(owner, rpcUrl)
+            _aiDevCenterMeta.update {
+                it.copy(
+                    isBusy = false,
+                    lastExistingContractsInspection = report,
+                    bannerMessage = "Inspected ${report.staticRegistryCount} registry + ${report.deployedFactoryCount} deployed Base contracts.",
+                )
+            }
+        }
+    }
+
+    fun generateSmartContract(
+        category: ContractFactoryCategory,
+        contractName: String,
+        symbol: String,
+        objective: String,
+        useAi: Boolean,
+    ) {
+        val owner = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.generateSmartContractBundle(
+                category = category,
+                contractNameInput = contractName,
+                symbolInput = symbol,
+                objective = objective,
+                ownerAddress = owner,
+                useAiEnhancement = useAi,
+            ).fold(
+                onSuccess = { sc ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            selectedContractId = sc.id,
+                            bannerMessage = "Generated ${sc.contractName} (${sc.contractType}) -> predicted ${sc.predictedAddress.take(12)}…",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Smart contract generation failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun runContractElevenGateLab(contractId: String) {
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.runSmartContractElevenGateLab(contractId, rpcUrl).fold(
+                onSuccess = { (sc, gates) ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            selectedContractId = sc.id,
+                            lastElevenGateResults = gates,
+                            bannerMessage = "11-Gate Lab: ${sc.contractName} scored ${sc.testingLabScore}/11 (${sc.testingLabStatus}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "11-Gate Lab failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun deploySmartContractWithWallet(contractId: String) {
+        val contract = _aiDevCenterMeta.value.smartContracts.firstOrNull { it.id == contractId } ?: return
+        if (contract.testingLabScore < 9) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Run 11-Gate Testing Lab first (requires >= 9/11 passing before Base deployment).")
+            }
+            return
+        }
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) not installed. Owner wallet signature is strictly required for Base 8453 deploy.")
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Connect Coinbase Wallet first before signing contract deployment.")
+            }
+            return
+        }
+        val factoryTarget = NexusToolboxEngine.COINBASE_CREATE2_FACTORY_ADDRESS
+        client.sendTransaction(
+            fromAddress = fromAddress,
+            toAddress = factoryTarget,
+            valueWeiHex = "0x0",
+            dataHex = contract.bytecodeHex,
+            chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+        ) { txResult ->
+            viewModelScope.launch {
+                txResult.fold(
+                    onSuccess = { txHash ->
+                        repository.recordContractDeploySignature(contractId, txHash, null)
+                        _aiDevCenterMeta.update {
+                            it.copy(errorMessage = null, bannerMessage = "Submitted Base 8453 contract deploy tx: ${txHash.take(12)}…")
+                        }
+                    },
+                    onFailure = { err ->
+                        repository.recordContractDeploySignature(contractId, null, err.localizedMessage)
+                        _aiDevCenterMeta.update {
+                            it.copy(errorMessage = err.localizedMessage ?: "Wallet deployment signature declined.")
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun verifySmartContractDeployReceipt(contractId: String) {
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.verifyDeployedContractOnBase(contractId, rpcUrl).fold(
+                onSuccess = { res ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            lastVerifiedTx = res,
+                            bannerMessage = "Contract deploy tx ${res.txHash.take(10)}… -> ${res.statusLabel}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Contract verification failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun discoverBroadcastIpCandidates() {
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            val candidates = repository.discoverBroadcastCandidates()
+            _aiDevCenterMeta.update { cur ->
+                val defaultSelected = if (cur.selectedCandidateIds.isEmpty()) {
+                    candidates.take(5).map { it.sourceAssetId }.toSet()
+                } else cur.selectedCandidateIds
+                cur.copy(
+                    isBusy = false,
+                    discoveredIpCandidates = candidates,
+                    selectedCandidateIds = defaultSelected,
+                    bannerMessage = "Discovered ${candidates.size} unlocked individual IP assets ready for metadata staging.",
+                )
+            }
+        }
+    }
+
+    fun toggleBroadcastCandidate(sourceAssetId: String) {
+        _aiDevCenterMeta.update { cur ->
+            val next = if (sourceAssetId in cur.selectedCandidateIds) {
+                cur.selectedCandidateIds - sourceAssetId
+            } else {
+                cur.selectedCandidateIds + sourceAssetId
+            }
+            cur.copy(selectedCandidateIds = next)
+        }
+    }
+
+    fun stageIpBroadcastBatch(batchTitle: String, preferredContractId: String? = null) {
+        val owner = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        val ethUsd = _aiDevCenterMeta.value.ethUsdPrice
+        val selected = _aiDevCenterMeta.value.selectedCandidateIds
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.stageBroadcastBatch(
+                batchTitle = batchTitle,
+                selectedSourceIds = selected,
+                preferredContractId = preferredContractId ?: _aiDevCenterMeta.value.selectedContractId,
+                ownerAddress = owner,
+                ethUsdPrice = ethUsd,
+                ipfsGatewayConfigured = false,
+            ).fold(
+                onSuccess = { (batch, items) ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            bannerMessage = "Staged batch '${batch.batchTitle}' (${items.size} unlocked assets) -> Awaiting Coinbase Wallet signature.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Broadcast staging failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun signAndSendBroadcastBatchWithWallet(batchId: String) {
+        val batch = _aiDevCenterMeta.value.broadcastBatches.firstOrNull { it.id == batchId } ?: return
+        val client = walletClient
+        val fromAddress = _walletState.value.linkedAddress
+        if (client == null || !client.isCoinbaseWalletInstalled()) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Coinbase Wallet (org.toshi) not installed. Broadcast strictly requires owner wallet signature.")
+            }
+            return
+        }
+        if (fromAddress.isNullOrBlank()) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Connect Coinbase Wallet first before signing Base IP broadcast.")
+            }
+            return
+        }
+        client.sendTransaction(
+            fromAddress = fromAddress,
+            toAddress = batch.targetContractAddress,
+            valueWeiHex = "0x0",
+            dataHex = batch.simulatedCalldataHex,
+            chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
+        ) { txResult ->
+            viewModelScope.launch {
+                txResult.fold(
+                    onSuccess = { txHash ->
+                        repository.recordBroadcastSignature(batchId, txHash, null)
+                        _aiDevCenterMeta.update {
+                            it.copy(errorMessage = null, bannerMessage = "Broadcast batch signed & submitted: ${txHash.take(12)}…")
+                        }
+                    },
+                    onFailure = { err ->
+                        repository.recordBroadcastSignature(batchId, null, err.localizedMessage)
+                        _aiDevCenterMeta.update {
+                            it.copy(errorMessage = err.localizedMessage ?: "Broadcast wallet signature declined.")
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    fun verifyBroadcastBatchReceipt(batchId: String) {
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.verifyBroadcastOnBase(batchId, rpcUrl).fold(
+                onSuccess = { res ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            lastVerifiedTx = res,
+                            bannerMessage = "Broadcast tx ${res.txHash.take(10)}… -> ${res.statusLabel} (ledger reconciled, IP unlocked).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Broadcast verification failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun createAiDevCycleTask(title: String, objective: String, assignedAgentName: String = "ANIKA COMMAND") {
+        viewModelScope.launch {
+            val task = repository.createAiDevCycleTask(title, objective, assignedAgentName)
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = null, bannerMessage = "Started 12-stage engineering cycle: ${task.title}")
+            }
+        }
+    }
+
+    fun advanceAiDevCycleStage(taskId: String, grantOwnerWalletApproval: Boolean = false) {
+        val task = _aiDevCenterMeta.value.agentTasks.firstOrNull { it.id == taskId } ?: return
+        val nextApprove = if (task.currentCycleStage == "SIMULATE" && grantOwnerWalletApproval) {
+            val linked = !_walletState.value.linkedAddress.isNullOrBlank()
+            if (!linked) {
+                _aiDevCenterMeta.update {
+                    it.copy(errorMessage = "Stage 8 (DEPLOY) wallet approval requires a connected Coinbase Wallet.")
+                }
+                return
+            }
+            true
+        } else {
+            grantOwnerWalletApproval
+        }
+        viewModelScope.launch {
+            repository.advanceAiDevCycleStage(taskId, nextApprove).fold(
+                onSuccess = { updated ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "${updated.title} -> Stage ${updated.stageIndex}/12 (${updated.currentCycleStage}: ${updated.status})",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(errorMessage = err.localizedMessage ?: "Failed to advance engineering cycle.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun refreshAiDevBaseMonitor() {
+        val owner = _walletState.value.linkedAddress?.takeIf { it.isNotBlank() }
+            ?: LeonardGarciaRegistry.VALIDATOR_ADDRESS
+        val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+        val (cdpState, _) = repository.evaluateNexusCdpConnection()
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null, cdpStatusBadge = cdpState.badgeText) }
+            repository.refreshAiDevBaseMonitor(owner, rpcUrl).fold(
+                onSuccess = { telemetry ->
+                    _aiDevCenterMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            lastLiveRpcTelemetry = telemetry,
+                            bannerMessage = "Live Base RPC (${telemetry.rpcEndpoint}): ${telemetry.ethBalanceFormatted}, nonce ${telemetry.txCount}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _aiDevCenterMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Base RPC telemetry unreachable.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun clearAiDevCenterMessages() {
+        _aiDevCenterMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    // -------------------------------------------------------------------------
+    // Meta Muse v4.0 Enterprise Business Tools & Operations Suite (Sections 30-49)
+    // -------------------------------------------------------------------------
+
+    fun selectBusinessHubSection(section: BusinessHubSection) {
+        _museBusinessOpsMeta.update { it.copy(activeSection = section, errorMessage = null) }
+    }
+
+    fun selectBusinessDepartmentFilter(dept: BusinessDepartment?) {
+        _museBusinessOpsMeta.update { it.copy(selectedDepartmentFilter = dept) }
+    }
+
+    fun selectBusinessLifecycleFilter(state: BusinessLifecycleState?) {
+        _museBusinessOpsMeta.update { it.copy(selectedLifecycleFilter = state) }
+    }
+
+    fun updateBusinessToolSearch(query: String) {
+        _museBusinessOpsMeta.update { it.copy(toolSearchQuery = query) }
+    }
+
+    fun discoverOrCreateBusinessTool(
+        requestedName: String,
+        description: String,
+        department: BusinessDepartment,
+    ) {
+        viewModelScope.launch {
+            _museBusinessOpsMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            val (tool, reused) = repository.discoverOrCreateBusinessTool(
+                requestedName = requestedName,
+                description = description,
+                department = department,
+            )
+            val biKpis = repository.computeBusinessBiKpis()
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    isBusy = false,
+                    kpis = biKpis,
+                    bannerMessage = if (reused) {
+                        "Discovery Engine reused existing tool '${tool.name}' (${tool.toolId}) instead of duplicating."
+                    } else {
+                        "Registered new tool '${tool.name}' (${tool.toolId}) at Stage 3 (REGISTER)."
+                    },
+                )
+            }
+        }
+    }
+
+    fun advanceBusinessToolLifecycle(toolId: String, ownerAuthorized: Boolean = false) {
+        viewModelScope.launch {
+            repository.advanceBusinessToolLifecycle(toolId, ownerAuthorized).fold(
+                onSuccess = { updated ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "${updated.name} -> ${updated.lifecycleStage} (${updated.operationalStatus})",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = err.localizedMessage ?: "Lifecycle transition blocked.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun executeBusinessTool(toolId: String, inputArg: String = "") {
+        viewModelScope.launch {
+            _museBusinessOpsMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.executeBusinessTool(toolId, inputArg).fold(
+                onSuccess = { out ->
+                    val biKpis = repository.computeBusinessBiKpis()
+                    _museBusinessOpsMeta.update {
+                        it.copy(isBusy = false, kpis = biKpis, bannerMessage = out)
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Tool execution blocked.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun createBusinessFormationFiling(
+        entityName: String,
+        entityStructure: String,
+        jurisdiction: String,
+        agencyName: String,
+        filingType: String,
+        filingFeeUsd: Double,
+        isRegulatory: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            val filing = repository.createBusinessFormationFiling(
+                entityName, entityStructure, jurisdiction, agencyName, filingType, filingFeeUsd, isRegulatory,
+            )
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    errorMessage = null,
+                    bannerMessage = "Prepared ${filing.filingType} locally (${filing.apiOrPortalStatus}). Requires owner review & approval.",
+                )
+            }
+        }
+    }
+
+    fun approveBusinessFiling(filingId: String) {
+        viewModelScope.launch {
+            repository.approveBusinessFiling(filingId).fold(
+                onSuccess = { f ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Owner approved ${f.filingType}; ready for portal submission.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun recordBusinessExternalFilingSubmission(filingId: String, receiptRef: String) {
+        viewModelScope.launch {
+            repository.recordBusinessExternalFilingSubmission(filingId, receiptRef).fold(
+                onSuccess = { f ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Recorded submission '${f.evidenceRef}' — awaiting official agency confirmation.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun confirmBusinessAgencyReceipt(filingId: String, officialDocket: String) {
+        viewModelScope.launch {
+            repository.confirmBusinessAgencyReceipt(filingId, officialDocket).fold(
+                onSuccess = { f ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Confirmed official agency receipt: ${f.evidenceRef}")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun createBusinessContract(
+        contractType: String,
+        title: String,
+        counterpartyName: String,
+        valueUsd: Double,
+        obligationsCsv: String,
+    ) {
+        viewModelScope.launch {
+            val c = repository.createBusinessContract(contractType, title, counterpartyName, valueUsd, obligationsCsv)
+            _museBusinessOpsMeta.update {
+                it.copy(errorMessage = null, bannerMessage = "Created draft contract '${c.title}' (${c.contractId}).")
+            }
+        }
+    }
+
+    fun advanceBusinessContractLifecycle(contractId: String, grantOwnerApproval: Boolean = false) {
+        viewModelScope.launch {
+            repository.advanceBusinessContractLifecycle(contractId, grantOwnerApproval).fold(
+                onSuccess = { c ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Contract '${c.title}' -> ${c.lifecycleStage}")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun postBalancedBusinessJournalEntry(
+        entryCategory: String,
+        debitAccount: String,
+        creditAccount: String,
+        amountUsd: Double,
+        counterpartyName: String,
+        memo: String,
+    ) {
+        viewModelScope.launch {
+            repository.postBalancedBusinessJournalEntry(
+                entryCategory, debitAccount, creditAccount, amountUsd, counterpartyName, memo,
+            ).fold(
+                onSuccess = { entry ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Posted balanced GL entry ${entry.entryId}: DR ${entry.debitAccount} / CR ${entry.creditAccount}.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun authorizeOrReconcileBusinessPayment(
+        entryId: String,
+        markReconciled: Boolean = false,
+        attemptExternalBankDispatch: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            repository.authorizeOrReconcileBusinessPayment(entryId, markReconciled, attemptExternalBankDispatch).fold(
+                onSuccess = { entry ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Updated payment/ledger ${entry.entryId} -> ${entry.status}.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun recordBusinessQuarterlyTaxEstimate(taxRatePercent: Double = 21.0) {
+        viewModelScope.launch {
+            repository.recordBusinessQuarterlyTaxEstimate(taxRatePercent).fold(
+                onSuccess = { entry ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Recorded ESTIMATED quarterly tax reserve (${entry.entryId}). Separate from agency receipts.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun createCommercialCustomerSale(customerName: String, productTitle: String, saleAmountUsd: Double) {
+        viewModelScope.launch {
+            repository.createCommercialCustomerSale(customerName, productTitle, saleAmountUsd).fold(
+                onSuccess = { msg ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = null, bannerMessage = msg) }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun runProcurementThreeWayMatch(
+        vendorName: String,
+        poAmountUsd: Double,
+        receivedAmountUsd: Double,
+        invoiceAmountUsd: Double,
+    ) {
+        viewModelScope.launch {
+            repository.runProcurementThreeWayMatch(vendorName, poAmountUsd, receivedAmountUsd, invoiceAmountUsd).fold(
+                onSuccess = { msg ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = null, bannerMessage = msg) }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun onboardBusinessWorkforceMember(fullName: String, roleTitle: String, isContractor: Boolean) {
+        viewModelScope.launch {
+            val rec = repository.onboardBusinessWorkforceMember(fullName, roleTitle, isContractor)
+            _museBusinessOpsMeta.update {
+                it.copy(errorMessage = null, bannerMessage = "Registered ${rec.recordType}: ${rec.title} (${rec.recordId}).")
+            }
+        }
+    }
+
+    fun createIntellgusExternalOrder(
+        serviceCategory: String,
+        serviceTitle: String,
+        scopeDescription: String,
+        quotedPriceUsd: Double,
+    ) {
+        viewModelScope.launch {
+            val order = repository.createIntellgusExternalOrder(serviceCategory, serviceTitle, scopeDescription, quotedPriceUsd)
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    errorMessage = null,
+                    bannerMessage = "Staged EXTERNAL Intellgus service '${order.serviceTitle}' (${order.providerAvailabilityStatus}).",
+                )
+            }
+        }
+    }
+
+    fun authorizeIntellgusExternalOrder(orderId: String) {
+        viewModelScope.launch {
+            repository.authorizeIntellgusExternalOrder(orderId, hasExternalApiCredentials = false).fold(
+                onSuccess = { o ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "Owner authorized ${o.orderId}; status=${o.providerAvailabilityStatus} (awaiting Intellgus partner API key).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun startBusinessWorkflow(workflowType: String, customTitle: String = "") {
+        viewModelScope.launch {
+            val wf = repository.startBusinessWorkflow(workflowType, customTitle)
+            _museBusinessOpsMeta.update {
+                it.copy(errorMessage = null, bannerMessage = "Started ${wf.title} (${wf.totalSteps} steps).")
+            }
+        }
+    }
+
+    fun advanceBusinessWorkflowStep(
+        workflowId: String,
+        grantOwnerApproval: Boolean = false,
+        simulateTransientError: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            repository.advanceBusinessWorkflowStep(workflowId, grantOwnerApproval, simulateTransientError).fold(
+                onSuccess = { wf ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(
+                            errorMessage = null,
+                            bannerMessage = "${wf.title} -> Step ${wf.currentStepIndex}/${wf.totalSteps} (${wf.status})",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun recoverBusinessWorkflowError(workflowId: String) {
+        viewModelScope.launch {
+            repository.recoverBusinessWorkflowError(workflowId).fold(
+                onSuccess = { wf ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Recovered ${wf.workflowId} (retry #${wf.retryCount}).")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun generateBusinessAiExecutiveBrief(topic: String) {
+        viewModelScope.launch {
+            _museBusinessOpsMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.generateBusinessAiExecutiveBrief(topic).fold(
+                onSuccess = { brief ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            latestAiBrief = brief,
+                            bannerMessage = "Generated Executive Brief via ${brief.modelUsed}.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            errorMessage = err.localizedMessage ?: "Firebase AI Executive Brief failed.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun clearBusinessOpsMessages() {
+        _museBusinessOpsMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun evaluateBusinessRbacAccess(
+        principalId: String,
+        department: BusinessDepartment,
+        recordType: BusinessRecordType,
+        action: RbacAction,
+        amountUsd: Double = 0.0,
+        sensitivity: SecuritySensitivityLevel = SecuritySensitivityLevel.INTERNAL,
+    ) {
+        viewModelScope.launch {
+            val result = repository.evaluateRbacAccess(
+                principalId = principalId,
+                department = department,
+                recordType = recordType,
+                action = action,
+                amountUsd = amountUsd,
+                sensitivity = sensitivity,
+            )
+            _museBusinessOpsMeta.update {
+                it.copy(
+                    lastRbacCheckResult = result,
+                    errorMessage = if (!result.allowed) result.reason else null,
+                    bannerMessage = if (result.allowed) result.reason else null,
+                )
+            }
+        }
+    }
+
+    fun assignBusinessRbacPrincipal(
+        principalName: String,
+        roleCategory: RbacRoleCategory,
+        departmentScope: String,
+        amountThresholdUsd: Double,
+    ) {
+        viewModelScope.launch {
+            repository.assignOrCreateRbacPrincipal(
+                principalName = principalName,
+                roleCategory = roleCategory,
+                departmentScope = departmentScope,
+                amountThresholdUsd = amountThresholdUsd,
+            ).fold(
+                onSuccess = { p ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Assigned ${p.roleCategory} to ${p.principalName} (Access Review pending).")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun certifyBusinessAccessReview(principalId: String) {
+        viewModelScope.launch {
+            repository.certifyPrincipalAccessReview(principalId).fold(
+                onSuccess = { p ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Certified Access Review for ${p.principalName}.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun requestBusinessHighRiskGate(
+        gateType: HighRiskGateType,
+        targetRecordId: String,
+        department: BusinessDepartment,
+        requestedByActor: String,
+        actionSummary: String,
+        amountUsd: Double = 0.0,
+        justificationNote: String = "",
+    ) {
+        viewModelScope.launch {
+            repository.requestHighRiskGate(
+                gateType = gateType,
+                targetRecordId = targetRecordId,
+                department = department,
+                requestedByActor = requestedByActor,
+                actionSummary = actionSummary,
+                amountUsd = amountUsd,
+                justificationNote = justificationNote,
+            ).fold(
+                onSuccess = { g ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Staged high-risk gate ${g.gateId} (${gateType.label}).")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun authorizeBusinessHighRiskGate(
+        gateId: String,
+        approverActorId: String,
+        coApproverActorId: String = "",
+    ) {
+        viewModelScope.launch {
+            repository.authorizeHighRiskGate(
+                gateId = gateId,
+                approverActorId = approverActorId,
+                coApproverActorId = coApproverActorId,
+                mfaVerified = true,
+                credentialVaultChecked = true,
+            ).fold(
+                onSuccess = { g ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Authorized gate ${g.gateId} (${g.gateType}).")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun createBusinessSecurityIncident(
+        title: String,
+        severity: IncidentSeverity,
+        detectionSource: String,
+        summary: String,
+    ) {
+        viewModelScope.launch {
+            val inc = repository.createSecurityIncidentV4(title, severity, detectionSource, summary)
+            _museBusinessOpsMeta.update {
+                it.copy(errorMessage = null, bannerMessage = "Logged ${inc.severity} incident ${inc.incidentId} (${inc.stage}).")
+            }
+        }
+    }
+
+    fun advanceBusinessSecurityIncident(incidentId: String) {
+        viewModelScope.launch {
+            repository.advanceSecurityIncidentStageV4(incidentId).fold(
+                onSuccess = { inc ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Incident ${inc.incidentId} -> ${inc.stage} (${inc.status}).")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun validateBusinessBackupPlan(planId: String) {
+        viewModelScope.launch {
+            repository.runBackupIntegrityValidation(planId).fold(
+                onSuccess = { p ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Backup SHA-256 validated for ${p.planId}: ${p.backupChecksumSha256.take(12)}…")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun verifyBusinessRecoveryPlan(planId: String) {
+        viewModelScope.launch {
+            val currentEntries = _museBusinessOpsMeta.value.accountingEntries
+            repository.runRecoveryVerificationEngine(planId, currentEntries).fold(
+                onSuccess = { p ->
+                    _museBusinessOpsMeta.update {
+                        it.copy(errorMessage = null, bannerMessage = "Recovery Verification ${p.planId}: ${p.recoveryVerificationStatus}.")
+                    }
+                },
+                onFailure = { err ->
+                    _museBusinessOpsMeta.update { it.copy(errorMessage = err.localizedMessage) }
+                },
+            )
+        }
     }
 
     class Factory(

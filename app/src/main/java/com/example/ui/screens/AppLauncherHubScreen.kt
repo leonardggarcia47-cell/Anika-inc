@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -281,6 +282,22 @@ fun AppLauncherHubScreen(
             subtitle = "12 Workspaces • CDP Factory & Gas",
             icon = Icons.Filled.Build,
             route = "nexus_toolbox",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "ai_dev_center",
+            title = "AI Dev & Base Center",
+            subtitle = "31 Tools • 11-Gate Lab & IP Broadcast",
+            icon = Icons.Filled.DeveloperBoard,
+            route = "ai_dev_base_center",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "muse_business_v4",
+            title = "Muse Enterprise v4",
+            subtitle = "343 Business Tools • Legal, GL & Ops",
+            icon = Icons.Filled.BusinessCenter,
+            route = "muse_business_v4",
             isHot = true,
         ),
     )

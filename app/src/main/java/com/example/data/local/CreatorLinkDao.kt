@@ -83,6 +83,9 @@ interface VerifiedAssetDao {
     @Query("SELECT * FROM verified_asset_records ORDER BY sortOrder ASC")
     fun observeAllVerifiedAssets(): Flow<List<VerifiedAssetRecord>>
 
+    @Query("SELECT * FROM verified_asset_records ORDER BY sortOrder ASC")
+    suspend fun getAllVerifiedAssetsOnce(): List<VerifiedAssetRecord>
+
     @Query("SELECT COUNT(*) FROM verified_asset_records")
     suspend fun countVerifiedAssets(): Int
 

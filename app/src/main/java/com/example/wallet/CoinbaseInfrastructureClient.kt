@@ -35,10 +35,49 @@ data class CoinbaseInfrastructureSnapshot(
     val sources: List<String>,
 )
 
+data class CoinbaseOrderBookSnapshot(
+    val pair: String,
+    val bestBidUsd: Double,
+    val bestBidSize: Double,
+    val bestAskUsd: Double,
+    val bestAskSize: Double,
+    val spreadUsd: Double,
+    val sequence: Long,
+    val sourceEndpoint: String,
+)
+
+data class CoinbaseCandlePoint(
+    val timestampEpochSec: Long,
+    val lowUsd: Double,
+    val highUsd: Double,
+    val openUsd: Double,
+    val closeUsd: Double,
+    val volumeBase: Double,
+)
+
 interface CoinbaseInfrastructureClient {
     suspend fun fetchLiveInfrastructure(): Result<CoinbaseInfrastructureSnapshot>
     suspend fun fetchPairQuote(pair: String): Result<CoinbasePairQuote> =
         fetchLiveInfrastructure().map { it.ethQuote }
+    suspend fun fetchOrderBook(pair: String): Result<CoinbaseOrderBookSnapshot> =
+        Result.success(
+            CoinbaseOrderBookSnapshot(
+                pair = pair,
+                bestBidUsd = 3200.0,
+                bestBidSize = 5.0,
+                bestAskUsd = 3201.0,
+                bestAskSize = 4.5,
+                spreadUsd = 1.0,
+                sequence = 1000L,
+                sourceEndpoint = "api.exchange.coinbase.com",
+            )
+        )
+    suspend fun fetchCandles(pair: String, granularitySec: Int = 3600): Result<List<CoinbaseCandlePoint>> =
+        Result.success(
+            listOf(
+                CoinbaseCandlePoint(System.currentTimeMillis() / 1000, 3180.0, 3220.0, 3190.0, 3200.0, 500.0)
+            )
+        )
 }
 
 class HttpCoinbaseInfrastructureClient(

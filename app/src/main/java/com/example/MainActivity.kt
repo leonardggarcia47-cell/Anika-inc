@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
             masterIpCatalogDao = database.masterIpCatalogDao(),
             nexusToolboxDao = database.nexusToolboxDao(),
             garciaExchangeDao = database.garciaExchangeDao(),
+            aiDevPlatformDao = database.aiDevPlatformDao(),
+            museBusinessOpsDao = database.museBusinessOpsDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)
