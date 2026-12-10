@@ -107,6 +107,9 @@ fun AnimatedVisualWorldsGridSection(
             .testTag("animated_visual_worlds_section"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        // Immersive Lore & Kinetic Canvas Component
+        AnikaImmersiveLoreCanvasCard()
+
         // Section Header
         Surface(
             shape = MaterialTheme.shapes.large,
