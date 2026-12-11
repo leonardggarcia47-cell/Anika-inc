@@ -111,6 +111,8 @@ import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
 import com.example.ui.screens.AudioConverterScreen
 import com.example.ui.screens.VideoProductionScreen
+import com.example.ui.screens.BaseIpTokenAnalyticsScreen
+import com.example.ui.screens.LiveMainnetSettlementLogScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -161,6 +163,8 @@ object AnikaRoutes {
     const val ROUTE_UNIVERSAL_ASSET_CENTER = "universal_asset_mobility"
     const val ROUTE_MP3_TO_WAV = "mp3_to_wav_studio"
     const val ROUTE_VIDEO_PRODUCTION = "video_production_maker"
+    const val ROUTE_TOKEN_ANALYTICS = "base_ip_token_analytics"
+    const val ROUTE_SETTLEMENT_LOG = "live_mainnet_settlement_log"
 }
 
 private data class NavDestinationItem(
@@ -1705,6 +1709,7 @@ fun AnikaApp(
                             UniversalAssetCenterScreen(
                                 viewModel = viewModel,
                                 onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                                onOpenTokenAnalytics = { navigateToRoute(AnikaRoutes.ROUTE_TOKEN_ANALYTICS) },
                             )
                         }
                         composable(AnikaRoutes.ROUTE_MP3_TO_WAV) {
@@ -1788,6 +1793,17 @@ fun AnikaApp(
                                     )
                                 },
                                 onClearMessages = viewModel::clearVideoProductionMessages,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_TOKEN_ANALYTICS) {
+                            BaseIpTokenAnalyticsScreen(
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER) },
+                                onInspectContract = { navigateToRoute(AnikaRoutes.ROUTE_ENGINEERING_LAB) },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_SETTLEMENT_LOG) {
+                            LiveMainnetSettlementLogScreen(
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
                             )
                         }
                     }

@@ -297,6 +297,34 @@ data class AnikaToolsInfraUiState(
                 permissionTier = "SAFE_BUILD",
                 endpointOrModule = "Mp3ToWavConversionEngine.convertSingleFile()",
             ),
+            AgentToolBinding(
+                id = "tool_base_wallet_codec_inspector",
+                name = "Base Wallet Codec & Inspector",
+                role = "Decompiles calldata, inspects Base 8453 smart contract bytecode, and validates EIP-1559 gas/blob fees",
+                permissionTier = "READ",
+                endpointOrModule = "BaseWalletToolsPanel • BaseMainnetRpcClient",
+            ),
+            AgentToolBinding(
+                id = "tool_wav_master_dsp",
+                name = "432/528 Hz Master DSP Engine",
+                role = "Applies 432 Hz Pythagorean retuning, true-peak limiter, and 16/24-bit RIFF/WAV mastering",
+                permissionTier = "SAFE_BUILD",
+                endpointOrModule = "AudioWavMasterDsp.masterAudioBuffer()",
+            ),
+            AgentToolBinding(
+                id = "tool_video_production_maker",
+                name = "Video Production Maker Engine",
+                role = "Generates synchronized spectrum visualizers, 432 Hz waveform overlays, and MP4 video renders on device",
+                permissionTier = "SAFE_BUILD",
+                endpointOrModule = "VideoProductionMakerEngine.renderVideo()",
+            ),
+            AgentToolBinding(
+                id = "tool_base_ip_token_analytics",
+                name = "Base IP Token Analytics Engine",
+                role = "Computes real-time \$ANIKA token price, liquidity depth, 24h volume, on-chain velocity, and feeds Recharts visualizers",
+                permissionTier = "READ",
+                endpointOrModule = "BaseIpTokenAnalyticsEngine • BaseMainnetRpcClient",
+            ),
         )
 
         fun defaultAgentSkills(): List<AgentExecutableSkill> = listOf(
@@ -343,6 +371,26 @@ data class AnikaToolsInfraUiState(
                     "MP3-to-WAV Native Audio Engine",
                     "432/528 Hz WAV Stem Exporter",
                     "Suno & DSP Release Auditor",
+                ),
+            ),
+            AgentExecutableSkill(
+                id = "skill_base_token_analytics",
+                name = "Base IP Token & Velocity Analytics",
+                description = "Analyzes on-chain Base 8453 \$ANIKA token liquidity, market cap, DEX pool depth, buy/sell ratios, and live transaction flows.",
+                requiredTools = listOf(
+                    "Base IP Token Analytics Engine",
+                    "Base Wallet & Contract Telemetry",
+                    "Base Wallet Codec & Inspector",
+                ),
+            ),
+            AgentExecutableSkill(
+                id = "skill_video_mastering",
+                name = "Video Visualizer & Audio Production",
+                description = "Compiles 432 Hz mastered audio stems into animated spectrum MP4 videos with verifiable on-chain metadata.",
+                requiredTools = listOf(
+                    "Video Production Maker Engine",
+                    "432/528 Hz Master DSP Engine",
+                    "MP3-to-WAV Native Audio Engine",
                 ),
             ),
         )

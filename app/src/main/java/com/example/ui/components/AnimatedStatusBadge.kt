@@ -56,7 +56,7 @@ fun AnimatedAssetStatusBadge(
 ) {
     val normalized = label.trim().uppercase(Locale.US)
     val isStaged = normalized.contains("STAGED")
-    val isVerified = normalized.contains("VERIFIED")
+    val isVerified = normalized.contains("VERIFIED") || normalized.contains("CONFIRMED") || normalized.contains("AVAILABLE") || normalized.contains("TRANSFER_READY") || normalized.contains("ACTIVE")
     val enableMotion = forceStatusMotion ?: (isStaged || isVerified)
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -68,7 +68,7 @@ fun AnimatedAssetStatusBadge(
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = if (isStaged) 1350 else 1650,
+                durationMillis = if (isStaged) 1400 else 1800,
                 easing = FastOutSlowInEasing,
             ),
             repeatMode = RepeatMode.Reverse,
@@ -76,21 +76,35 @@ fun AnimatedAssetStatusBadge(
         label = "badge_pulse_progress",
     )
 
-    val dotAlpha = if (enableMotion) 0.45f + (pulseProgress * 0.55f) else 1f
-    val dotScale = if (enableMotion) 0.90f + (pulseProgress * 0.22f) else 1f
+    // Secondary continuous expanding radar ring for verified indicators
+    val radarProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 2200,
+                easing = FastOutSlowInEasing,
+            ),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "badge_radar_progress",
+    )
+
+    val dotAlpha = if (enableMotion) 0.50f + (pulseProgress * 0.50f) else 1f
+    val dotScale = if (enableMotion) 0.90f + (pulseProgress * 0.20f) else 1f
     val pulseBadgeScale = if (enableMotion && !isHovered) {
-        1.0f + (pulseProgress * if (isStaged) 0.022f else 0.018f)
+        1.0f + (pulseProgress * 0.016f)
     } else {
         1.0f
     }
     val borderAlpha = if (enableMotion) {
-        if (isHovered) 0.95f else (0.38f + (pulseProgress * 0.44f))
+        if (isHovered) 0.95f else (0.35f + (pulseProgress * 0.45f))
     } else {
         0.35f
     }
 
     val hoverScale by animateFloatAsState(
-        targetValue = if (enableMotion && isHovered) 1.08f else 1.0f,
+        targetValue = if (enableMotion && isHovered) 1.06f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow,
@@ -123,20 +137,34 @@ fun AnimatedAssetStatusBadge(
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (enableMotion) {
                 Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .alpha(dotAlpha)
-                        .graphicsLayer {
-                            scaleX = dotScale
-                            scaleY = dotScale
-                        }
-                        .clip(CircleShape)
-                        .background(accentColor),
-                )
+                    modifier = Modifier.size(12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Subtle expanding radar halo ring
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp + (6.dp * radarProgress))
+                            .alpha((1f - radarProgress) * 0.55f)
+                            .clip(CircleShape)
+                            .background(accentColor),
+                    )
+                    // Core pulsing dot
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .alpha(dotAlpha)
+                            .graphicsLayer {
+                                scaleX = dotScale
+                                scaleY = dotScale
+                            }
+                            .clip(CircleShape)
+                            .background(accentColor),
+                    )
+                }
             }
             Text(
                 text = label,

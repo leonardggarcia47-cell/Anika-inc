@@ -34,6 +34,7 @@ import com.example.video.VideoStoryboardSlide
 import com.example.wallet.BaseCalldataPreset
 import com.example.wallet.BaseWalletCodec
 import com.example.wallet.BaseWalletToolsEngine
+import com.example.analytics.BaseIpTokenAnalyticsEngine
 import java.io.File
 import java.math.BigInteger
 import com.example.bridge.AgentBlueprintUiState
@@ -6224,6 +6225,30 @@ class AnikaViewModel(
                     append("Latest Master: ${latest?.outputFileName ?: "None yet"} • Stem=${soundLabState.value.lastExportedStem?.file?.name ?: "None"}")
                 }
             }
+            "skill_base_token_analytics" -> {
+                val tokenSummary = BaseIpTokenAnalyticsEngine.defaultTokenSummary()
+                val liveTxs = BaseIpTokenAnalyticsEngine.generateLiveTransactionFeed()
+                val breakdown = BaseIpTokenAnalyticsEngine.calculateBreakdown(liveTxs)
+                buildString {
+                    appendLine("=== SKILL: BASE IP TOKEN & VELOCITY ANALYTICS ($nowTs) ===")
+                    appendLine("Token: ${tokenSummary.tokenName} (${tokenSummary.tokenSymbol}) • Net: ${tokenSummary.network}")
+                    appendLine("Price: $${tokenSummary.currentPriceUsd} USD (+${tokenSummary.priceChange24hPercent}% 24H) • Cap: $${String.format(Locale.US, "%,.0f", tokenSummary.marketCapUsd)}")
+                    appendLine("Pool Liquidity: $${String.format(Locale.US, "%,.0f", tokenSummary.liquidityPoolUsd)} • 24h Vol: $${String.format(Locale.US, "%,.0f", tokenSummary.volume24hUsd)} (Velocity: ${tokenSummary.tokenVelocity}x)")
+                    append("Tx Breakdown: ${breakdown.buyCount} Buys / ${breakdown.sellCount} Sells (${(breakdown.buyPressureRatio * 100).toInt()}% Buy Pressure) • ${tokenSummary.holderCount} Holders")
+                }
+            }
+            "skill_video_mastering" -> {
+                val video = videoProductionState.value
+                val sound = soundLabState.value
+                val rendered = video.renderedVideos.count { it.verifiedByExtractor }
+                val latest = video.renderedVideos.lastOrNull()
+                buildString {
+                    appendLine("=== SKILL: VIDEO VISUALIZER & AUDIO PRODUCTION ($nowTs) ===")
+                    appendLine("Active Preset: ${video.config.aspectPreset.label} (${video.config.aspectPreset.width}x${video.config.aspectPreset.height}) • Grade: ${video.config.gradePreset.label}")
+                    appendLine("Storyboard Slides: ${video.slides.size} • Rendered History: $rendered videos")
+                    append("Latest Video: ${latest?.title ?: "None"} • Stem Ref: ${sound.lastExportedStem?.file?.name ?: "432 Hz Master"}")
+                }
+            }
             else -> "Executed skill $skillId at $nowTs"
         }.trimEnd()
 
@@ -7719,6 +7744,27 @@ class AnikaViewModel(
             "tool_github_ci_hw" -> {
                 refreshHostHardwareTelemetry()
                 runAgentExecutableSkill("skill_hardware_bom_audit")
+            }
+            "tool_base_wallet_codec_inspector" -> {
+                inspectBaseAddressWithTools(AnikaSeedData.IP_VAULT_ADDRESS)
+                updateAgentToolLastSummary(toolId, "Base 8453 Codec & Inspector Verified @ $nowTs")
+                _messages.tryEmit("Base Wallet Codec & Inspector triggered")
+            }
+            "tool_wav_master_dsp" -> {
+                val sound = soundLabState.value
+                updateAgentToolLastSummary(toolId, "432/528 Hz Master DSP Armed (${sound.selectedHz} Hz) @ $nowTs")
+                _messages.tryEmit("432/528 Hz Master DSP Engine armed")
+            }
+            "tool_video_production_maker" -> {
+                val video = videoProductionState.value
+                updateAgentToolLastSummary(toolId, "Video Maker Ready (${video.config.aspectPreset.label}) @ $nowTs")
+                _messages.tryEmit("Video Production Maker Engine armed")
+            }
+            "tool_base_ip_token_analytics" -> {
+                runAgentExecutableSkill("skill_base_token_analytics")
+                val tokenSummary = BaseIpTokenAnalyticsEngine.defaultTokenSummary()
+                updateAgentToolLastSummary(toolId, "ANIKA $${tokenSummary.currentPriceUsd} (+${tokenSummary.priceChange24hPercent}%) @ $nowTs")
+                _messages.tryEmit("Base IP Token Analytics refreshed")
             }
             else -> {
                 updateAgentToolLastSummary(toolId, "Triggered @ $nowTs")

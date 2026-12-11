@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Apps
@@ -130,6 +131,8 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_AI_DEV_CENTER, "AI Dev & Base Center", "31 TOOLS", Icons.Filled.DeveloperBoard, "sidebar_ai_dev_center"),
     SidebarNavEntry(AnikaRoutes.ROUTE_MUSE_BUSINESS_OPS, "Muse Enterprise Ops v4", "343 TOOLS", Icons.Filled.BusinessCenter, "sidebar_muse_business_v4"),
     SidebarNavEntry(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER, "Universal Asset Center", "SEC 52", Icons.Filled.SwapHoriz, "sidebar_universal_asset_center"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_TOKEN_ANALYTICS, "Base IP Token Analytics", "CHARTS", Icons.AutoMirrored.Filled.TrendingUp, "sidebar_token_analytics"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_SETTLEMENT_LOG, "Mainnet Settlement Log", "TX LOG", Icons.AutoMirrored.Filled.ReceiptLong, "sidebar_settlement_log"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ADMIN_DIAGNOSTICS, "Admin Diagnostics", "DIAG", Icons.Filled.MonitorHeart, "sidebar_admin_diag"),
 )
 

@@ -20,15 +20,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.*
 import com.example.ui.AnikaViewModel
+import com.example.ui.components.AnimatedAssetStatusBadge
 import com.example.ui.components.RegisterUniversalAssetDialog
 import com.example.ui.components.UniversalAssetReceiptDialog
 import com.example.ui.components.UniversalAssetTransferDialog
+import com.example.ui.theme.LocalAnikaBrandColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UniversalAssetCenterScreen(
     viewModel: AnikaViewModel,
     onNavigateBack: () -> Unit,
+    onOpenTokenAnalytics: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.universalAssetCenterState.collectAsStateWithLifecycle()
@@ -63,6 +66,15 @@ fun UniversalAssetCenterScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = onOpenTokenAnalytics,
+                        modifier = Modifier.testTag("uam_token_analytics_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ShowChart,
+                            contentDescription = "Base IP Token Analytics",
+                        )
+                    }
                     IconButton(
                         onClick = { viewModel.refreshUniversalInventory() },
                         modifier = Modifier.testTag("uam_refresh_inventory_button"),
@@ -339,22 +351,16 @@ private fun UniversalAssetCard(
                     )
                 }
 
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (asset.currentTransferStatus == AssetAvailabilityStatus.AVAILABLE.name ||
-                        asset.currentTransferStatus == AssetAvailabilityStatus.TRANSFER_READY.name) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    },
-                ) {
-                    Text(
-                        text = asset.currentTransferStatus,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
+                val brand = LocalAnikaBrandColors.current
+                val isAvailable = asset.currentTransferStatus == AssetAvailabilityStatus.AVAILABLE.name ||
+                    asset.currentTransferStatus == AssetAvailabilityStatus.TRANSFER_READY.name
+
+                AnimatedAssetStatusBadge(
+                    label = asset.currentTransferStatus,
+                    accentColor = if (isAvailable) brand.emerald else brand.cyan,
+                    containerColor = if (isAvailable) brand.emeraldContainer else brand.cyanContainer,
+                    modifier = Modifier.testTag("uam_badge_${asset.universalAssetId}"),
+                )
             }
 
             Row(

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -325,6 +326,22 @@ fun AppLauncherHubScreen(
             subtitle = "Section 52 • 18 Tools & Cross-App Transfer",
             icon = Icons.Filled.SwapHoriz,
             route = "universal_asset_mobility",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "token_analytics",
+            title = "Base IP Token Analytics",
+            subtitle = "Recharts Live Charts, Depth & Velocity",
+            icon = Icons.Filled.QueryStats,
+            route = "base_ip_token_analytics",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "settlement_log",
+            title = "Mainnet Settlement Log",
+            subtitle = "Tx Hashes, Gas Fees & Verified Receipts",
+            icon = Icons.AutoMirrored.Filled.ReceiptLong,
+            route = "live_mainnet_settlement_log",
             isHot = true,
         ),
     )
