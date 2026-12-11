@@ -113,6 +113,9 @@ import com.example.ui.screens.AudioConverterScreen
 import com.example.ui.screens.VideoProductionScreen
 import com.example.ui.screens.BaseIpTokenAnalyticsScreen
 import com.example.ui.screens.LiveMainnetSettlementLogScreen
+import com.example.ui.screens.UniversalAdvertisingOpsScreen
+import com.example.ui.screens.AnikaFinOsScreen
+import com.example.ui.screens.BaseTokenizationAndContractManagementScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -165,6 +168,9 @@ object AnikaRoutes {
     const val ROUTE_VIDEO_PRODUCTION = "video_production_maker"
     const val ROUTE_TOKEN_ANALYTICS = "base_ip_token_analytics"
     const val ROUTE_SETTLEMENT_LOG = "live_mainnet_settlement_log"
+    const val ROUTE_UNIVERSAL_AD_OPS = "universal_advertising_ops"
+    const val ROUTE_FIN_OS = "anika_fin_os"
+    const val ROUTE_BASE_TOKENIZATION_CONTRACTS = "base_tokenization_contracts"
 }
 
 private data class NavDestinationItem(
@@ -1359,6 +1365,13 @@ fun AnikaApp(
                                 onDismissMessages = viewModel::clearUniversalMessages,
                                 onOpenNexusDashboard = { navigateToRoute(AnikaRoutes.ROUTE_HUB) },
                                 onRegisterBuilderCode = viewModel::registerAgentBuilderCode,
+                                onTestUccProviderConnection = viewModel::testUccProviderConnection,
+                                onToggleUccProviderEnvironment = viewModel::toggleUccProviderEnvironment,
+                                onPrepareAndValidateUccFiling = viewModel::prepareAndValidateUccFiling,
+                                onAuthorizeUccFilingFounder = viewModel::authorizeUccFilingWithFounderGate,
+                                onSubmitAuthorizedUccFiling = viewModel::submitAuthorizedUccFiling,
+                                onReconcileUccFilingStatus = viewModel::reconcileUccFilingStatus,
+                                onExecuteUccProviderQuery = viewModel::executeUccProviderQuery,
                             )
                         }
 
@@ -1387,6 +1400,7 @@ fun AnikaApp(
                                 onMintAsset = viewModel::mintTokenizedAsset,
                                 onExecuteBridge = viewModel::executeCrossChainTransfer,
                                 onDismissMessages = viewModel::clearBlockchainMessages,
+                                onOpenBaseTokenization = { navigateToRoute(AnikaRoutes.ROUTE_BASE_TOKENIZATION_CONTRACTS) },
                             )
                         }
 
@@ -1648,6 +1662,8 @@ fun AnikaApp(
                                     viewModel.notifyMessage("Copied $label")
                                 },
                                 onDismissMessages = viewModel::clearAiDevCenterMessages,
+                                onToggleOwnerMode = viewModel::toggleAiDevOwnerMode,
+                                onSyncSharedProjects = viewModel::syncDevProjectsWithIpLiquidator,
                             )
                         }
 
@@ -1703,6 +1719,10 @@ fun AnikaApp(
                                     viewModel.scanAndNotifyUccMaturitiesNow(context)
                                 },
                                 onUccCalendarSynced = viewModel::markUccCalendarSynced,
+                                onOpenUccConnect = {
+                                    viewModel.selectUniversalTab(com.example.nexus.UniversalConnectTab.UCC_CONNECT)
+                                    navigateToRoute(AnikaRoutes.ROUTE_UNIVERSAL_CONNECT)
+                                },
                             )
                         }
                         composable(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER) {
@@ -1804,6 +1824,59 @@ fun AnikaApp(
                         composable(AnikaRoutes.ROUTE_SETTLEMENT_LOG) {
                             LiveMainnetSettlementLogScreen(
                                 onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_UNIVERSAL_AD_OPS) {
+                            UniversalAdvertisingOpsScreen(
+                                viewModel = viewModel,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_FIN_OS) {
+                            val finOsState by viewModel.finOsState.collectAsStateWithLifecycle()
+                            AnikaFinOsScreen(
+                                state = finOsState,
+                                onSelectTab = viewModel::selectFinOsTab,
+                                onRefreshSeed = viewModel::initializeFinOs,
+                                onDismissBanner = viewModel::dismissFinOsBanner,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                                onOpenUccConnect = { navigateToRoute(AnikaRoutes.ROUTE_UNIVERSAL_CONNECT) },
+                                onOpenUniversalAssets = { navigateToRoute(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER) },
+                                onOpenSettlementLog = { navigateToRoute(AnikaRoutes.ROUTE_SETTLEMENT_LOG) },
+                                onOpenBusinessOps = { navigateToRoute(AnikaRoutes.ROUTE_MUSE_BUSINESS_OPS) },
+                                onCreateEntity = viewModel::createFinOsEntity,
+                                onExecuteTreasuryTransfer = viewModel::executeFinOsTreasuryTransfer,
+                                onCreateCustomer = viewModel::createFinOsCustomer,
+                                onRecordUsageAndSettle = viewModel::recordFinOsUsageAndSettleInvoice,
+                                onRecognizeDeferred = viewModel::recognizeFinOsDeferredRevenue,
+                                onRefundInvoice = viewModel::refundFinOsInvoice,
+                                onExecutePayment = viewModel::executeFinOsPayment,
+                                onReconcileTx = viewModel::reconcileFinOsTransaction,
+                                onRecoverTx = viewModel::recoverFinOsTransaction,
+                                onTokenizeIp = viewModel::tokenizeFinOsIpCollateral,
+                                onPledgeCollateral = viewModel::pledgeFinOsCollateral,
+                                onLinkUccFiling = viewModel::linkUccFilingToFinOsCollateral,
+                                onReleaseCollateral = viewModel::releaseFinOsCollateral,
+                                onCreateCapitalAssessment = viewModel::createFinOsCapitalAssessment,
+                                onApproveCapitalFacility = viewModel::approveFinOsCapitalFacility,
+                                onDisburseCapitalFacility = viewModel::disburseFinOsCapitalFacility,
+                                onRepayCapitalFacility = viewModel::repayFinOsCapitalFacility,
+                                onCreateGarciaRoyalty = viewModel::createAndPayGarciaRoyalty,
+                                onPayGarciaRoyalty = viewModel::payGarciaSoundsRoyaltyStatement,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_BASE_TOKENIZATION_CONTRACTS) {
+                            val baseTokenState by viewModel.baseTokenizationState.collectAsStateWithLifecycle()
+                            BaseTokenizationAndContractManagementScreen(
+                                state = baseTokenState,
+                                onSelectTab = viewModel::selectBaseTokenizationTab,
+                                onDismissBanner = viewModel::dismissBaseTokenizationBanner,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                                onTokenizeAsset = viewModel::tokenizeAssetOnBase,
+                                onGenerateContract = viewModel::generateBaseSmartContract,
+                                onRunElevenGateLab = viewModel::runElevenGateLabOnBaseContract,
+                                onDeployContract = viewModel::deploySmartContractToBase,
+                                onUpdateContractOperation = viewModel::updateSmartContractOperation,
                             )
                         }
                     }

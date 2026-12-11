@@ -18,6 +18,7 @@ import com.example.data.local.SecurityIntelligenceDao
 import com.example.data.local.IpValuationDao
 import com.example.data.local.MusicAssetDao
 import com.example.data.local.NftAgentDao
+import com.example.data.local.AnikaFinOsDao
 import com.example.data.local.CoinbaseControlDao
 import com.example.data.model.CbAccountOrderPreviewEntity
 import com.example.data.model.CbAgentKitSecurityPolicyEntity
@@ -177,6 +178,8 @@ import com.example.nexus.ContractTestingGateResult
 import com.example.nexus.DiscoveredBroadcastCandidate
 import com.example.nexus.ExistingContractInspectionReport
 import com.example.nexus.FirebaseAiDevAiClient
+import com.example.nexus.SharedProjectAssetRecord
+import com.example.nexus.SharedProjectAssetRegistry
 import com.example.nexus.SmartContractFactoryAndLab
 import com.example.data.local.MuseBusinessOpsDao
 import com.example.data.model.AccountingLedgerTransactionEntity
@@ -213,10 +216,32 @@ import com.example.data.model.UniversalTransferReceiptEntity
 import com.example.data.model.AssetClassificationType
 import com.example.data.model.AssetTransferCategory
 import com.example.data.model.AssetTransferabilityClass
+import com.example.data.model.AssetAvailabilityStatus
 import com.example.data.model.IpLegalTransferType
 import com.example.nexus.UniversalAssetTransferEngine
 import com.example.nexus.UniversalAssetKpiSummary
 import com.example.nexus.TransferExecutionResult
+import com.example.data.local.UccProviderDao
+import com.example.data.model.UccProviderRecordEntity
+import com.example.data.model.UccFilingRecordEntity
+import com.example.data.model.UccProviderOperationLogEntity
+import com.example.data.model.UccOperationType
+import com.example.ucc.UccConnectEngine
+import com.example.ucc.UccOperationResult
+import com.example.data.model.FinOsCapitalFacilityEntity
+import com.example.data.model.FinOsCollateralPledgeEntity
+import com.example.data.model.FinOsCustomerEntity
+import com.example.data.model.FinOsEntityAccountEntity
+import com.example.data.model.FinOsInvoiceEntity
+import com.example.data.model.FinOsRailKind
+import com.example.data.model.FinOsRoyaltyStatementEntity
+import com.example.data.model.FinOsSubscriptionEntity
+import com.example.data.model.FinOsTreasuryAccountEntity
+import com.example.data.model.UniversalTransactionEntity
+import com.example.finos.AnikaFinOsCoordinator
+import com.example.finos.DefaultExternalRailExecutor
+import com.example.finos.ExternalRailExecutor
+import com.example.finos.FinOsFinancialStatements
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -251,6 +276,9 @@ class AnikaRepository(
     private val aiDevPlatformDao: AiDevPlatformDao? = null,
     private val museBusinessOpsDao: MuseBusinessOpsDao? = null,
     private val universalAssetMobilityDao: UniversalAssetMobilityDao? = null,
+    private val uccProviderDao: UccProviderDao? = null,
+    private val anikaFinOsDao: AnikaFinOsDao? = null,
+    finOsExternalRailExecutorOverride: ExternalRailExecutor = DefaultExternalRailExecutor(),
     coinbaseInfraClientOverride: CoinbaseInfrastructureClient = HttpCoinbaseInfrastructureClient(),
     baseRpcClientOverride: BaseRpcClient = HttpBaseRpcClient(),
     coinbaseAiAnalystOverride: CoinbaseAiAnalystClient = FirebaseCoinbaseAiAnalystClient(),
@@ -899,8 +927,72 @@ class AnikaRepository(
         blockchainEngine.deploySmartContract(name, type, address, chainId, abi)
     }
 
+    suspend fun updateSmartContractStatus(address: String, isVerified: Boolean, abiSummary: String) {
+        blockchainEngine.updateContractStatus(address, isVerified, abiSummary)
+    }
+
     suspend fun mintTokenizedAsset(category: String, name: String, valuation: Double, standard: String, contract: String, chainId: Long) {
         blockchainEngine.mintTokenizedAsset(category, name, valuation, standard, contract, chainId)
+    }
+
+    suspend fun tokenizeBaseAsset(
+        category: String,
+        name: String,
+        valuation: Double,
+        standard: String,
+        contractAddr: String,
+        chainId: Long = 8453L,
+        metadataUri: String = "",
+        royaltyBps: Int = 500,
+        digitalProvenanceSha256: String = "",
+        ownerAddress: String = com.example.wallet.LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+        isCollateralEligible: Boolean = true,
+    ): TokenizedAssetEntity {
+        val docRef = metadataUri.ifBlank { "ipfs://bafybeianikatokenized${System.currentTimeMillis() % 1000000}" }
+        val ast = blockchainEngine.tokenizeAssetDetailed(
+            category = category,
+            name = name,
+            valuation = valuation,
+            standard = standard,
+            contractAddr = contractAddr,
+            chainId = chainId,
+            docRef = docRef,
+            ownerController = ownerAddress,
+            status = if (isCollateralEligible) "VAULTED" else "MINTED",
+        )
+        runCatching {
+            effectiveMobilityDao.upsertAsset(
+                UniversalAssetRecordEntity(
+                    universalAssetId = "UA-${ast.id}",
+                    assetName = name,
+                    assetType = if (standard.contains("1155")) AssetClassificationType.NFT_BLOCKCHAIN.name else AssetClassificationType.BUSINESS_IP.name,
+                    owner = ownerAddress,
+                    creator = "Base Asset Tokenization Engine",
+                    originApplication = "BASE_TOKENIZATION_STUDIO",
+                    originalSource = contractAddr,
+                    storageLocation = docRef,
+                    fileOrContractRef = "$contractAddr#${System.currentTimeMillis() % 100000}",
+                    version = "1.0.0",
+                    ownershipEvidence = "Base 8453 Mint Receipt • Provenance ${digitalProvenanceSha256.ifBlank { "SHA256-BASE8453-${ast.id}" }}",
+                    ownerDeclaredValuationUsd = valuation,
+                    otherValuationRecords = "EIP-2981 Royalty $royaltyBps bps",
+                    transferabilityClassification = AssetTransferabilityClass.UNIVERSALLY_TRANSFERABLE.name,
+                    currentCustodyLocation = if (isCollateralEligible) "IP_LIQUIDATOR_VAULT" else "BASE_WALLET",
+                    currentTransferStatus = AssetAvailabilityStatus.AVAILABLE.name,
+                    relatedAgreementsCsv = "EIP-2981-$royaltyBps-BPS",
+                    marketplaceListingStatus = "NOT_LISTED",
+                    marketplacePriceUsd = 0.0,
+                    contentDigestSha256 = digitalProvenanceSha256.ifBlank { "DIGEST-${ast.id}" },
+                    transactionHistoryJson = "[]",
+                    auditHistoryJson = "[]",
+                    isAutoRegistered = true,
+                    isVaultLocked = false,
+                    updatedAtUtc = java.time.Instant.now().toString(),
+                    updatedAtEpochMs = System.currentTimeMillis(),
+                )
+            )
+        }
+        return ast
     }
 
     suspend fun executeCrossChainTransfer(source: Long, dest: Long, symbol: String, amount: Double, bridge: String) {
@@ -2315,6 +2407,7 @@ class AnikaRepository(
         nftAgentDao = nftAgentDao,
         recipeDeedDao = recipeDeedDao,
         movieStudioDao = movieStudioDao,
+        aiDevPlatformDao = resolvedAiDevPlatformDao,
     )
 
     val universalAssetsFlow: Flow<List<UniversalAssetRecordEntity>> = universalAssetTransferEngine.assetsFlow
@@ -2408,6 +2501,583 @@ class AnikaRepository(
 
     suspend fun computeUniversalAssetKpis(): UniversalAssetKpiSummary =
         universalAssetTransferEngine.computeUniversalAssetKpis()
+
+    suspend fun getSharedProjectAssetRegistrySnapshot(): List<SharedProjectAssetRecord> {
+        return SharedProjectAssetRegistry.buildSharedProjectRecords(
+            workspaceFiles = resolvedAiDevPlatformDao.getWorkspaceFilesOnce(),
+            repoHistory = resolvedAiDevPlatformDao.getRepoHistoryOnce(),
+            buildReports = resolvedAiDevPlatformDao.getBuildReportsOnce(),
+            smartContracts = resolvedAiDevPlatformDao.getSmartContractsOnce(),
+            verifiedAssets = verifiedAssetDao.getAllVerifiedAssetsOnce(),
+            universalAssets = effectiveMobilityDao.getAllAssetsSnapshot(),
+        )
+    }
+
+    suspend fun syncDevProjectsWithIpLiquidator(): List<SharedProjectAssetRecord> {
+        ensureAiDevPlatformSeeded()
+        val devFiles = resolvedAiDevPlatformDao.getWorkspaceFilesOnce()
+        val devCommits = resolvedAiDevPlatformDao.getRepoHistoryOnce()
+        val devBuilds = resolvedAiDevPlatformDao.getBuildReportsOnce()
+        val devContracts = resolvedAiDevPlatformDao.getSmartContractsOnce()
+        val existingVerified = verifiedAssetDao.getAllVerifiedAssetsOnce()
+        val initialProjects = SharedProjectAssetRegistry.buildSharedProjectRecords(
+            workspaceFiles = devFiles,
+            repoHistory = devCommits,
+            buildReports = devBuilds,
+            smartContracts = devContracts,
+            verifiedAssets = existingVerified,
+            universalAssets = effectiveMobilityDao.getAllAssetsSnapshot(),
+        )
+        val existingIds = existingVerified.map { it.id }.toSet()
+        val maxSortOrder = (existingVerified.maxOfOrNull { it.sortOrder } ?: 0) + 1
+        val toUpsert = initialProjects.mapIndexedNotNull { idx, proj ->
+            val targetId = "va-${proj.projectId.lowercase(java.util.Locale.US)}"
+            if (targetId in existingIds) {
+                null
+            } else {
+                com.example.data.model.VerifiedAssetRecord(
+                    id = targetId,
+                    title = proj.projectTitle,
+                    subtitle = "Dev Studio Shared Project • ${proj.sourceFilePaths.size} source files • ${proj.versionTag}",
+                    docketOrReceipt = "DEV-${proj.projectId}",
+                    dateLabel = devCommits.firstOrNull()?.createdAtUtc?.take(10) ?: "2026-12-11",
+                    valuationUsd = proj.declaredValuationUsd.toLong(),
+                    secondaryValueLabel = "Commits: ${proj.commitCount} • Builds: ${proj.buildPassCount}/${proj.buildTotalCount}",
+                    anchorOrSigner = proj.owner,
+                    referenceHash = proj.latestCommitHash,
+                    explorerUrl = null,
+                    statusBadge = "IP-LIQUIDATOR LINKED",
+                    status = "Verified",
+                    isVisible = true,
+                    sortOrder = maxSortOrder + idx,
+                )
+            }
+        }
+        if (toUpsert.isNotEmpty()) {
+            verifiedAssetDao.upsertVerifiedAssets(toUpsert)
+        }
+        universalAssetTransferEngine.discoverAndInventoryAllEcosystemAssets()
+        return SharedProjectAssetRegistry.buildSharedProjectRecords(
+            workspaceFiles = devFiles,
+            repoHistory = devCommits,
+            buildReports = devBuilds,
+            smartContracts = devContracts,
+            verifiedAssets = verifiedAssetDao.getAllVerifiedAssetsOnce(),
+            universalAssets = effectiveMobilityDao.getAllAssetsSnapshot(),
+        )
+    }
+
+    // ======================================================================
+    // SECTION 53: META MUSE 6.2 — UCC PROVIDER INTEGRATION & UCC CONNECT
+    // ======================================================================
+
+    private val effectiveUccProviderDao: UccProviderDao = uccProviderDao ?: object : UccProviderDao {
+        private val providers = java.util.concurrent.ConcurrentHashMap<String, UccProviderRecordEntity>()
+        private val filings = java.util.concurrent.ConcurrentHashMap<String, UccFilingRecordEntity>()
+        private val ops = java.util.concurrent.ConcurrentHashMap<String, UccProviderOperationLogEntity>()
+        private val providersState = kotlinx.coroutines.flow.MutableStateFlow<List<UccProviderRecordEntity>>(emptyList())
+        private val filingsState = kotlinx.coroutines.flow.MutableStateFlow<List<UccFilingRecordEntity>>(emptyList())
+        private val opsState = kotlinx.coroutines.flow.MutableStateFlow<List<UccProviderOperationLogEntity>>(emptyList())
+
+        override fun observeAllProviders(): Flow<List<UccProviderRecordEntity>> = providersState
+        override suspend fun getAllProvidersSnapshot(): List<UccProviderRecordEntity> = providers.values.sortedBy { it.providerId }
+        override suspend fun getProviderById(providerId: String): UccProviderRecordEntity? = providers[providerId]
+        override suspend fun upsertProvider(provider: UccProviderRecordEntity) {
+            providers[provider.providerId] = provider
+            providersState.value = providers.values.sortedBy { it.providerId }
+        }
+        override suspend fun upsertProviders(list: List<UccProviderRecordEntity>) {
+            list.forEach { providers[it.providerId] = it }
+            providersState.value = providers.values.sortedBy { it.providerId }
+        }
+        override fun observeAllFilings(): Flow<List<UccFilingRecordEntity>> = filingsState
+        override suspend fun getAllFilingsSnapshot(): List<UccFilingRecordEntity> = filings.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getFilingById(filingId: String): UccFilingRecordEntity? = filings[filingId]
+        override suspend fun getFilingsForAsset(assetId: String): List<UccFilingRecordEntity> =
+            filings.values.filter { it.universalAssetId == assetId }.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun upsertFiling(filing: UccFilingRecordEntity) {
+            filings[filing.filingId] = filing
+            filingsState.value = filings.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override fun observeAllOperationLogs(): Flow<List<UccProviderOperationLogEntity>> = opsState
+        override suspend fun getAllOperationLogsSnapshot(): List<UccProviderOperationLogEntity> = ops.values.sortedByDescending { it.epochMs }
+        override suspend fun insertOperationLog(log: UccProviderOperationLogEntity) {
+            ops[log.operationId] = log
+            opsState.value = ops.values.sortedByDescending { it.epochMs }
+        }
+    }
+
+    val uccConnectEngine: UccConnectEngine = UccConnectEngine(
+        uccDao = effectiveUccProviderDao,
+        universalConnectDao = universalConnectDao,
+        mobilityDao = effectiveMobilityDao,
+        verifiedAssetDao = verifiedAssetDao,
+        ledgerDao = ledgerDao,
+        bizOpsDao = museBusinessOpsDao,
+        aiDevPlatformDao = resolvedAiDevPlatformDao,
+        securityEngine = museBusinessOpsEngine.securityEngine,
+    )
+
+    val uccProvidersFlow: Flow<List<UccProviderRecordEntity>> = uccConnectEngine.providersFlow
+    val uccFilingsFlow: Flow<List<UccFilingRecordEntity>> = uccConnectEngine.filingsFlow
+    val uccOperationLogsFlow: Flow<List<UccProviderOperationLogEntity>> = uccConnectEngine.operationLogsFlow
+
+    suspend fun ensureUccConnectSeeded() {
+        uccConnectEngine.ensureSeeded()
+    }
+
+    suspend fun testUccProviderConnection(providerId: String): Result<UccOperationResult> =
+        uccConnectEngine.testProviderConnection(providerId)
+
+    suspend fun toggleUccProviderEnvironment(providerId: String, useSandbox: Boolean): Result<UccProviderRecordEntity> =
+        uccConnectEngine.toggleProviderEnvironment(providerId, useSandbox)
+
+    suspend fun prepareAndValidateUccFiling(
+        providerId: String,
+        universalAssetId: String,
+        debtorName: String,
+        debtorEntityType: String,
+        debtorJurisdictionCode: String,
+        debtorAddress: String,
+        securedPartyName: String,
+        securedPartyAddress: String,
+        collateralDescription: String,
+        collateralClass: String = "GENERAL_INTANGIBLES_IP",
+        securityAgreementRef: String,
+        loanAccountId: String,
+        obligationAmountUsd: Double,
+        filingType: String = "UCC-1",
+        amendmentType: String = "",
+        originalInitialFilingNumber: String = "",
+    ): Result<UccFilingRecordEntity> = uccConnectEngine.prepareAndValidateFiling(
+        providerId = providerId,
+        universalAssetId = universalAssetId,
+        debtorName = debtorName,
+        debtorEntityType = debtorEntityType,
+        debtorJurisdictionCode = debtorJurisdictionCode,
+        debtorAddress = debtorAddress,
+        securedPartyName = securedPartyName,
+        securedPartyAddress = securedPartyAddress,
+        collateralDescription = collateralDescription,
+        collateralClass = collateralClass,
+        securityAgreementRef = securityAgreementRef,
+        loanAccountId = loanAccountId,
+        obligationAmountUsd = obligationAmountUsd,
+        filingType = filingType,
+        amendmentType = amendmentType,
+        originalInitialFilingNumber = originalInitialFilingNumber,
+    )
+
+    suspend fun authorizeUccFilingWithFounderGate(
+        filingId: String,
+        approverActorId: String = "RBAC-OWNER-LEONARD",
+        mfaVerified: Boolean = true,
+        paymentTokenRef: String = "FOUNDER-TREASURY-APPROVED",
+    ): Result<UccFilingRecordEntity> = uccConnectEngine.authorizeFilingWithFounderGate(
+        filingId = filingId,
+        approverActorId = approverActorId,
+        mfaVerified = mfaVerified,
+        paymentTokenRef = paymentTokenRef,
+    )
+
+    suspend fun submitAuthorizedUccFiling(
+        filingId: String,
+        originalInitialFilingNumberForUcc3: String = "",
+    ): Result<UccFilingRecordEntity> = uccConnectEngine.submitAuthorizedFiling(
+        filingId = filingId,
+        originalInitialFilingNumberForUcc3 = originalInitialFilingNumberForUcc3,
+    )
+
+    suspend fun reconcileUccFilingStatus(filingId: String): Result<UccFilingRecordEntity> =
+        uccConnectEngine.reconcileFilingStatus(filingId)
+
+    suspend fun executeUccProviderQuery(
+        providerId: String,
+        operationType: UccOperationType,
+        debtorName: String = "",
+        filingNumber: String = "",
+        transactionId: String = "",
+        filingDateIso: String = "",
+    ): Result<UccOperationResult> = uccConnectEngine.executeProviderQuery(
+        providerId = providerId,
+        operationType = operationType,
+        debtorName = debtorName,
+        filingNumber = filingNumber,
+        transactionId = transactionId,
+        filingDateIso = filingDateIso,
+    )
+
+    // ======================================================================
+    // SECTION 54: ANIKA INC — UNIFIED FINOS 8.0 TRANSACTION OPERATING SYSTEM
+    // ======================================================================
+
+    private val effectiveFinOsDao: AnikaFinOsDao = anikaFinOsDao ?: object : AnikaFinOsDao {
+        private val entitiesMap = java.util.concurrent.ConcurrentHashMap<String, FinOsEntityAccountEntity>()
+        private val accountsMap = java.util.concurrent.ConcurrentHashMap<String, FinOsTreasuryAccountEntity>()
+        private val customersMap = java.util.concurrent.ConcurrentHashMap<String, FinOsCustomerEntity>()
+        private val subsMap = java.util.concurrent.ConcurrentHashMap<String, FinOsSubscriptionEntity>()
+        private val invoicesMap = java.util.concurrent.ConcurrentHashMap<String, FinOsInvoiceEntity>()
+        private val pledgesMap = java.util.concurrent.ConcurrentHashMap<String, FinOsCollateralPledgeEntity>()
+        private val facilitiesMap = java.util.concurrent.ConcurrentHashMap<String, FinOsCapitalFacilityEntity>()
+        private val royaltiesMap = java.util.concurrent.ConcurrentHashMap<String, FinOsRoyaltyStatementEntity>()
+        private val txsMap = java.util.concurrent.ConcurrentHashMap<String, UniversalTransactionEntity>()
+
+        private val entitiesState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsEntityAccountEntity>>(emptyList())
+        private val accountsState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsTreasuryAccountEntity>>(emptyList())
+        private val customersState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsCustomerEntity>>(emptyList())
+        private val subsState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsSubscriptionEntity>>(emptyList())
+        private val invoicesState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsInvoiceEntity>>(emptyList())
+        private val pledgesState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsCollateralPledgeEntity>>(emptyList())
+        private val facilitiesState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsCapitalFacilityEntity>>(emptyList())
+        private val royaltiesState = kotlinx.coroutines.flow.MutableStateFlow<List<FinOsRoyaltyStatementEntity>>(emptyList())
+        private val txsState = kotlinx.coroutines.flow.MutableStateFlow<List<UniversalTransactionEntity>>(emptyList())
+
+        override fun observeEntities(): Flow<List<FinOsEntityAccountEntity>> = entitiesState
+        override suspend fun getEntitiesOnce(): List<FinOsEntityAccountEntity> = entitiesMap.values.sortedBy { it.entityId }
+        override suspend fun upsertEntities(entities: List<FinOsEntityAccountEntity>) {
+            entities.forEach { entitiesMap[it.entityId] = it }
+            entitiesState.value = entitiesMap.values.sortedBy { it.entityId }
+        }
+
+        override fun observeTreasuryAccounts(): Flow<List<FinOsTreasuryAccountEntity>> = accountsState
+        override suspend fun getTreasuryAccountsOnce(): List<FinOsTreasuryAccountEntity> = accountsMap.values.sortedBy { it.accountId }
+        override suspend fun getTreasuryAccountById(accountId: String): FinOsTreasuryAccountEntity? = accountsMap[accountId]
+        override suspend fun upsertTreasuryAccount(account: FinOsTreasuryAccountEntity) {
+            accountsMap[account.accountId] = account
+            accountsState.value = accountsMap.values.sortedBy { it.accountId }
+        }
+        override suspend fun upsertTreasuryAccounts(accounts: List<FinOsTreasuryAccountEntity>) {
+            accounts.forEach { accountsMap[it.accountId] = it }
+            accountsState.value = accountsMap.values.sortedBy { it.accountId }
+        }
+
+        override fun observeCustomers(): Flow<List<FinOsCustomerEntity>> = customersState
+        override suspend fun getCustomersOnce(): List<FinOsCustomerEntity> = customersMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getCustomerById(customerId: String): FinOsCustomerEntity? = customersMap[customerId]
+        override suspend fun upsertCustomer(customer: FinOsCustomerEntity) {
+            customersMap[customer.customerId] = customer
+            customersState.value = customersMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertCustomers(customers: List<FinOsCustomerEntity>) {
+            customers.forEach { customersMap[it.customerId] = it }
+            customersState.value = customersMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeSubscriptions(): Flow<List<FinOsSubscriptionEntity>> = subsState
+        override suspend fun getSubscriptionsOnce(): List<FinOsSubscriptionEntity> = subsMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getSubscriptionById(subscriptionId: String): FinOsSubscriptionEntity? = subsMap[subscriptionId]
+        override suspend fun upsertSubscription(sub: FinOsSubscriptionEntity) {
+            subsMap[sub.subscriptionId] = sub
+            subsState.value = subsMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertSubscriptions(subs: List<FinOsSubscriptionEntity>) {
+            subs.forEach { subsMap[it.subscriptionId] = it }
+            subsState.value = subsMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeInvoices(): Flow<List<FinOsInvoiceEntity>> = invoicesState
+        override suspend fun getInvoicesOnce(): List<FinOsInvoiceEntity> = invoicesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getInvoiceById(invoiceId: String): FinOsInvoiceEntity? = invoicesMap[invoiceId]
+        override suspend fun upsertInvoice(invoice: FinOsInvoiceEntity) {
+            invoicesMap[invoice.invoiceId] = invoice
+            invoicesState.value = invoicesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertInvoices(invoices: List<FinOsInvoiceEntity>) {
+            invoices.forEach { invoicesMap[it.invoiceId] = it }
+            invoicesState.value = invoicesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeCollateralPledges(): Flow<List<FinOsCollateralPledgeEntity>> = pledgesState
+        override suspend fun getCollateralPledgesOnce(): List<FinOsCollateralPledgeEntity> = pledgesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getCollateralPledgeById(pledgeId: String): FinOsCollateralPledgeEntity? = pledgesMap[pledgeId]
+        override suspend fun upsertCollateralPledge(pledge: FinOsCollateralPledgeEntity) {
+            pledgesMap[pledge.pledgeId] = pledge
+            pledgesState.value = pledgesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertCollateralPledges(pledges: List<FinOsCollateralPledgeEntity>) {
+            pledges.forEach { pledgesMap[it.pledgeId] = it }
+            pledgesState.value = pledgesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeCapitalFacilities(): Flow<List<FinOsCapitalFacilityEntity>> = facilitiesState
+        override suspend fun getCapitalFacilitiesOnce(): List<FinOsCapitalFacilityEntity> = facilitiesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getCapitalFacilityById(facilityId: String): FinOsCapitalFacilityEntity? = facilitiesMap[facilityId]
+        override suspend fun upsertCapitalFacility(facility: FinOsCapitalFacilityEntity) {
+            facilitiesMap[facility.facilityId] = facility
+            facilitiesState.value = facilitiesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertCapitalFacilities(facilities: List<FinOsCapitalFacilityEntity>) {
+            facilities.forEach { facilitiesMap[it.facilityId] = it }
+            facilitiesState.value = facilitiesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeRoyaltyStatements(): Flow<List<FinOsRoyaltyStatementEntity>> = royaltiesState
+        override suspend fun getRoyaltyStatementsOnce(): List<FinOsRoyaltyStatementEntity> = royaltiesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getRoyaltyStatementById(statementId: String): FinOsRoyaltyStatementEntity? = royaltiesMap[statementId]
+        override suspend fun upsertRoyaltyStatement(statement: FinOsRoyaltyStatementEntity) {
+            royaltiesMap[statement.statementId] = statement
+            royaltiesState.value = royaltiesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertRoyaltyStatements(statements: List<FinOsRoyaltyStatementEntity>) {
+            statements.forEach { royaltiesMap[it.statementId] = it }
+            royaltiesState.value = royaltiesMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+
+        override fun observeUniversalTransactions(): Flow<List<UniversalTransactionEntity>> = txsState
+        override suspend fun getUniversalTransactionsOnce(): List<UniversalTransactionEntity> = txsMap.values.sortedByDescending { it.updatedAtEpochMs }
+        override suspend fun getUniversalTransactionById(txId: String): UniversalTransactionEntity? = txsMap[txId]
+        override suspend fun getUniversalTransactionByIdempotencyKey(idempotencyKey: String): UniversalTransactionEntity? =
+            txsMap.values.firstOrNull { it.idempotencyKey == idempotencyKey }
+        override suspend fun upsertUniversalTransaction(tx: UniversalTransactionEntity) {
+            txsMap[tx.txId] = tx
+            txsState.value = txsMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+        override suspend fun upsertUniversalTransactions(txs: List<UniversalTransactionEntity>) {
+            txs.forEach { txsMap[it.txId] = it }
+            txsState.value = txsMap.values.sortedByDescending { it.updatedAtEpochMs }
+        }
+    }
+
+    val finOsCoordinator: AnikaFinOsCoordinator = AnikaFinOsCoordinator(
+        finOsDao = effectiveFinOsDao,
+        bizOpsDao = resolvedMuseBusinessOpsDao,
+        ledgerDao = ledgerDao,
+        securityEngine = museBusinessOpsEngine.securityEngine,
+        blockchainDao = blockchainDao,
+        mobilityDao = effectiveMobilityDao,
+        uccDao = effectiveUccProviderDao,
+        musicAssetDao = musicAssetDao,
+        aiDevPlatformDao = resolvedAiDevPlatformDao,
+        universalConnectDao = universalConnectDao,
+        externalRailExecutor = finOsExternalRailExecutorOverride,
+    )
+
+    val finOsEntitiesFlow: Flow<List<FinOsEntityAccountEntity>> = finOsCoordinator.bankingEngine.entitiesFlow
+    val finOsAccountsFlow: Flow<List<FinOsTreasuryAccountEntity>> = finOsCoordinator.bankingEngine.accountsFlow
+    val finOsCustomersFlow: Flow<List<FinOsCustomerEntity>> = finOsCoordinator.commerceEngine.customersFlow
+    val finOsSubscriptionsFlow: Flow<List<FinOsSubscriptionEntity>> = finOsCoordinator.commerceEngine.subscriptionsFlow
+    val finOsInvoicesFlow: Flow<List<FinOsInvoiceEntity>> = finOsCoordinator.commerceEngine.invoicesFlow
+    val finOsCollateralPledgesFlow: Flow<List<FinOsCollateralPledgeEntity>> = finOsCoordinator.collateralEngine.pledgesFlow
+    val finOsCapitalFacilitiesFlow: Flow<List<FinOsCapitalFacilityEntity>> = finOsCoordinator.capitalEngine.facilitiesFlow
+    val finOsRoyaltyStatementsFlow: Flow<List<FinOsRoyaltyStatementEntity>> = finOsCoordinator.garciaSoundsEngine.royaltyStatementsFlow
+    val finOsUniversalTransactionsFlow: Flow<List<UniversalTransactionEntity>> = finOsCoordinator.txEngine.transactionsFlow
+
+    suspend fun ensureFinOsSeeded() {
+        finOsCoordinator.ensureAllSeeded()
+    }
+
+    suspend fun createFinOsEntity(
+        legalName: String,
+        entityType: String,
+        jurisdictionCode: String,
+    ): Result<FinOsEntityAccountEntity> = finOsCoordinator.bankingEngine.createEntity(
+        legalName = legalName,
+        entityType = entityType,
+        jurisdictionCode = jurisdictionCode,
+    )
+
+    suspend fun executeFinOsTreasuryTransfer(
+        sourceAccountId: String,
+        destinationAccountId: String,
+        amountUsd: Double,
+        memo: String,
+        idempotencyKey: String = "TRF-${sourceAccountId}-${destinationAccountId}-${System.currentTimeMillis()}",
+        mfaVerified: Boolean = true,
+    ): Result<UniversalTransactionEntity> = finOsCoordinator.bankingEngine.executeTreasuryTransfer(
+        sourceAccountId = sourceAccountId,
+        destinationAccountId = destinationAccountId,
+        amountUsd = amountUsd,
+        memo = memo,
+        idempotencyKey = idempotencyKey,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun createFinOsCustomer(
+        displayName: String,
+        email: String,
+        entityId: String,
+    ): Result<FinOsCustomerEntity> = finOsCoordinator.commerceEngine.createCustomer(
+        displayName = displayName,
+        email = email,
+        entityId = entityId,
+    )
+
+    suspend fun createFinOsSubscription(
+        entityId: String,
+        customerId: String,
+        planName: String,
+        businessLine: String,
+        monthlyPriceUsd: Double,
+        perUnitUsageUsd: Double = 0.25,
+    ): Result<FinOsSubscriptionEntity> = finOsCoordinator.commerceEngine.createSubscription(
+        entityId = entityId,
+        customerId = customerId,
+        planName = planName,
+        businessLine = businessLine,
+        monthlyPriceUsd = monthlyPriceUsd,
+        perUnitUsageUsd = perUnitUsageUsd,
+    )
+
+    suspend fun recordFinOsUsageUnits(subscriptionId: String, unitsToAdd: Long): Result<FinOsSubscriptionEntity> =
+        finOsCoordinator.commerceEngine.recordUsageUnits(subscriptionId, unitsToAdd)
+
+    suspend fun issueAndSettleFinOsInvoice(
+        subscriptionId: String,
+        discountUsd: Double = 0.0,
+        recognizeImmediately: Boolean = true,
+    ): Result<FinOsInvoiceEntity> = finOsCoordinator.commerceEngine.issueAndSettleSubscriptionInvoice(
+        subscriptionId = subscriptionId,
+        discountUsd = discountUsd,
+        recognizeImmediately = recognizeImmediately,
+    )
+
+    suspend fun recognizeFinOsDeferredRevenue(invoiceId: String): Result<FinOsInvoiceEntity> =
+        finOsCoordinator.commerceEngine.recognizeDeferredRevenue(invoiceId)
+
+    suspend fun refundFinOsInvoice(invoiceId: String, refundAmountUsd: Double): Result<FinOsInvoiceEntity> =
+        finOsCoordinator.commerceEngine.refundInvoice(invoiceId, refundAmountUsd)
+
+    suspend fun executeFinOsPayment(
+        direction: String,
+        entityId: String,
+        counterparty: String,
+        amountUsd: Double,
+        railKind: FinOsRailKind,
+        accountId: String,
+        externalRefHint: String = "",
+        memo: String = "",
+        idempotencyKey: String = "PAY-$direction-${System.currentTimeMillis()}",
+        mfaVerified: Boolean = true,
+    ): Result<UniversalTransactionEntity> = finOsCoordinator.paymentEngine.executePayment(
+        direction = direction,
+        entityId = entityId,
+        counterparty = counterparty,
+        amountUsd = amountUsd,
+        railKind = railKind,
+        accountId = accountId,
+        externalRefHint = externalRefHint,
+        memo = memo,
+        idempotencyKey = idempotencyKey,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun reconcileFinOsTransaction(txId: String): Result<UniversalTransactionEntity> =
+        finOsCoordinator.txEngine.reconcileTransaction(txId)
+
+    suspend fun recoverFinOsTransaction(
+        txId: String,
+        newExternalReference: String = "",
+    ): Result<UniversalTransactionEntity> =
+        finOsCoordinator.txEngine.recoverFailedTransaction(txId, newExternalReference)
+
+    suspend fun tokenizeFinOsIpCollateral(
+        universalAssetId: String,
+        assetTitle: String,
+        entityId: String,
+        tokenStandard: String = "ERC-721",
+        valuationUsd: Double,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsCollateralPledgeEntity> = finOsCoordinator.tokenizationEngine.tokenizeIpAsCollateral(
+        universalAssetId = universalAssetId,
+        assetTitle = assetTitle,
+        entityId = entityId,
+        tokenStandard = tokenStandard,
+        valuationUsd = valuationUsd,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun pledgeAndLockFinOsCollateral(
+        pledgeId: String,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsCollateralPledgeEntity> = finOsCoordinator.collateralEngine.pledgeAndLockCollateral(
+        pledgeId = pledgeId,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun linkUccFilingToFinOsCollateral(
+        pledgeId: String,
+        uccFilingId: String,
+        uccFilingNumberOverride: String = "",
+    ): Result<FinOsCollateralPledgeEntity> = finOsCoordinator.collateralEngine.linkUccFilingToPledge(
+        pledgeId = pledgeId,
+        uccFilingId = uccFilingId,
+        uccFilingNumberOverride = uccFilingNumberOverride,
+    )
+
+    suspend fun releaseFinOsCollateral(
+        pledgeId: String,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsCollateralPledgeEntity> = finOsCoordinator.collateralEngine.releaseCollateral(
+        pledgeId = pledgeId,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun createFinOsCapitalAssessment(
+        borrowerName: String,
+        collateralPledgeId: String,
+        requestedPrincipalUsd: Double,
+        aprPercent: Double = 9.5,
+        maxLtvPercent: Int = 50,
+        fundingRail: FinOsRailKind = FinOsRailKind.INTERNAL_LEDGER,
+    ): Result<FinOsCapitalFacilityEntity> = finOsCoordinator.capitalEngine.createFinancingAssessment(
+        borrowerName = borrowerName,
+        collateralPledgeId = collateralPledgeId,
+        requestedPrincipalUsd = requestedPrincipalUsd,
+        aprPercent = aprPercent,
+        maxLtvPercent = maxLtvPercent,
+        fundingRail = fundingRail,
+    )
+
+    suspend fun approveFinOsCapitalFacility(
+        facilityId: String,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsCapitalFacilityEntity> = finOsCoordinator.capitalEngine.approveFacilityWithFounderGate(
+        facilityId = facilityId,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun disburseFinOsCapitalFacility(
+        facilityId: String,
+        amountUsd: Double,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsCapitalFacilityEntity> = finOsCoordinator.capitalEngine.disburseFacility(
+        facilityId = facilityId,
+        amountUsd = amountUsd,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun repayFinOsCapitalFacility(
+        facilityId: String,
+        amountUsd: Double,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsCapitalFacilityEntity> = finOsCoordinator.capitalEngine.recordRepayment(
+        facilityId = facilityId,
+        amountUsd = amountUsd,
+        mfaVerified = mfaVerified,
+    )
+
+    suspend fun createGarciaSoundsRoyaltyStatement(
+        assetTitle: String,
+        licenseeName: String,
+        meteredUsageCount: Long,
+        grossRevenueUsd: Double,
+        royaltyRatePercent: Double,
+    ): Result<FinOsRoyaltyStatementEntity> = finOsCoordinator.garciaSoundsEngine.createRoyaltyStatement(
+        assetTitle = assetTitle,
+        licenseeName = licenseeName,
+        meteredUsageCount = meteredUsageCount,
+        grossRevenueUsd = grossRevenueUsd,
+        royaltyRatePercent = royaltyRatePercent,
+    )
+
+    suspend fun payGarciaSoundsRoyaltyStatement(
+        statementId: String,
+        mfaVerified: Boolean = true,
+    ): Result<FinOsRoyaltyStatementEntity> = finOsCoordinator.garciaSoundsEngine.payRoyaltyStatement(
+        statementId = statementId,
+        mfaVerified = mfaVerified,
+    )
 }
+
 
 

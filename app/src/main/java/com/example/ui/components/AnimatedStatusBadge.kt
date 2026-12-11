@@ -144,11 +144,16 @@ fun AnimatedAssetStatusBadge(
                     modifier = Modifier.size(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Subtle expanding radar halo ring
+                    // Subtle expanding radar halo ring (transform-only to avoid per-frame layout invalidation)
                     Box(
                         modifier = Modifier
-                            .size(6.dp + (6.dp * radarProgress))
-                            .alpha((1f - radarProgress) * 0.55f)
+                            .size(12.dp)
+                            .graphicsLayer {
+                                val s = 0.5f + (0.5f * radarProgress)
+                                scaleX = s
+                                scaleY = s
+                                alpha = (1f - radarProgress) * 0.55f
+                            }
                             .clip(CircleShape)
                             .background(accentColor),
                     )

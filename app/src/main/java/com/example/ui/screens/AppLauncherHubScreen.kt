@@ -21,7 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.BusinessCenter
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Token
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -78,6 +81,14 @@ fun AppLauncherHubScreen(
     val brand = LocalAnikaBrandColors.current
 
     val builtInApps = listOf(
+        BuiltInAppItem(
+            id = "anika_fin_os",
+            title = "ANIKA FinOS 8.0",
+            subtitle = "Banking, Commerce, Capital, IP, UCC & GL",
+            icon = Icons.Filled.AccountBalance,
+            route = "anika_fin_os",
+            isHot = true,
+        ),
         BuiltInAppItem(
             id = "universal_connect",
             title = "ANIKA Nexus v5.0",
@@ -342,6 +353,30 @@ fun AppLauncherHubScreen(
             subtitle = "Tx Hashes, Gas Fees & Verified Receipts",
             icon = Icons.AutoMirrored.Filled.ReceiptLong,
             route = "live_mainnet_settlement_log",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "universal_ad_ops",
+            title = "Universal Ad Ops Center",
+            subtitle = "Campaigns, Gemini Creative & Meta API",
+            icon = Icons.Filled.Analytics,
+            route = "universal_advertising_ops",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "base_tokenization_contracts",
+            title = "Base Tokenization & Contracts",
+            subtitle = "ERC-721/1155 Deeds, 11-Gate Lab & Ops",
+            icon = Icons.Filled.Token,
+            route = "base_tokenization_contracts",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "fin_os",
+            title = "ANIKA FinOS Operating System",
+            subtitle = "Treasury, Commerce, Payments & Ledger",
+            icon = Icons.Filled.AccountBalance,
+            route = "anika_fin_os",
             isHot = true,
         ),
     )

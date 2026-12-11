@@ -51,11 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AgentPaymentRecordEntity
 import com.example.data.model.AgentTaskDelegationEntity
 import com.example.data.model.NexusAuditLedgerEntity
+import com.example.data.model.UccOperationType
 import com.example.data.model.UniversalConnectionEntity
 import com.example.nexus.UniversalConnectTab
 import com.example.nexus.UniversalConnectUiState
@@ -75,6 +77,30 @@ fun UniversalConnectScreen(
     onOpenNexusDashboard: () -> Unit,
     modifier: Modifier = Modifier,
     onRegisterBuilderCode: (agentId: String) -> Unit = {},
+    onTestUccProviderConnection: (String) -> Unit = {},
+    onToggleUccProviderEnvironment: (String, Boolean) -> Unit = { _, _ -> },
+    onPrepareAndValidateUccFiling: (
+        providerId: String,
+        universalAssetId: String,
+        debtorName: String,
+        debtorEntityType: String,
+        debtorJurisdictionCode: String,
+        debtorAddress: String,
+        securedPartyName: String,
+        securedPartyAddress: String,
+        collateralDescription: String,
+        collateralClass: String,
+        securityAgreementRef: String,
+        loanAccountId: String,
+        obligationAmountUsd: Double,
+        filingType: String,
+        amendmentType: String,
+        originalInitialFilingNumber: String,
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    onAuthorizeUccFilingFounder: (String) -> Unit = {},
+    onSubmitAuthorizedUccFiling: (String) -> Unit = {},
+    onReconcileUccFilingStatus: (String) -> Unit = {},
+    onExecuteUccProviderQuery: (String, UccOperationType, String, String) -> Unit = { _, _, _, _ -> },
 ) {
     val brandColors = LocalAnikaBrandColors.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -165,7 +191,7 @@ fun UniversalConnectScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag("universal_connect_lazy_list"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
@@ -240,6 +266,22 @@ fun UniversalConnectScreen(
                         items(state.connections) { conn ->
                             ConnectionCard(conn)
                         }
+                    }
+                    UniversalConnectTab.UCC_CONNECT -> {
+                        uccConnectSection(
+                            providers = state.uccProviders,
+                            filings = state.uccFilings,
+                            operationLogs = state.uccOperationLogs,
+                            universalAssets = state.universalAssets,
+                            lastQuerySummary = state.lastUccQuerySummary,
+                            onTestProviderConnection = onTestUccProviderConnection,
+                            onToggleProviderEnv = onToggleUccProviderEnvironment,
+                            onPrepareAndValidateFiling = onPrepareAndValidateUccFiling,
+                            onAuthorizeFilingFounder = onAuthorizeUccFilingFounder,
+                            onSubmitAuthorizedFiling = onSubmitAuthorizedUccFiling,
+                            onReconcileFiling = onReconcileUccFilingStatus,
+                            onExecuteQuery = onExecuteUccProviderQuery,
+                        )
                     }
                     UniversalConnectTab.DELEGATION -> {
                         item {

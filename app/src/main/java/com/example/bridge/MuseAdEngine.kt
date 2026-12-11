@@ -117,12 +117,48 @@ interface AdCampaignClient {
     ): Result<AdCampaignBlueprint>
 }
 
+data class MetaCampaignInsightsSnapshot(
+    val campaignId: String,
+    val impressions: Long,
+    val reach: Long,
+    val clicks: Long,
+    val spendUsd: Double,
+    val conversions: Long,
+    val attributedRevenueUsd: Double,
+    val isLiveProviderData: Boolean,
+    val fetchedAtUtc: String,
+    val providerNote: String,
+)
+
+data class MetaAccountAuthorizationStatus(
+    val adAccountId: String,
+    val isAuthorized: Boolean,
+    val accountName: String,
+    val currency: String,
+    val statusDetail: String,
+    val checkedAtUtc: String,
+)
+
 interface MetaAdsExecutorClient {
     suspend fun createPausedCampaign(
         adAccountId: String,
         accessToken: String,
         blueprint: AdCampaignBlueprint,
     ): Result<String>
+
+    suspend fun fetchCampaignInsights(
+        campaignId: String,
+        accessToken: String,
+    ): Result<MetaCampaignInsightsSnapshot> = Result.failure(
+        UnsupportedOperationException("Meta Insights retrieval requires an authorized token and HTTP client."),
+    )
+
+    suspend fun validateAdAccountToken(
+        adAccountId: String,
+        accessToken: String,
+    ): Result<MetaAccountAuthorizationStatus> = Result.failure(
+        UnsupportedOperationException("Meta token validation requires an authorized token and HTTP client."),
+    )
 }
 
 class HttpMetaAdsExecutorClient : MetaAdsExecutorClient {
@@ -180,6 +216,139 @@ class HttpMetaAdsExecutorClient : MetaAdsExecutorClient {
             throw e
         } catch (e: Exception) {
             Result.failure(IllegalStateException(e.localizedMessage ?: "Meta Marketing API request failed.", e))
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    override suspend fun fetchCampaignInsights(
+        campaignId: String,
+        accessToken: String,
+    ): Result<MetaCampaignInsightsSnapshot> = withContext(Dispatchers.IO) {
+        val cleanId = campaignId.trim()
+        val cleanToken = accessToken.trim()
+        if (cleanId.isBlank() || cleanToken.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Provide a remote Meta Campaign ID and ephemeral Access Token for live Insights."),
+            )
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            val endpoint = URL(
+                "https://graph.facebook.com/v21.0/${URLEncoder.encode(cleanId, "UTF-8")}/insights?fields=impressions,reach,clicks,spend,actions,action_values",
+            )
+            conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("Authorization", "Bearer $cleanToken")
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val errMsg = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Meta Insights API HTTP $code"
+                return@withContext Result.failure(IllegalStateException(errMsg))
+            }
+            val root = JSONObject(responseText)
+            val dataArr = root.optJSONArray("data")
+            val row = if (dataArr != null && dataArr.length() > 0) dataArr.optJSONObject(0) else null
+            val impressions = row?.optString("impressions")?.toLongOrNull() ?: 0L
+            val reach = row?.optString("reach")?.toLongOrNull() ?: 0L
+            val clicks = row?.optString("clicks")?.toLongOrNull() ?: 0L
+            val spendUsd = row?.optString("spend")?.toDoubleOrNull() ?: 0.0
+            var conversions = 0L
+            val actions = row?.optJSONArray("actions")
+            if (actions != null) {
+                for (i in 0 until actions.length()) {
+                    val item = actions.optJSONObject(i) ?: continue
+                    val type = item.optString("action_type")
+                    if (type.contains("conversion", ignoreCase = true) || type.contains("purchase", ignoreCase = true)) {
+                        conversions += item.optString("value").toLongOrNull() ?: 0L
+                    }
+                }
+            }
+            var revenueUsd = 0.0
+            val actionValues = row?.optJSONArray("action_values")
+            if (actionValues != null) {
+                for (i in 0 until actionValues.length()) {
+                    val item = actionValues.optJSONObject(i) ?: continue
+                    revenueUsd += item.optString("value").toDoubleOrNull() ?: 0.0
+                }
+            }
+            Result.success(
+                MetaCampaignInsightsSnapshot(
+                    campaignId = cleanId,
+                    impressions = impressions,
+                    reach = reach,
+                    clicks = clicks,
+                    spendUsd = spendUsd,
+                    conversions = conversions,
+                    attributedRevenueUsd = revenueUsd,
+                    isLiveProviderData = true,
+                    fetchedAtUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                    providerNote = if (row == null) "Meta Insights API returned empty data array for $cleanId" else "Live Meta Graph API v21.0 Insights",
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Meta Insights request failed.", e))
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    override suspend fun validateAdAccountToken(
+        adAccountId: String,
+        accessToken: String,
+    ): Result<MetaAccountAuthorizationStatus> = withContext(Dispatchers.IO) {
+        val rawAccount = adAccountId.trim()
+        val normalizedAccount = if (rawAccount.startsWith("act_")) rawAccount else "act_$rawAccount"
+        val cleanToken = accessToken.trim()
+        if (rawAccount.isBlank() || cleanToken.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Enter a Meta Ad Account ID (act_...) and ephemeral token to verify permissions."),
+            )
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            val endpoint = URL(
+                "https://graph.facebook.com/v21.0/${URLEncoder.encode(normalizedAccount, "UTF-8")}?fields=id,name,currency,account_status",
+            )
+            conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("Authorization", "Bearer $cleanToken")
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val errMsg = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Meta Account Verification HTTP $code"
+                return@withContext Result.failure(IllegalStateException(errMsg))
+            }
+            val json = JSONObject(responseText)
+            val statusCode = json.optInt("account_status", 1)
+            Result.success(
+                MetaAccountAuthorizationStatus(
+                    adAccountId = json.optString("id", normalizedAccount),
+                    isAuthorized = true,
+                    accountName = json.optString("name", normalizedAccount),
+                    currency = json.optString("currency", "USD"),
+                    statusDetail = "Verified via Graph API v21.0 (account_status=$statusCode)",
+                    checkedAtUtc = GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.localizedMessage ?: "Meta Account check failed.", e))
         } finally {
             conn?.disconnect()
         }

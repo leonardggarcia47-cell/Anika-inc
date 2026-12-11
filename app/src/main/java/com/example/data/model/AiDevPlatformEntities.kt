@@ -37,6 +37,8 @@ enum class AiDevCenterSection(val label: String, val shortBadge: String) {
     BUILD_DEPLOY_HISTORY("Build & Deploy History", "HISTORY"),
     SECURITY_AUDIT_CENTER("Security Audit Center", "SENTINEL"),
     LIVE_BASE_MONITOR("Live Base Monitor", "RPC 8453"),
+    SHARED_PROJECT_REGISTRY("Shared Project & IP Registry", "IP-LINK"),
+    NATIVE_ANALYTICS("Native Analytics & Accounting", "ANALYTICS"),
 }
 
 @Entity(tableName = "ai_dev_workspace_files")

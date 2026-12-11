@@ -70,6 +70,8 @@ fun AiDeveloperCenterScreen(
     onConnectWallet: () -> Unit,
     onCopyText: (String, String) -> Unit,
     onDismissMessages: () -> Unit,
+    onToggleOwnerMode: (Boolean) -> Unit = {},
+    onSyncSharedProjects: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -157,6 +159,44 @@ fun AiDeveloperCenterScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = state.isOwnerEditMode,
+                                    onClick = { onToggleOwnerMode(true) },
+                                    label = { Text("Owner-Side Studio") },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("ai_dev_mode_owner"),
+                                )
+                                FilterChip(
+                                    selected = !state.isOwnerEditMode,
+                                    onClick = { onToggleOwnerMode(false) },
+                                    label = { Text("Public Showcase") },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("ai_dev_mode_public"),
+                                )
+                            }
+                            if (!state.isOwnerEditMode) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = brand.violetContainer,
+                                    border = BorderStroke(1.dp, brand.violet),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_dev_public_showcase_banner"),
+                                ) {
+                                    Text(
+                                        text = "Public Showcase Mode: projects & previews are visible while code generation, builds, and deploy controls remain owner-side.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
@@ -243,6 +283,13 @@ fun AiDeveloperCenterScreen(
                             AiDevCenterSection.LIVE_BASE_MONITOR -> LiveBaseMonitorModule(
                                 state = state,
                                 onRefreshMonitor = onRefreshBaseMonitor,
+                            )
+                            AiDevCenterSection.SHARED_PROJECT_REGISTRY -> SharedProjectRegistryModule(
+                                state = state,
+                                onSyncProjectsToIpLiquidator = onSyncSharedProjects,
+                            )
+                            AiDevCenterSection.NATIVE_ANALYTICS -> NativeAnalyticsModule(
+                                state = state,
                             )
                         }
                     }

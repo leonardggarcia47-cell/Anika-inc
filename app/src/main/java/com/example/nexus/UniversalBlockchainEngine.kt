@@ -245,20 +245,61 @@ class UniversalBlockchainEngine(
         contractAddr: String,
         chainId: Long,
     ) {
+        tokenizeAssetDetailed(
+            category = category,
+            name = name,
+            valuation = valuation,
+            standard = standard,
+            contractAddr = contractAddr,
+            chainId = chainId,
+            docRef = "IPFS://QmVerifiedAnikaTokenizedAssetRecord",
+            ownerController = "Anika Inc Enterprise Vault",
+            status = "MINTED",
+        )
+    }
+
+    suspend fun tokenizeAssetDetailed(
+        category: String,
+        name: String,
+        valuation: Double,
+        standard: String,
+        contractAddr: String,
+        chainId: Long,
+        docRef: String,
+        ownerController: String,
+        status: String = "MINTED",
+    ): TokenizedAssetEntity {
         val ast = TokenizedAssetEntity(
             id = "ast-${System.currentTimeMillis()}",
             assetCategory = category,
             assetName = name,
-            ownerController = "Anika Inc Enterprise Vault",
+            ownerController = ownerController,
             valuationUsd = valuation,
             tokenStandard = standard,
             contractAddress = contractAddr,
             chainId = chainId,
-            status = "MINTED",
-            documentationRef = "IPFS://QmVerifiedAnikaTokenizedAssetRecord",
+            status = status,
+            documentationRef = docRef,
             updatedAtEpochMs = System.currentTimeMillis(),
         )
         dao.upsertTokenizedAsset(ast)
+        return ast
+    }
+
+    suspend fun updateContractStatus(
+        address: String,
+        isVerified: Boolean,
+        abiSummary: String,
+    ) {
+        val existing = dao.getSmartContractsOnce().firstOrNull { it.address.equals(address, ignoreCase = true) }
+        if (existing != null) {
+            dao.upsertSmartContract(
+                existing.copy(
+                    isVerified = isVerified,
+                    abiSummary = abiSummary.ifBlank { existing.abiSummary },
+                ),
+            )
+        }
     }
 
     suspend fun executeCrossChainTransfer(

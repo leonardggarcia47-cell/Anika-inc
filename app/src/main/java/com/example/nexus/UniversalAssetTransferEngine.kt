@@ -1,5 +1,6 @@
 package com.example.nexus
 
+import com.example.data.local.AiDevPlatformDao
 import com.example.data.local.BlockchainDao
 import com.example.data.local.MasterIpCatalogDao
 import com.example.data.local.MovieStudioDao
@@ -54,6 +55,7 @@ class UniversalAssetTransferEngine(
     private val nftAgentDao: NftAgentDao? = null,
     private val recipeDeedDao: RecipeDeedDao? = null,
     private val movieStudioDao: MovieStudioDao? = null,
+    private val aiDevPlatformDao: AiDevPlatformDao? = null,
 ) {
     private val syncMutex = Mutex()
 
@@ -334,6 +336,56 @@ class UniversalAssetTransferEngine(
                     updatedAtUtc = nowUtc,
                     updatedAtEpochMs = nowMs,
                 )
+            }
+        }
+
+        // 7b. Native Dev Studio Projects -> IP-LIQUIDATOR / UAM Shared Registry
+        if (aiDevPlatformDao != null) {
+            val devFiles = aiDevPlatformDao.getWorkspaceFilesOnce()
+            val devCommits = aiDevPlatformDao.getRepoHistoryOnce()
+            val devBuilds = aiDevPlatformDao.getBuildReportsOnce()
+            val devContracts = aiDevPlatformDao.getSmartContractsOnce()
+            val verifiedNow = verifiedAssetDao.getAllVerifiedAssetsOnce()
+            val sharedProjects = SharedProjectAssetRegistry.buildSharedProjectRecords(
+                workspaceFiles = devFiles,
+                repoHistory = devCommits,
+                buildReports = devBuilds,
+                smartContracts = devContracts,
+                verifiedAssets = verifiedNow,
+                universalAssets = existing,
+            )
+            sharedProjects.forEach { proj ->
+                val uId = "UAM-${proj.projectId}"
+                if (uId !in existingIds) {
+                    newAssets += UniversalAssetRecordEntity(
+                        universalAssetId = uId,
+                        assetName = proj.projectTitle,
+                        assetType = AssetClassificationType.SOFTWARE_CODE.name,
+                        owner = proj.owner,
+                        creator = proj.creatorAgent,
+                        originApplication = "ANIKA_DEV_STUDIO",
+                        originalSource = "Dev Studio Project (${proj.moduleCategory}) • ${proj.sourceFilePaths.size} files",
+                        storageLocation = "AiDevPlatformDao / IP-LIQUIDATOR Shared Registry",
+                        fileOrContractRef = proj.sourceFilePaths.joinToString(", ").take(120),
+                        version = proj.versionTag,
+                        ownershipEvidence = "Commit ${proj.latestCommitHash} (${proj.commitCount} commits) • Builds ${proj.buildPassCount}/${proj.buildTotalCount}",
+                        ownerDeclaredValuationUsd = proj.declaredValuationUsd,
+                        otherValuationRecords = "Dev Studio Valuation: \$${proj.declaredValuationUsd} • Status: ${proj.lastBuildStatus}",
+                        transferabilityClassification = AssetTransferabilityClass.UNIVERSALLY_TRANSFERABLE.name,
+                        currentCustodyLocation = "Dev Studio <-> IP-LIQUIDATOR",
+                        currentTransferStatus = AssetAvailabilityStatus.AVAILABLE.name,
+                        relatedAgreementsCsv = "ANIKA-DEV-IP-DEED",
+                        marketplaceListingStatus = "NOT_LISTED",
+                        marketplacePriceUsd = proj.declaredValuationUsd,
+                        contentDigestSha256 = sha256Hex("${proj.projectId}|${proj.latestCommitHash}|${proj.versionTag}"),
+                        transactionHistoryJson = """[{"action":"DEV_STUDIO_SYNCED","commits":${proj.commitCount},"date":"$nowUtc"}]""",
+                        auditHistoryJson = """[{"event":"SHARED_PROJECT_INVENTORIED","buildsPassed":${proj.buildPassCount},"utc":"$nowUtc"}]""",
+                        isAutoRegistered = true,
+                        isVaultLocked = false,
+                        updatedAtUtc = nowUtc,
+                        updatedAtEpochMs = nowMs,
+                    )
+                }
             }
         }
 

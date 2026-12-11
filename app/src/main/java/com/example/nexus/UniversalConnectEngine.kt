@@ -9,9 +9,15 @@ import com.example.data.model.UniversalConnectionEntity
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
+import com.example.data.model.UccFilingRecordEntity
+import com.example.data.model.UccProviderOperationLogEntity
+import com.example.data.model.UccProviderRecordEntity
+import com.example.data.model.UniversalAssetRecordEntity
+
 enum class UniversalConnectTab(val title: String) {
     REGISTRY("Agent Registry"),
     CONNECTIONS("Connections & MCP"),
+    UCC_CONNECT("UCC Connect"),
     DELEGATION("A2A Delegation"),
     PAYMENTS("x402 & Coinbase Pay"),
     AUDIT("Audit Ledger"),
@@ -24,6 +30,11 @@ data class UniversalConnectUiState(
     val taskDelegations: List<AgentTaskDelegationEntity> = emptyList(),
     val paymentRecords: List<AgentPaymentRecordEntity> = emptyList(),
     val auditLedger: List<NexusAuditLedgerEntity> = emptyList(),
+    val uccProviders: List<UccProviderRecordEntity> = emptyList(),
+    val uccFilings: List<UccFilingRecordEntity> = emptyList(),
+    val uccOperationLogs: List<UccProviderOperationLogEntity> = emptyList(),
+    val universalAssets: List<UniversalAssetRecordEntity> = emptyList(),
+    val lastUccQuerySummary: String? = null,
     val isExecutingWorkflow: Boolean = false,
     val lastBannerMessage: String? = null,
     val lastErrorMessage: String? = null,

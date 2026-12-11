@@ -350,6 +350,7 @@ fun LazyListScope.bizFormationLegalGovSection(
     onToggleUccMaturityMonitor: (Boolean) -> Unit = {},
     onScanUccMaturitiesNow: () -> Unit = {},
     onUccCalendarSynced: (String?, String) -> Unit = { _, _ -> },
+    onOpenUccConnect: () -> Unit = {},
 ) {
     item(key = "formation_new_filing") {
         var filingType by remember { mutableStateOf("Annual Report & Good Standing Prep") }
@@ -410,6 +411,28 @@ fun LazyListScope.bizFormationLegalGovSection(
                             modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("biz_confirm_filing_${filing.filingId}"),
                         ) { Text("Confirm Agency Docket") }
                     }
+                }
+            }
+        }
+    }
+
+    item(key = "open_ucc_connect_bridge_card") {
+        Card(
+            modifier = Modifier.fillMaxWidth().testTag("biz_open_ucc_connect_card"),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("META MUSE 6.2 · UCC PROVIDER INTEGRATION HUB", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Connect UCC-1/UCC-3 collateral filings & debtor searches to WA DOL XML, GA GSCCCA Web Service, NY DOS 2025 XML, and Commercial Providers via UCC Connect.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onOpenUccConnect,
+                    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("biz_open_ucc_connect_btn"),
+                ) {
+                    Text("Open UCC Connect Provider Hub")
                 }
             }
         }

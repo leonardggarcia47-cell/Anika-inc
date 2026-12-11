@@ -105,6 +105,7 @@ import com.example.data.model.AssetAvailabilityStatus
 import com.example.data.model.AssetTransferCategory
 import com.example.data.model.AssetTransferabilityClass
 import com.example.data.model.IpLegalTransferType
+import com.example.data.model.UccOperationType
 import com.example.wallet.ContractTemplateType
 import com.example.bridge.ConnectionCheckItem
 import com.example.bridge.DeviceHardwareTelemetry
@@ -181,6 +182,12 @@ import com.example.data.model.MusicAssetEntity
 import com.example.data.model.MusePartnershipPacket
 import com.example.data.model.SocialFollowerDashboardState
 import com.example.data.model.SocialPostingQueueItem
+import com.example.data.model.FinOsDomainTab
+import com.example.data.model.FinOsRailKind
+import com.example.finos.AnikaFinOsUiState
+import com.example.finos.FinOsCredentialProvider
+import com.example.nexus.BaseTokenizationTab
+import com.example.nexus.BaseTokenizationUiState
 import org.json.JSONObject
 import com.example.data.repository.AnikaRepository
 import com.example.data.repository.CloudSyncRepository
@@ -616,6 +623,16 @@ class AnikaViewModel(
     val museBusinessOpsState: StateFlow<MuseBusinessOpsUiState> = _museBusinessOpsMeta.asStateFlow()
     private val _universalAssetCenterMeta = MutableStateFlow(UniversalAssetCenterUiState())
     val universalAssetCenterState: StateFlow<UniversalAssetCenterUiState> = _universalAssetCenterMeta.asStateFlow()
+    private val _finOsMeta = MutableStateFlow(
+        AnikaFinOsUiState(
+            externalBankConfigured = FinOsCredentialProvider.resolveBankRail().isConfigured,
+            externalPaymentConfigured = FinOsCredentialProvider.resolvePaymentProcessor().isConfigured,
+            externalCapitalConfigured = FinOsCredentialProvider.resolveCapitalFundingRail().isConfigured,
+        ),
+    )
+    val finOsState: StateFlow<AnikaFinOsUiState> = _finOsMeta.asStateFlow()
+    private val _baseTokenizationMeta = MutableStateFlow(BaseTokenizationUiState())
+    val baseTokenizationState: StateFlow<BaseTokenizationUiState> = _baseTokenizationMeta.asStateFlow()
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -1578,6 +1595,7 @@ class AnikaViewModel(
             )
             repository.ensureAcademySeeded()
             repository.ensureUniversalConnectSeeded()
+            repository.ensureUccConnectSeeded()
             repository.ensureMovieStudioSeeded()
             repository.ensureBlockchainSeeded()
             repository.ensureSecuritySeeded()
@@ -1667,6 +1685,7 @@ class AnikaViewModel(
             repository.universalAssetsFlow.collect { list ->
                 val kpis = repository.computeUniversalAssetKpis()
                 _universalAssetCenterMeta.update { it.copy(assets = list, kpiSummary = kpis) }
+                _universalConnectMeta.update { it.copy(universalAssets = list) }
             }
         }
         viewModelScope.launch {
@@ -2085,6 +2104,41 @@ class AnikaViewModel(
             }
         }
         viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                _aiDevCenterMeta,
+                repository.verifiedAssetsFlow,
+                repository.universalAssetsFlow,
+                _socialDashboardState,
+            ) { meta, verifiedAssets, universalAssets, social ->
+                val sharedProjects = com.example.nexus.SharedProjectAssetRegistry.buildSharedProjectRecords(
+                    workspaceFiles = meta.workspaceFiles,
+                    repoHistory = meta.repoHistory,
+                    buildReports = meta.buildReports,
+                    smartContracts = meta.smartContracts,
+                    verifiedAssets = verifiedAssets,
+                    universalAssets = universalAssets,
+                )
+                val nextMetaWithProjects = meta.copy(sharedProjectAssets = sharedProjects)
+                val analytics = com.example.nexus.SharedProjectAssetRegistry.computeNativeAnalytics(
+                    socialState = social,
+                    aiDevState = nextMetaWithProjects,
+                    verifiedAssets = verifiedAssets,
+                )
+                sharedProjects to analytics
+            }.collect { (sharedProjects, analytics) ->
+                _aiDevCenterMeta.update { cur ->
+                    if (cur.sharedProjectAssets == sharedProjects && cur.nativeAnalytics == analytics) {
+                        cur
+                    } else {
+                        cur.copy(
+                            sharedProjectAssets = sharedProjects,
+                            nativeAnalytics = analytics,
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
             repository.securityVulnerabilitiesFlow.collect { list ->
                 _securityMeta.update { it.copy(vulnerabilities = list) }
             }
@@ -2140,6 +2194,21 @@ class AnikaViewModel(
             }
         }
         viewModelScope.launch {
+            repository.uccProvidersFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(uccProviders = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.uccFilingsFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(uccFilings = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.uccOperationLogsFlow.collect { list ->
+                _universalConnectMeta.update { it.copy(uccOperationLogs = list) }
+            }
+        }
+        viewModelScope.launch {
             repository.academyLessonsFlow.collect { list ->
                 _academyMeta.update { it.copy(lessons = list) }
             }
@@ -2182,6 +2251,170 @@ class AnikaViewModel(
         viewModelScope.launch {
             repository.agentAuditFlow.collect { list ->
                 _autonomousMeta.update { it.copy(auditRecords = list) }
+            }
+        }
+        viewModelScope.launch {
+            runCatching { repository.ensureFinOsSeeded() }
+        }
+        viewModelScope.launch {
+            repository.finOsEntitiesFlow.collect { list ->
+                _finOsMeta.update { it.copy(entities = list, registeredFinOsToolsCount = 8) }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsAccountsFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(treasuryAccounts = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = list,
+                            subscriptions = next.subscriptions,
+                            invoices = next.invoices,
+                            pledges = next.collateralPledges,
+                            facilities = next.capitalFacilities,
+                            royalties = next.royaltyStatements,
+                            glEntries = next.accountingEntries,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsCustomersFlow.collect { list ->
+                _finOsMeta.update { it.copy(customers = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsSubscriptionsFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(subscriptions = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = next.treasuryAccounts,
+                            subscriptions = list,
+                            invoices = next.invoices,
+                            pledges = next.collateralPledges,
+                            facilities = next.capitalFacilities,
+                            royalties = next.royaltyStatements,
+                            glEntries = next.accountingEntries,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsInvoicesFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(invoices = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = next.treasuryAccounts,
+                            subscriptions = next.subscriptions,
+                            invoices = list,
+                            pledges = next.collateralPledges,
+                            facilities = next.capitalFacilities,
+                            royalties = next.royaltyStatements,
+                            glEntries = next.accountingEntries,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsCollateralPledgesFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(collateralPledges = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = next.treasuryAccounts,
+                            subscriptions = next.subscriptions,
+                            invoices = next.invoices,
+                            pledges = list,
+                            facilities = next.capitalFacilities,
+                            royalties = next.royaltyStatements,
+                            glEntries = next.accountingEntries,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsCapitalFacilitiesFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(capitalFacilities = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = next.treasuryAccounts,
+                            subscriptions = next.subscriptions,
+                            invoices = next.invoices,
+                            pledges = next.collateralPledges,
+                            facilities = list,
+                            royalties = next.royaltyStatements,
+                            glEntries = next.accountingEntries,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsRoyaltyStatementsFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(royaltyStatements = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = next.treasuryAccounts,
+                            subscriptions = next.subscriptions,
+                            invoices = next.invoices,
+                            pledges = next.collateralPledges,
+                            facilities = next.capitalFacilities,
+                            royalties = list,
+                            glEntries = next.accountingEntries,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.finOsUniversalTransactionsFlow.collect { list ->
+                _finOsMeta.update { it.copy(universalTransactions = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.bizAccountingEntriesFlow.collect { list ->
+                _finOsMeta.update { state ->
+                    val next = state.copy(accountingEntries = list)
+                    next.copy(
+                        statements = repository.finOsCoordinator.buildFinancialStatements(
+                            accounts = next.treasuryAccounts,
+                            subscriptions = next.subscriptions,
+                            invoices = next.invoices,
+                            pledges = next.collateralPledges,
+                            facilities = next.capitalFacilities,
+                            royalties = next.royaltyStatements,
+                            glEntries = list,
+                        ),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.uccFilingsFlow.collect { list ->
+                _finOsMeta.update { it.copy(uccFilings = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.tokenizedAssetsFlow.collect { list ->
+                _baseTokenizationMeta.update { it.copy(tokenizedAssets = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.smartContractsFlow.collect { list ->
+                _baseTokenizationMeta.update { it.copy(smartContracts = list) }
+            }
+        }
+        viewModelScope.launch {
+            repository.aiDevSmartContractsFlow.collect { list ->
+                _baseTokenizationMeta.update { it.copy(contractArtifacts = list) }
             }
         }
         viewModelScope.launch {
@@ -5218,6 +5451,100 @@ class AnikaViewModel(
             )
         }
         notifyMessage("Recorded ad spend & revenue attribution metrics")
+    }
+
+    fun validateMetaAdAccountToken(
+        adAccountId: String = _socialDashboardState.value.adAccountIdInput,
+        runtimeAdsToken: String,
+    ) {
+        val cleanAccount = adAccountId.trim()
+        val cleanToken = runtimeAdsToken.trim()
+        if (cleanAccount.isBlank() || cleanToken.isBlank()) {
+            notifyMessage("Provide Meta Ad Account ID and runtime Ads Token to verify permissions")
+            return
+        }
+        _socialDashboardState.update { it.copy(adAccountIdInput = cleanAccount, isFetchingAdInsights = true) }
+        viewModelScope.launch {
+            metaAdsExecutorClient.validateAdAccountToken(cleanAccount, cleanToken).fold(
+                onSuccess = { authStatus ->
+                    _socialDashboardState.update {
+                        it.copy(
+                            isFetchingAdInsights = false,
+                            adAccountAuthorization = authStatus,
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "META_ACCOUNT_VERIFIED",
+                                actor = "Meta Graph API v21.0",
+                                detail = "Verified ${authStatus.adAccountId} (${authStatus.accountName}, ${authStatus.currency}).",
+                            ),
+                        )
+                    }
+                    notifyMessage("Verified Meta Ad Account ${authStatus.adAccountId}")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Meta Ad Account authorization check failed."
+                    _socialDashboardState.update {
+                        it.copy(
+                            isFetchingAdInsights = false,
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "META_AUTH_CHECK_FAILED",
+                                actor = "Meta Graph API",
+                                detail = msg,
+                            ),
+                        )
+                    }
+                    notifyMessage(msg)
+                },
+            )
+        }
+    }
+
+    fun fetchMetaCampaignInsights(
+        campaignId: String,
+        runtimeAdsToken: String,
+    ) {
+        val cleanId = campaignId.trim()
+        val cleanToken = runtimeAdsToken.trim()
+        if (cleanId.isBlank() || cleanToken.isBlank()) {
+            notifyMessage("Provide a Meta Campaign ID and ephemeral Ads Token to retrieve live Insights")
+            return
+        }
+        _socialDashboardState.update { it.copy(isFetchingAdInsights = true) }
+        viewModelScope.launch {
+            metaAdsExecutorClient.fetchCampaignInsights(cleanId, cleanToken).fold(
+                onSuccess = { snapshot ->
+                    _socialDashboardState.update {
+                        it.copy(
+                            isFetchingAdInsights = false,
+                            adInsightsSnapshot = snapshot,
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "META_INSIGHTS_FETCHED",
+                                actor = "Meta Insights API",
+                                detail = "Fetched live insights for $cleanId: ${snapshot.impressions} impr, ${snapshot.clicks} clicks, \$${snapshot.spendUsd} spend.",
+                            ),
+                        )
+                    }
+                    notifyMessage("Retrieved live Meta Insights for $cleanId")
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Meta Insights retrieval failed."
+                    _socialDashboardState.update {
+                        it.copy(
+                            isFetchingAdInsights = false,
+                            adAuditLog = appendAdAudit(
+                                it.adAuditLog,
+                                action = "META_INSIGHTS_FAILED",
+                                actor = "Meta Insights API",
+                                detail = msg,
+                            ),
+                        )
+                    }
+                    notifyMessage(msg)
+                },
+            )
+        }
     }
 
     fun injectAdToQueue(blueprint: AdCampaignBlueprint) {
@@ -9126,6 +9453,170 @@ class AnikaViewModel(
         _universalConnectMeta.update { it.copy(lastBannerMessage = null, lastErrorMessage = null) }
     }
 
+    fun testUccProviderConnection(providerId: String) {
+        viewModelScope.launch {
+            repository.testUccProviderConnection(providerId).fold(
+                onSuccess = { res ->
+                    if (res.success) {
+                        _universalConnectMeta.update {
+                            it.copy(lastBannerMessage = "${res.providerId} connection test PASSED (${res.filingStatusLabel})")
+                        }
+                    } else {
+                        _universalConnectMeta.update {
+                            it.copy(lastErrorMessage = "${res.providerId}: ${res.error?.message ?: "Connection failed"}")
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage ?: "UCC connection test failed") }
+                },
+            )
+        }
+    }
+
+    fun toggleUccProviderEnvironment(providerId: String, useSandbox: Boolean) {
+        viewModelScope.launch {
+            repository.toggleUccProviderEnvironment(providerId, useSandbox).fold(
+                onSuccess = { prov ->
+                    _universalConnectMeta.update {
+                        it.copy(lastBannerMessage = "${prov.providerId} switched to ${prov.activeEnvironment} (${prov.connectionStatus})")
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun prepareAndValidateUccFiling(
+        providerId: String,
+        universalAssetId: String,
+        debtorName: String,
+        debtorEntityType: String,
+        debtorJurisdictionCode: String,
+        debtorAddress: String,
+        securedPartyName: String,
+        securedPartyAddress: String,
+        collateralDescription: String,
+        collateralClass: String,
+        securityAgreementRef: String,
+        loanAccountId: String,
+        obligationAmountUsd: Double,
+        filingType: String,
+        amendmentType: String,
+        originalInitialFilingNumber: String,
+    ) {
+        viewModelScope.launch {
+            repository.prepareAndValidateUccFiling(
+                providerId = providerId,
+                universalAssetId = universalAssetId,
+                debtorName = debtorName,
+                debtorEntityType = debtorEntityType,
+                debtorJurisdictionCode = debtorJurisdictionCode,
+                debtorAddress = debtorAddress,
+                securedPartyName = securedPartyName,
+                securedPartyAddress = securedPartyAddress,
+                collateralDescription = collateralDescription,
+                collateralClass = collateralClass,
+                securityAgreementRef = securityAgreementRef,
+                loanAccountId = loanAccountId,
+                obligationAmountUsd = obligationAmountUsd,
+                filingType = filingType,
+                amendmentType = amendmentType,
+                originalInitialFilingNumber = originalInitialFilingNumber,
+            ).fold(
+                onSuccess = { filing ->
+                    _universalConnectMeta.update {
+                        it.copy(lastBannerMessage = "Prepared ${filing.filingType} ${filing.filingId} [${filing.filingAcceptanceStatus}]")
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun authorizeUccFilingWithFounderGate(filingId: String) {
+        viewModelScope.launch {
+            repository.authorizeUccFilingWithFounderGate(filingId).fold(
+                onSuccess = { filing ->
+                    _universalConnectMeta.update {
+                        it.copy(lastBannerMessage = "Founder MFA Gate Approved: ${filing.filingId} (${filing.approvalGateId})")
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun submitAuthorizedUccFiling(filingId: String) {
+        viewModelScope.launch {
+            repository.submitAuthorizedUccFiling(filingId).fold(
+                onSuccess = { filing ->
+                    _universalConnectMeta.update {
+                        it.copy(lastBannerMessage = "${filing.filingType} submitted: Filing #${filing.filingNumber} (${filing.perfectionStatus})")
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage ?: "UCC submission blocked or failed") }
+                },
+            )
+        }
+    }
+
+    fun reconcileUccFilingStatus(filingId: String) {
+        viewModelScope.launch {
+            repository.reconcileUccFilingStatus(filingId).fold(
+                onSuccess = { filing ->
+                    _universalConnectMeta.update {
+                        it.copy(lastBannerMessage = "Reconciled ${filing.filingId}: ${filing.filingAcceptanceStatus}")
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
+    fun executeUccProviderQuery(
+        providerId: String,
+        operationType: UccOperationType,
+        debtorName: String = "",
+        filingNumber: String = "",
+    ) {
+        viewModelScope.launch {
+            repository.executeUccProviderQuery(
+                providerId = providerId,
+                operationType = operationType,
+                debtorName = debtorName,
+                filingNumber = filingNumber,
+            ).fold(
+                onSuccess = { res ->
+                    val summary = if (res.success) {
+                        "${res.providerId} ${operationType.name}: ${res.searchSummaryText.ifBlank { res.acknowledgmentText }.ifBlank { res.filingStatusLabel }}"
+                    } else {
+                        "${res.providerId} ${operationType.name} FAILED (${res.error?.code}): ${res.error?.message}"
+                    }
+                    _universalConnectMeta.update {
+                        it.copy(
+                            lastUccQuerySummary = summary,
+                            lastBannerMessage = if (res.success) summary else null,
+                            lastErrorMessage = if (!res.success) summary else null,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _universalConnectMeta.update { it.copy(lastErrorMessage = err.localizedMessage) }
+                },
+            )
+        }
+    }
+
         fun selectMovieStudioTab(tab: MovieStudioTab) {
         _movieStudioMeta.update { it.copy(activeTab = tab) }
     }
@@ -11368,6 +11859,12 @@ class AnikaViewModel(
         specification: String,
         agentName: String = "GEMINI",
     ) {
+        if (!_aiDevCenterMeta.value.isOwnerEditMode) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Owner-Side Editing Locked: switch to Owner-Side Studio to generate or modify code.")
+            }
+            return
+        }
         viewModelScope.launch {
             _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
             repository.generateAiDevCode(kind, specification, agentName).fold(
@@ -11395,6 +11892,12 @@ class AnikaViewModel(
         useAi: Boolean,
         creatorAgent: String = "ANIKA ARCHITECT",
     ) {
+        if (!_aiDevCenterMeta.value.isOwnerEditMode) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Owner-Side Editing Locked: switch to Owner-Side Studio to register new developer tools.")
+            }
+            return
+        }
         viewModelScope.launch {
             _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
             repository.buildAndRegisterCustomDevTool(objective, useAi, creatorAgent).fold(
@@ -11762,6 +12265,40 @@ class AnikaViewModel(
 
     fun clearAiDevCenterMessages() {
         _aiDevCenterMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun toggleAiDevOwnerMode(isOwner: Boolean) {
+        _aiDevCenterMeta.update {
+            it.copy(
+                isOwnerEditMode = isOwner,
+                errorMessage = null,
+                bannerMessage = if (isOwner) {
+                    "Owner-Side Dev Studio unlocked (Leonard Garcia custodian controls active)."
+                } else {
+                    "Switched to Public Showcase mode (previews visible; dev controls remain owner-side)."
+                },
+            )
+        }
+    }
+
+    fun syncDevProjectsWithIpLiquidator() {
+        if (!_aiDevCenterMeta.value.isOwnerEditMode) {
+            _aiDevCenterMeta.update {
+                it.copy(errorMessage = "Owner-Side Editing Locked: switch to Owner-Side Studio to sync projects into IP-LIQUIDATOR.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _aiDevCenterMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            val synced = repository.syncDevProjectsWithIpLiquidator()
+            _aiDevCenterMeta.update {
+                it.copy(
+                    isBusy = false,
+                    sharedProjectAssets = synced,
+                    bannerMessage = "Synced ${synced.size} Dev Studio project(s) with IP-LIQUIDATOR ownership & valuation registry.",
+                )
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -12768,6 +13305,400 @@ class AnikaViewModel(
 
     fun dismissUniversalAssetBanner() {
         _universalAssetCenterMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    // ======================================================================
+    // ANIKA FINOS 8.0 UNIFIED COMMAND ACTIONS
+    // ======================================================================
+
+    fun selectFinOsTab(tab: FinOsDomainTab) {
+        _finOsMeta.update { it.copy(activeTab = tab, errorMessage = null) }
+    }
+
+    fun dismissFinOsBanner() {
+        _finOsMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun initializeFinOs() {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            runCatching { repository.ensureFinOsSeeded() }
+                .onSuccess { _finOsMeta.update { it.copy(isLoading = false) } }
+                .onFailure { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } }
+        }
+    }
+
+    fun createFinOsEntity(legalName: String, entityType: String, jurisdictionCode: String) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.createFinOsEntity(legalName, entityType, jurisdictionCode).fold(
+                onSuccess = { ent ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Created entity ${ent.legalName} (${ent.entityId})") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun executeFinOsTreasuryTransfer(sourceAccountId: String, destinationAccountId: String, amountUsd: Double, memo: String) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.executeFinOsTreasuryTransfer(sourceAccountId, destinationAccountId, amountUsd, memo).fold(
+                onSuccess = { tx ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Transfer ${tx.settlementStatus}: ${tx.txId} (${tx.executionReference})") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun createFinOsCustomer(displayName: String, email: String, entityId: String) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.createFinOsCustomer(displayName, email, entityId).fold(
+                onSuccess = { c ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Created customer ${c.displayName}") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun recordFinOsUsageAndSettleInvoice(subscriptionId: String, units: Long, recognizeImmediately: Boolean = true) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            if (units > 0L) {
+                repository.recordFinOsUsageUnits(subscriptionId, units)
+            }
+            repository.issueAndSettleFinOsInvoice(subscriptionId, discountUsd = 0.0, recognizeImmediately = recognizeImmediately).fold(
+                onSuccess = { inv ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Invoice ${inv.invoiceNumber} settled ($${inv.totalCents / 100.0}) -> Tx ${inv.universalTxId}") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun recognizeFinOsDeferredRevenue(invoiceId: String) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.recognizeFinOsDeferredRevenue(invoiceId).fold(
+                onSuccess = { inv ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Recognized deferred revenue for ${inv.invoiceNumber}") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun refundFinOsInvoice(invoiceId: String, amountUsd: Double) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.refundFinOsInvoice(invoiceId, amountUsd).fold(
+                onSuccess = { inv ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Refunded ${inv.invoiceNumber} (${inv.status})") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun executeFinOsPayment(direction: String, entityId: String, counterparty: String, amountUsd: Double, railKind: FinOsRailKind, accountId: String, externalRefHint: String = "") {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.executeFinOsPayment(direction, entityId, counterparty, amountUsd, railKind, accountId, externalRefHint).fold(
+                onSuccess = { tx ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "$direction ${tx.settlementStatus}: ${tx.txId}") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun reconcileFinOsTransaction(txId: String) {
+        viewModelScope.launch {
+            repository.reconcileFinOsTransaction(txId).fold(
+                onSuccess = { tx -> _finOsMeta.update { it.copy(bannerMessage = "Reconciled ${tx.txId} with GL ${tx.accountingEntryIdsCsv}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun recoverFinOsTransaction(txId: String, externalRef: String = "") {
+        viewModelScope.launch {
+            repository.recoverFinOsTransaction(txId, externalRef).fold(
+                onSuccess = { tx -> _finOsMeta.update { it.copy(bannerMessage = "Recovered ${tx.txId} -> ${tx.settlementStatus}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun tokenizeFinOsIpCollateral(assetId: String, title: String, entityId: String, standard: String, valuationUsd: Double) {
+        viewModelScope.launch {
+            _finOsMeta.update { it.copy(isLoading = true, errorMessage = null) }
+            repository.tokenizeFinOsIpCollateral(assetId, title, entityId, standard, valuationUsd).fold(
+                onSuccess = { p ->
+                    _finOsMeta.update { it.copy(isLoading = false, bannerMessage = "Tokenized ${p.assetTitle} (${p.tokenStandard} #${p.tokenId})") }
+                },
+                onFailure = { e -> _finOsMeta.update { it.copy(isLoading = false, errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun pledgeFinOsCollateral(pledgeId: String) {
+        viewModelScope.launch {
+            repository.pledgeAndLockFinOsCollateral(pledgeId).fold(
+                onSuccess = { p -> _finOsMeta.update { it.copy(bannerMessage = "Locked collateral ${p.pledgeId} in escrow ${p.escrowContractAddress}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun linkUccFilingToFinOsCollateral(pledgeId: String, uccFilingId: String) {
+        viewModelScope.launch {
+            repository.linkUccFilingToFinOsCollateral(pledgeId, uccFilingId).fold(
+                onSuccess = { p -> _finOsMeta.update { it.copy(bannerMessage = "Linked UCC ${p.uccFilingNumber} to ${p.pledgeId}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun releaseFinOsCollateral(pledgeId: String) {
+        viewModelScope.launch {
+            repository.releaseFinOsCollateral(pledgeId).fold(
+                onSuccess = { p -> _finOsMeta.update { it.copy(bannerMessage = "Released collateral ${p.pledgeId} (${p.pledgeStatus})") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun createFinOsCapitalAssessment(borrower: String, pledgeId: String, principalUsd: Double, aprPercent: Double) {
+        viewModelScope.launch {
+            repository.createFinOsCapitalAssessment(borrower, pledgeId, principalUsd, aprPercent).fold(
+                onSuccess = { f -> _finOsMeta.update { it.copy(bannerMessage = "Created assessment ${f.facilityId} (${f.creditAssessmentStatus})") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun approveFinOsCapitalFacility(facilityId: String) {
+        viewModelScope.launch {
+            repository.approveFinOsCapitalFacility(facilityId).fold(
+                onSuccess = { f -> _finOsMeta.update { it.copy(bannerMessage = "Founder approved ${f.facilityId} (${f.approvalGateId})") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun disburseFinOsCapitalFacility(facilityId: String, amountUsd: Double) {
+        viewModelScope.launch {
+            repository.disburseFinOsCapitalFacility(facilityId, amountUsd).fold(
+                onSuccess = { f -> _finOsMeta.update { it.copy(bannerMessage = "Disbursed $${amountUsd} on ${f.facilityId}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun repayFinOsCapitalFacility(facilityId: String, amountUsd: Double) {
+        viewModelScope.launch {
+            repository.repayFinOsCapitalFacility(facilityId, amountUsd).fold(
+                onSuccess = { f -> _finOsMeta.update { it.copy(bannerMessage = "Repaid $${amountUsd} on ${f.facilityId} (${f.creditAssessmentStatus})") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun createAndPayGarciaRoyalty(assetTitle: String, licensee: String, usageCount: Long, grossUsd: Double, ratePercent: Double) {
+        viewModelScope.launch {
+            repository.createGarciaSoundsRoyaltyStatement(assetTitle, licensee, usageCount, grossUsd, ratePercent).fold(
+                onSuccess = { s -> _finOsMeta.update { it.copy(bannerMessage = "Calculated royalty ${s.statementId}: $${s.payableRoyaltyCents / 100.0}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    fun payGarciaSoundsRoyaltyStatement(statementId: String) {
+        viewModelScope.launch {
+            repository.payGarciaSoundsRoyaltyStatement(statementId).fold(
+                onSuccess = { s -> _finOsMeta.update { it.copy(bannerMessage = "Paid royalty ${s.statementId} -> Tx ${s.universalTxId}") } },
+                onFailure = { e -> _finOsMeta.update { it.copy(errorMessage = e.message) } },
+            )
+        }
+    }
+
+    // ======================================================================
+    // BASE ASSET TOKENIZATION & SMART CONTRACT MANAGEMENT ACTIONS
+    // ======================================================================
+
+    fun selectBaseTokenizationTab(tab: BaseTokenizationTab) {
+        _baseTokenizationMeta.update { it.copy(activeTab = tab, errorMessage = null) }
+    }
+
+    fun dismissBaseTokenizationBanner() {
+        _baseTokenizationMeta.update { it.copy(bannerMessage = null, errorMessage = null) }
+    }
+
+    fun tokenizeAssetOnBase(
+        category: String,
+        name: String,
+        valuation: Double,
+        standard: String,
+        contractAddr: String,
+        metadataUri: String = "",
+        royaltyBps: Int = 500,
+        digitalProvenanceSha256: String = "",
+        ownerAddress: String = LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+        isCollateralEligible: Boolean = true,
+    ) {
+        viewModelScope.launch {
+            _baseTokenizationMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            runCatching {
+                repository.tokenizeBaseAsset(
+                    category = category,
+                    name = name,
+                    valuation = valuation,
+                    standard = standard,
+                    contractAddr = contractAddr,
+                    chainId = 8453L,
+                    metadataUri = metadataUri,
+                    royaltyBps = royaltyBps,
+                    digitalProvenanceSha256 = digitalProvenanceSha256,
+                    ownerAddress = ownerAddress,
+                    isCollateralEligible = isCollateralEligible,
+                )
+            }.fold(
+                onSuccess = { ast ->
+                    _baseTokenizationMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            bannerMessage = "Tokenized '${ast.assetName}' ($standard) on Base Mainnet 8453 -> ${ast.id}",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseTokenizationMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Tokenization failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun generateBaseSmartContract(
+        category: ContractFactoryCategory,
+        name: String,
+        symbol: String,
+        objective: String,
+        ownerAddress: String = LeonardGarciaRegistry.VALIDATOR_ADDRESS,
+        useAiEnhancement: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            _baseTokenizationMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            repository.generateSmartContractBundle(
+                category = category,
+                contractNameInput = name,
+                symbolInput = symbol,
+                objective = objective,
+                ownerAddress = ownerAddress,
+                useAiEnhancement = useAiEnhancement,
+                agentName = "ANIKA ARCHITECT",
+            ).fold(
+                onSuccess = { artifact ->
+                    _baseTokenizationMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            selectedArtifactId = artifact.id,
+                            bannerMessage = "Generated ${artifact.contractName} bundle (${artifact.contractType}) with predicted Base address ${artifact.predictedAddress.take(12)}…",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseTokenizationMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Contract generation failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun runElevenGateLabOnBaseContract(contractId: String) {
+        viewModelScope.launch {
+            _baseTokenizationMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            val rpcUrl = _ethPriceState.value.customRpcUrl.takeIf { it.isNotBlank() }
+            repository.runSmartContractElevenGateLab(contractId, rpcUrl).fold(
+                onSuccess = { (sc, gates) ->
+                    _baseTokenizationMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            selectedArtifactId = sc.id,
+                            lastElevenGateResults = gates,
+                            bannerMessage = "11-Gate Lab: ${sc.contractName} scored ${sc.testingLabScore}/11 (${sc.testingLabStatus}).",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseTokenizationMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "11-Gate Lab failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun deploySmartContractToBase(
+        name: String,
+        type: String,
+        address: String,
+        chainId: Long = 8453L,
+        abiSummary: String,
+    ) {
+        viewModelScope.launch {
+            _baseTokenizationMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            runCatching {
+                repository.deploySmartContract(name, type, address, chainId, abiSummary)
+            }.fold(
+                onSuccess = {
+                    _baseTokenizationMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            bannerMessage = "Registered Smart Contract '$name' ($type) at $address on Base 8453.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseTokenizationMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Deployment registration failed.")
+                    }
+                },
+            )
+        }
+    }
+
+    fun updateSmartContractOperation(
+        address: String,
+        isVerified: Boolean,
+        abiSummary: String,
+    ) {
+        viewModelScope.launch {
+            _baseTokenizationMeta.update { it.copy(isBusy = true, errorMessage = null) }
+            runCatching {
+                repository.updateSmartContractStatus(address, isVerified, abiSummary)
+            }.fold(
+                onSuccess = {
+                    _baseTokenizationMeta.update {
+                        it.copy(
+                            isBusy = false,
+                            bannerMessage = "Updated contract operation status for $address.",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _baseTokenizationMeta.update {
+                        it.copy(isBusy = false, errorMessage = err.localizedMessage ?: "Update failed.")
+                    }
+                },
+            )
+        }
     }
 
     class Factory(

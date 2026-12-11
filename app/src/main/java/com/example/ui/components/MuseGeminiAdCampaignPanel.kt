@@ -1,5 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -268,13 +275,15 @@ internal fun MuseGeminiAdCampaignSection(
 
                     is AdCampaignUiState.Success -> {
                         val bp = ui.blueprint
+                        val cardBorderColor by animateColorAsState(
+                            targetValue = if (bp.isApprovedByLeonard) brand.emerald else brand.violet.copy(alpha = 0.5f),
+                            animationSpec = tween(durationMillis = 360),
+                            label = "leonard_approval_border",
+                        )
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                1.dp,
-                                if (bp.isApprovedByLeonard) brand.emerald else brand.violet.copy(alpha = 0.5f),
-                            ),
+                            border = BorderStroke(1.dp, cardBorderColor),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("ad_campaign_result_card"),
@@ -374,6 +383,53 @@ internal fun MuseGeminiAdCampaignSection(
                                     Text(if (bp.isApprovedByLeonard) "Approved by Leonard Garcia" else "Approve Campaign (Leonard Gate)")
                                 }
 
+                                AnimatedVisibility(
+                                    visible = bp.isApprovedByLeonard,
+                                    enter = slideInVertically(
+                                        initialOffsetY = { -it / 2 },
+                                        animationSpec = tween(durationMillis = 360),
+                                    ) + fadeIn(animationSpec = tween(durationMillis = 360)),
+                                    exit = slideOutVertically(
+                                        targetOffsetY = { -it / 2 },
+                                        animationSpec = tween(durationMillis = 240),
+                                    ) + fadeOut(animationSpec = tween(durationMillis = 240)),
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = brand.emeraldContainer,
+                                        border = BorderStroke(1.dp, brand.emerald),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("leonard_approval_success_banner"),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = "Verification cleared",
+                                                tint = brand.emerald,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Verification Cleared • Approved by Leonard Garcia",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = brand.emerald,
+                                                )
+                                                Text(
+                                                    text = "Spend cap \$${bp.dailyBudgetUsd}/day authorized for PAUSED Meta Ads staging.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -422,37 +478,47 @@ internal fun MuseGeminiAdCampaignSection(
                                     }
                                 }
 
-                                state.lastAdExecutionReport?.let { exec ->
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            when (exec.status) {
-                                                "EXECUTED_PAUSED" -> brand.emerald
-                                                "BLOCKED_UNAPPROVED", "FAILED" -> MaterialTheme.colorScheme.error
-                                                else -> brand.cyan
-                                            },
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("ad_execution_report_card"),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                                        ) {
-                                            Text(
-                                                text = "${exec.modeLabel} • ${exec.status}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (exec.status == "BLOCKED_UNAPPROVED" || exec.status == "FAILED") {
-                                                    MaterialTheme.colorScheme.error
-                                                } else {
-                                                    brand.emerald
+                                val execReport = state.lastAdExecutionReport
+                                AnimatedVisibility(
+                                    visible = execReport != null,
+                                    enter = slideInVertically(
+                                        initialOffsetY = { it / 3 },
+                                        animationSpec = tween(durationMillis = 320),
+                                    ) + fadeIn(animationSpec = tween(durationMillis = 320)),
+                                    exit = fadeOut(animationSpec = tween(durationMillis = 200)),
+                                ) {
+                                    execReport?.let { exec ->
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                when (exec.status) {
+                                                    "EXECUTED_PAUSED" -> brand.emerald
+                                                    "BLOCKED_UNAPPROVED", "FAILED" -> MaterialTheme.colorScheme.error
+                                                    else -> brand.cyan
                                                 },
-                                            )
-                                            Text(text = exec.summary, style = MaterialTheme.typography.bodySmall)
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("ad_execution_report_card"),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            ) {
+                                                Text(
+                                                    text = "${exec.modeLabel} • ${exec.status}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (exec.status == "BLOCKED_UNAPPROVED" || exec.status == "FAILED") {
+                                                        MaterialTheme.colorScheme.error
+                                                    } else {
+                                                        brand.emerald
+                                                    },
+                                                )
+                                                Text(text = exec.summary, style = MaterialTheme.typography.bodySmall)
+                                            }
                                         }
                                     }
                                 }

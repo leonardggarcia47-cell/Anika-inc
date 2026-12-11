@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
             aiDevPlatformDao = database.aiDevPlatformDao(),
             museBusinessOpsDao = database.museBusinessOpsDao(),
             universalAssetMobilityDao = database.universalAssetMobilityDao(),
+            uccProviderDao = database.uccProviderDao(),
+            anikaFinOsDao = database.anikaFinOsDao(),
         )
         runCatching {
             BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)

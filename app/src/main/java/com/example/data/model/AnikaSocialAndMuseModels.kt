@@ -270,6 +270,9 @@ data class SocialFollowerDashboardState(
     val lastAdExecutionReport: AdExecutionReport? = null,
     val adAttributionMetrics: AdAttributionMetrics = AdAttributionMetrics(),
     val adAuditLog: List<AdAuditLogEntry> = emptyList(),
+    val adInsightsSnapshot: com.example.bridge.MetaCampaignInsightsSnapshot? = null,
+    val adAccountAuthorization: com.example.bridge.MetaAccountAuthorizationStatus? = null,
+    val isFetchingAdInsights: Boolean = false,
 ) {
     val metaCombinedFollowers: Long
         get() = platforms

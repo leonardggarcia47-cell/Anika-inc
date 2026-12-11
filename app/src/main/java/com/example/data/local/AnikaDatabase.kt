@@ -139,6 +139,20 @@ import com.example.data.local.UniversalAssetMobilityDao
 import com.example.data.model.UniversalAssetRecordEntity
 import com.example.data.model.UniversalAssetTransferRecordEntity
 import com.example.data.model.UniversalTransferReceiptEntity
+import com.example.data.local.UccProviderDao
+import com.example.data.model.UccProviderRecordEntity
+import com.example.data.model.UccFilingRecordEntity
+import com.example.data.model.UccProviderOperationLogEntity
+import com.example.data.local.AnikaFinOsDao
+import com.example.data.model.FinOsEntityAccountEntity
+import com.example.data.model.FinOsTreasuryAccountEntity
+import com.example.data.model.FinOsCustomerEntity
+import com.example.data.model.FinOsSubscriptionEntity
+import com.example.data.model.FinOsInvoiceEntity
+import com.example.data.model.FinOsCollateralPledgeEntity
+import com.example.data.model.FinOsCapitalFacilityEntity
+import com.example.data.model.FinOsRoyaltyStatementEntity
+import com.example.data.model.UniversalTransactionEntity
 
 @Database(
     entities = [
@@ -259,8 +273,20 @@ import com.example.data.model.UniversalTransferReceiptEntity
         UniversalAssetRecordEntity::class,
         UniversalAssetTransferRecordEntity::class,
         UniversalTransferReceiptEntity::class,
+        UccProviderRecordEntity::class,
+        UccFilingRecordEntity::class,
+        UccProviderOperationLogEntity::class,
+        FinOsEntityAccountEntity::class,
+        FinOsTreasuryAccountEntity::class,
+        FinOsCustomerEntity::class,
+        FinOsSubscriptionEntity::class,
+        FinOsInvoiceEntity::class,
+        FinOsCollateralPledgeEntity::class,
+        FinOsCapitalFacilityEntity::class,
+        FinOsRoyaltyStatementEntity::class,
+        UniversalTransactionEntity::class,
     ],
-    version = 31,
+    version = 33,
     exportSchema = false,
 )
 abstract class AnikaDatabase : RoomDatabase() {
@@ -291,6 +317,8 @@ abstract class AnikaDatabase : RoomDatabase() {
     abstract fun aiDevPlatformDao(): AiDevPlatformDao
     abstract fun museBusinessOpsDao(): MuseBusinessOpsDao
     abstract fun universalAssetMobilityDao(): UniversalAssetMobilityDao
+    abstract fun uccProviderDao(): UccProviderDao
+    abstract fun anikaFinOsDao(): AnikaFinOsDao
 
     companion object {
         @Volatile
@@ -2728,6 +2756,341 @@ abstract class AnikaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_31_32 = object : Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ucc_providers` (
+                        `providerId` TEXT NOT NULL,
+                        `officialIdentity` TEXT NOT NULL,
+                        `providerClass` TEXT NOT NULL,
+                        `jurisdictionsCsv` TEXT NOT NULL,
+                        `supportsUcc1` INTEGER NOT NULL,
+                        `supportsUcc3` INTEGER NOT NULL,
+                        `supportsSearchAndDocRetrieval` INTEGER NOT NULL,
+                        `supportsStatusAndAck` INTEGER NOT NULL,
+                        `protocolFormat` TEXT NOT NULL,
+                        `authAndCredentialRequirements` TEXT NOT NULL,
+                        `sandboxEndpoint` TEXT NOT NULL,
+                        `productionEndpoint` TEXT NOT NULL,
+                        `activeEnvironment` TEXT NOT NULL,
+                        `paymentAndFeeRequirements` TEXT NOT NULL,
+                        `rateLimitsAndRestrictions` TEXT NOT NULL,
+                        `connectionStatus` TEXT NOT NULL,
+                        `lastConnectionTestUtc` TEXT NOT NULL,
+                        `lastConnectionTestResult` TEXT NOT NULL,
+                        `lastSuccessfulTxUtc` TEXT NOT NULL,
+                        `errorHistoryJson` TEXT NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        `documentationUrlsCsv` TEXT NOT NULL,
+                        `supportedOperationsCsv` TEXT NOT NULL,
+                        `testedOperationsCsv` TEXT NOT NULL,
+                        `credentialsConfigured` INTEGER NOT NULL,
+                        `onboardingNotes` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`providerId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ucc_filings_records` (
+                        `filingId` TEXT NOT NULL,
+                        `universalAssetId` TEXT NOT NULL,
+                        `assetTitle` TEXT NOT NULL,
+                        `debtorName` TEXT NOT NULL,
+                        `debtorEntityType` TEXT NOT NULL,
+                        `debtorJurisdictionCode` TEXT NOT NULL,
+                        `collateralJurisdictionCode` TEXT NOT NULL,
+                        `recommendedJurisdictionCode` TEXT NOT NULL,
+                        `jurisdictionRoutingSummary` TEXT NOT NULL,
+                        `securedPartyName` TEXT NOT NULL,
+                        `collateralScheduleSummary` TEXT NOT NULL,
+                        `securityAgreementRef` TEXT NOT NULL,
+                        `loanOrFinancingAccountId` TEXT NOT NULL,
+                        `outstandingObligationUsd` REAL NOT NULL,
+                        `providerId` TEXT NOT NULL,
+                        `filingOffice` TEXT NOT NULL,
+                        `filingType` TEXT NOT NULL,
+                        `amendmentType` TEXT NOT NULL,
+                        `filingNumber` TEXT NOT NULL,
+                        `transactionId` TEXT NOT NULL,
+                        `receiptReference` TEXT NOT NULL,
+                        `continuationDateIso` TEXT NOT NULL,
+                        `terminationDateIso` TEXT NOT NULL,
+                        `releaseDocRef` TEXT NOT NULL,
+                        `rawRequestPayload` TEXT NOT NULL,
+                        `rawProviderResponse` TEXT NOT NULL,
+                        `returnedDocumentsJson` TEXT NOT NULL,
+                        `ownershipStatus` TEXT NOT NULL,
+                        `attachmentStatus` TEXT NOT NULL,
+                        `perfectionStatus` TEXT NOT NULL,
+                        `priorityStatus` TEXT NOT NULL,
+                        `filingAcceptanceStatus` TEXT NOT NULL,
+                        `fundingStatus` TEXT NOT NULL,
+                        `releaseStatus` TEXT NOT NULL,
+                        `founderAuthorized` INTEGER NOT NULL,
+                        `founderApprover` TEXT NOT NULL,
+                        `approvalGateId` TEXT NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        `lastError` TEXT NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`filingId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ucc_provider_operations` (
+                        `operationId` TEXT NOT NULL,
+                        `providerId` TEXT NOT NULL,
+                        `filingId` TEXT NOT NULL,
+                        `universalAssetId` TEXT NOT NULL,
+                        `operationType` TEXT NOT NULL,
+                        `environment` TEXT NOT NULL,
+                        `requestDigestSha256` TEXT NOT NULL,
+                        `rawRequestSnippet` TEXT NOT NULL,
+                        `rawResponseSnippet` TEXT NOT NULL,
+                        `httpStatusCode` INTEGER NOT NULL,
+                        `outcome` TEXT NOT NULL,
+                        `retryAttempt` INTEGER NOT NULL,
+                        `errorMessage` TEXT NOT NULL,
+                        `timestampUtc` TEXT NOT NULL,
+                        `epochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`operationId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        private val MIGRATION_32_33 = object : Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_business_entities` (
+                        `entityId` TEXT NOT NULL,
+                        `legalName` TEXT NOT NULL,
+                        `entityType` TEXT NOT NULL,
+                        `parentEntityId` TEXT NOT NULL,
+                        `jurisdictionCode` TEXT NOT NULL,
+                        `taxIdStatus` TEXT NOT NULL,
+                        `primaryTreasuryAddress` TEXT NOT NULL,
+                        `functionalCurrency` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`entityId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_bank_treasury_accounts` (
+                        `accountId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `accountName` TEXT NOT NULL,
+                        `accountClass` TEXT NOT NULL,
+                        `railKind` TEXT NOT NULL,
+                        `externalProviderName` TEXT NOT NULL,
+                        `maskedAccountRef` TEXT NOT NULL,
+                        `currency` TEXT NOT NULL,
+                        `balanceCents` INTEGER NOT NULL,
+                        `reservedCents` INTEGER NOT NULL,
+                        `connectionStatus` TEXT NOT NULL,
+                        `lastSyncedUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`accountId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_commerce_customers` (
+                        `customerId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `displayName` TEXT NOT NULL,
+                        `email` TEXT NOT NULL,
+                        `customerType` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `lifetimeBilledCents` INTEGER NOT NULL,
+                        `lifetimePaidCents` INTEGER NOT NULL,
+                        `walletAddress` TEXT NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`customerId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_commerce_subscriptions` (
+                        `subscriptionId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `customerId` TEXT NOT NULL,
+                        `customerName` TEXT NOT NULL,
+                        `planName` TEXT NOT NULL,
+                        `businessLine` TEXT NOT NULL,
+                        `billingInterval` TEXT NOT NULL,
+                        `basePriceCents` INTEGER NOT NULL,
+                        `discountCents` INTEGER NOT NULL,
+                        `creditBalanceCents` INTEGER NOT NULL,
+                        `usageUnitLabel` TEXT NOT NULL,
+                        `meteredUnitsCurrentPeriod` INTEGER NOT NULL,
+                        `perUnitCents` INTEGER NOT NULL,
+                        `recognizedRevenueCents` INTEGER NOT NULL,
+                        `deferredRevenueCents` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `nextRenewalUtc` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`subscriptionId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_commerce_invoices` (
+                        `invoiceId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `customerId` TEXT NOT NULL,
+                        `subscriptionId` TEXT NOT NULL,
+                        `invoiceNumber` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `subtotalCents` INTEGER NOT NULL,
+                        `discountOrCreditCents` INTEGER NOT NULL,
+                        `taxCents` INTEGER NOT NULL,
+                        `totalCents` INTEGER NOT NULL,
+                        `refundedCents` INTEGER NOT NULL,
+                        `revenueRecognizedCents` INTEGER NOT NULL,
+                        `deferredRevenueCents` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `universalTxId` TEXT NOT NULL,
+                        `issuedAtUtc` TEXT NOT NULL,
+                        `dueAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`invoiceId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_tokenized_collateral_pledges` (
+                        `pledgeId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `universalAssetId` TEXT NOT NULL,
+                        `assetTitle` TEXT NOT NULL,
+                        `ownershipEvidenceRef` TEXT NOT NULL,
+                        `ownerValuationUsd` REAL NOT NULL,
+                        `tokenContractAddress` TEXT NOT NULL,
+                        `tokenStandard` TEXT NOT NULL,
+                        `tokenId` TEXT NOT NULL,
+                        `chainId` INTEGER NOT NULL,
+                        `escrowContractAddress` TEXT NOT NULL,
+                        `securityAgreementRef` TEXT NOT NULL,
+                        `uccFilingId` TEXT NOT NULL,
+                        `uccFilingNumber` TEXT NOT NULL,
+                        `facilityId` TEXT NOT NULL,
+                        `pledgedValueUsd` REAL NOT NULL,
+                        `pledgeStatus` TEXT NOT NULL,
+                        `founderAuthorized` INTEGER NOT NULL,
+                        `approvalGateId` TEXT NOT NULL,
+                        `lastTxId` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`pledgeId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_capital_facilities` (
+                        `facilityId` TEXT NOT NULL,
+                        `lenderEntityId` TEXT NOT NULL,
+                        `borrowerEntityOrCustomer` TEXT NOT NULL,
+                        `universalAssetId` TEXT NOT NULL,
+                        `collateralPledgeId` TEXT NOT NULL,
+                        `uccFilingId` TEXT NOT NULL,
+                        `requestedPrincipalCents` INTEGER NOT NULL,
+                        `approvedLimitCents` INTEGER NOT NULL,
+                        `disbursedPrincipalCents` INTEGER NOT NULL,
+                        `accruedInterestCents` INTEGER NOT NULL,
+                        `repaidTotalCents` INTEGER NOT NULL,
+                        `aprBps` INTEGER NOT NULL,
+                        `maxLtvPercent` INTEGER NOT NULL,
+                        `underwritingRuleSummary` TEXT NOT NULL,
+                        `fundingRailKind` TEXT NOT NULL,
+                        `creditAssessmentStatus` TEXT NOT NULL,
+                        `repaymentScheduleSummary` TEXT NOT NULL,
+                        `approvalGateId` TEXT NOT NULL,
+                        `lastTxId` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`facilityId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_garcia_royalty_statements` (
+                        `statementId` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `musicOrIpAssetId` TEXT NOT NULL,
+                        `assetTitle` TEXT NOT NULL,
+                        `licenseeName` TEXT NOT NULL,
+                        `agreementRef` TEXT NOT NULL,
+                        `meteredUsageCount` INTEGER NOT NULL,
+                        `grossRevenueCents` INTEGER NOT NULL,
+                        `royaltyRateBps` INTEGER NOT NULL,
+                        `payableRoyaltyCents` INTEGER NOT NULL,
+                        `payoutStatus` TEXT NOT NULL,
+                        `universalTxId` TEXT NOT NULL,
+                        `periodLabel` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`statementId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `finos_universal_transactions` (
+                        `txId` TEXT NOT NULL,
+                        `idempotencyKey` TEXT NOT NULL,
+                        `originatingEntityId` TEXT NOT NULL,
+                        `counterparty` TEXT NOT NULL,
+                        `txCategory` TEXT NOT NULL,
+                        `currency` TEXT NOT NULL,
+                        `amountCents` INTEGER NOT NULL,
+                        `sourceAccountId` TEXT NOT NULL,
+                        `destinationAccountId` TEXT NOT NULL,
+                        `authorizationGateId` TEXT NOT NULL,
+                        `founderAuthorized` INTEGER NOT NULL,
+                        `executionProvider` TEXT NOT NULL,
+                        `executionReference` TEXT NOT NULL,
+                        `settlementStatus` TEXT NOT NULL,
+                        `accountingPosted` INTEGER NOT NULL,
+                        `accountingEntryIdsCsv` TEXT NOT NULL,
+                        `reconciliationStatus` TEXT NOT NULL,
+                        `retryCount` INTEGER NOT NULL,
+                        `lastError` TEXT NOT NULL,
+                        `auditSummary` TEXT NOT NULL,
+                        `linkedRecordIdsCsv` TEXT NOT NULL,
+                        `createdAtUtc` TEXT NOT NULL,
+                        `updatedAtUtc` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`txId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_finos_universal_transactions_idempotencyKey` ON `finos_universal_transactions` (`idempotencyKey`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AnikaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -2766,6 +3129,8 @@ abstract class AnikaDatabase : RoomDatabase() {
                         MIGRATION_28_29,
                         MIGRATION_29_30,
                         MIGRATION_30_31,
+                        MIGRATION_31_32,
+                        MIGRATION_32_33,
                     )
                     .build()
                     .also { INSTANCE = it }

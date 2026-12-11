@@ -272,10 +272,16 @@ internal fun AiCodeGeneratorModule(
         )
         Button(
             onClick = { onGenerateAiCode(selectedKind, specInput, "GEMINI") },
-            enabled = !state.isBusy && specInput.isNotBlank(),
+            enabled = state.isOwnerEditMode && !state.isBusy && specInput.isNotBlank(),
             modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("ai_dev_generate_code_btn"),
         ) {
-            Text(if (state.isBusy) "Generating via Gemini..." else "Generate Sandbox Artifact with Gemini")
+            Text(
+                when {
+                    !state.isOwnerEditMode -> "Owner-Side Mode Required to Generate"
+                    state.isBusy -> "Generating via Gemini..."
+                    else -> "Generate Sandbox Artifact with Gemini"
+                },
+            )
         }
     }
 
@@ -833,10 +839,16 @@ internal fun ToolFactoryRegistryModule(
         }
         Button(
             onClick = { onBuildCustomTool(objectiveInput, useAi) },
-            enabled = !state.isBusy && objectiveInput.isNotBlank(),
+            enabled = state.isOwnerEditMode && !state.isBusy && objectiveInput.isNotBlank(),
             modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("build_custom_tool_btn"),
         ) {
-            Text("Build, Audit & Register Developer Tool")
+            Text(
+                if (state.isOwnerEditMode) {
+                    "Build, Audit & Register Developer Tool"
+                } else {
+                    "Owner-Side Mode Required to Build Tool"
+                },
+            )
         }
     }
 
@@ -1044,3 +1056,124 @@ internal fun LiveBaseMonitorModule(
         }
     }
 }
+
+@Composable
+internal fun SharedProjectRegistryModule(
+    state: AiDevCenterUiState,
+    onSyncProjectsToIpLiquidator: () -> Unit,
+) {
+    val brand = LocalAnikaBrandColors.current
+    AiDevCard(
+        title = "Shared Project & Asset Registry (Dev Studio <-> IP-LIQUIDATOR)",
+        badge = "${state.sharedProjectAssets.size} PROJECTS",
+    ) {
+        Text(
+            text = "Connects Dev Studio source files, versions, commits, build reports, and smart contracts directly to IP-LIQUIDATOR ownership and valuation records.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = onSyncProjectsToIpLiquidator,
+            enabled = state.isOwnerEditMode && !state.isBusy,
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("sync_dev_projects_ip_liquidator_btn"),
+        ) {
+            Text(
+                if (state.isOwnerEditMode) {
+                    "Sync Dev Studio Projects to IP-LIQUIDATOR"
+                } else {
+                    "Owner-Side Mode Required to Sync"
+                },
+            )
+        }
+    }
+
+    state.sharedProjectAssets.forEachIndexed { idx, proj ->
+        AiDevCard(
+            title = proj.projectTitle,
+            badge = if (proj.isLinkedToIpLiquidator) "IP-LINKED" else "STAGED",
+            borderAlpha = if (proj.isLinkedToIpLiquidator) 0.55f else 0.25f,
+            modifier = Modifier.testTag("shared_project_card_$idx"),
+        ) {
+            Text(
+                text = "Owner: ${proj.owner} • Lead Agent: ${proj.creatorAgent}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = brand.emerald,
+            )
+            Text(
+                text = "Version: ${proj.versionTag} (${proj.commitCount} commits, ${proj.latestCommitHash}) • Builds: ${proj.buildPassCount}/${proj.buildTotalCount} (${proj.lastBuildStatus})",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+            )
+            Text(
+                text = "Valuation: \$${String.format(Locale.US, "%,.0f", proj.declaredValuationUsd)} • IP Docket: ${proj.ipLiquidatorAssetId ?: "Pending Sync"} (${proj.ipLiquidatorStatus})",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = brand.cyan,
+            )
+            Text(
+                text = "Source Files (${proj.sourceFilePaths.size}): ${proj.sourceFilePaths.joinToString(", ")}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (proj.smartContractNames.isNotEmpty()) {
+                Text(
+                    text = "Contracts: ${proj.smartContractNames.joinToString(", ")}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = brand.violet,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NativeAnalyticsModule(
+    state: AiDevCenterUiState,
+) {
+    val brand = LocalAnikaBrandColors.current
+    val analytics = state.nativeAnalytics
+    AiDevCard(
+        title = "Native Analytics — Usage, Engagement, Wallet & IP Accounting",
+        badge = if (analytics?.walletConnected == true) "WALLET LIVE" else "LIVE LOCAL TELEMETRY",
+    ) {
+        if (analytics == null) {
+            Text(
+                text = "Aggregating usage, social engagement, wallet telemetry, and IP-LIQUIDATOR valuations…",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Text(
+                text = "Usage & Dev Studio Telemetry:\n" +
+                    "• Source Files: ${analytics.devWorkspaceFilesCount} • Repo Commits: ${analytics.devRepoCommitsCount}\n" +
+                    "• Tool Runs: ${analytics.devToolsExecutionCount} • Builds Passed/Failed: ${analytics.buildsPassedCount}/${analytics.buildsFailedCount}",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Text(
+                text = "Audience Engagement & Ad Attribution:\n" +
+                    "• Followers: ${String.format(Locale.US, "%,d", analytics.socialCombinedFollowers)} • Views: ${String.format(Locale.US, "%,d", analytics.socialCombinedViews)}\n" +
+                    "• Shares/Comments/Saves: ${String.format(Locale.US, "%,d", analytics.socialEngagementEvents)}\n" +
+                    "• Ad Spend: \$${String.format(Locale.US, "%,.2f", analytics.adTrackedSpendUsd)} • Attributed Revenue: \$${String.format(Locale.US, "%,.2f", analytics.adAttributedRevenueUsd)}",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = brand.violet,
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Text(
+                text = "Base 8453 Wallet & IP-LIQUIDATOR Accounting:\n" +
+                    "• Chain ${analytics.baseChainId} Block #${analytics.baseBlockNumber} • ETH/USD: \$${String.format(Locale.US, "%.2f", analytics.ethUsdPrice)}\n" +
+                    "• IP-LIQUIDATOR Verified Valuation: \$${String.format(Locale.US, "%,.0f", analytics.totalIpLiquidatorValuationUsd)}\n" +
+                    "• Shared Dev Studio Project Valuation: \$${String.format(Locale.US, "%,.0f", analytics.totalDevProjectValuationUsd)} (${analytics.linkedProjectsCount} linked)",
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = brand.emerald,
+            )
+        }
+    }
+}
+
