@@ -188,6 +188,9 @@ import com.example.finos.AnikaFinOsUiState
 import com.example.finos.FinOsCredentialProvider
 import com.example.nexus.BaseTokenizationTab
 import com.example.nexus.BaseTokenizationUiState
+import com.example.nexus.AnikaCommerceAndTradingCardsEngine
+import com.example.nexus.AnikaCommerceUiState
+import com.example.nexus.AnikaCommerceTab
 import org.json.JSONObject
 import com.example.data.repository.AnikaRepository
 import com.example.data.repository.CloudSyncRepository
@@ -633,6 +636,8 @@ class AnikaViewModel(
     val finOsState: StateFlow<AnikaFinOsUiState> = _finOsMeta.asStateFlow()
     private val _baseTokenizationMeta = MutableStateFlow(BaseTokenizationUiState())
     val baseTokenizationState: StateFlow<BaseTokenizationUiState> = _baseTokenizationMeta.asStateFlow()
+    private val commerceCardsEngine = AnikaCommerceAndTradingCardsEngine()
+    val commerceCardsState: StateFlow<AnikaCommerceUiState> = commerceCardsEngine.state
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -13699,6 +13704,30 @@ class AnikaViewModel(
                 },
             )
         }
+    }
+
+    // ======================================================================
+    // ANIKA COMMERCE, TRADING CARDS & TOY STUDIO ACTIONS
+    // ======================================================================
+
+    fun selectCommerceTab(tab: AnikaCommerceTab) {
+        commerceCardsEngine.selectTab(tab)
+    }
+
+    fun dismissCommerceBanner() {
+        commerceCardsEngine.dismissBanner()
+    }
+
+    fun syncCommerceChannel(channelId: String) {
+        commerceCardsEngine.syncMultichannelApi(channelId)
+    }
+
+    fun mintAnikaTradingCard(name: String, role: String, rarity: String, hp: Int, attack: Int, defense: Int) {
+        commerceCardsEngine.addNewTradingCard(name, role, rarity, hp, attack, defense)
+    }
+
+    fun optimizeRetailReadiness() {
+        commerceCardsEngine.optimizeRetailReadiness()
     }
 
     class Factory(

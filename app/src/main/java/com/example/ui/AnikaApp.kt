@@ -62,6 +62,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.model.AnikaSeedData
+import com.example.nexus.AnikaCommerceTab
+import com.example.nexus.AnikaCommerceUiState
 import com.example.data.repository.CloudSyncRepository
 import com.example.data.repository.FirestoreCloudSyncRepository
 import com.example.ui.components.AnikaSidebarDrawerSheet
@@ -116,6 +118,7 @@ import com.example.ui.screens.LiveMainnetSettlementLogScreen
 import com.example.ui.screens.UniversalAdvertisingOpsScreen
 import com.example.ui.screens.AnikaFinOsScreen
 import com.example.ui.screens.BaseTokenizationAndContractManagementScreen
+import com.example.ui.screens.AnikaCommerceAndTradingCardsScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -171,6 +174,7 @@ object AnikaRoutes {
     const val ROUTE_UNIVERSAL_AD_OPS = "universal_advertising_ops"
     const val ROUTE_FIN_OS = "anika_fin_os"
     const val ROUTE_BASE_TOKENIZATION_CONTRACTS = "base_tokenization_contracts"
+    const val ROUTE_COMMERCE_TRADING_CARDS = "anika_commerce_trading_cards"
 }
 
 private data class NavDestinationItem(
@@ -1877,6 +1881,18 @@ fun AnikaApp(
                                 onRunElevenGateLab = viewModel::runElevenGateLabOnBaseContract,
                                 onDeployContract = viewModel::deploySmartContractToBase,
                                 onUpdateContractOperation = viewModel::updateSmartContractOperation,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_COMMERCE_TRADING_CARDS) {
+                            val commerceState by viewModel.commerceCardsState.collectAsStateWithLifecycle()
+                            AnikaCommerceAndTradingCardsScreen(
+                                state = commerceState,
+                                onSelectTab = viewModel::selectCommerceTab,
+                                onDismissBanner = viewModel::dismissCommerceBanner,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                                onSyncChannel = viewModel::syncCommerceChannel,
+                                onMintCard = viewModel::mintAnikaTradingCard,
+                                onOptimizeRetail = viewModel::optimizeRetailReadiness,
                             )
                         }
                     }
