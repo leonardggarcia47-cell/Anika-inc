@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +67,7 @@ import com.example.wallet.AgentTradingServiceState
 import com.example.wallet.AgentVolumeTier
 import com.example.wallet.AutomatedRebalancePlan
 import com.example.wallet.ExpertTraderStrategyMode
+import com.example.wallet.TradingLoopSpeed
 import java.util.Locale
 
 @Composable
@@ -85,6 +87,8 @@ fun AgentTradingScreen(
     onOpenCoinbaseProfile: () -> Unit,
     onConnectOrSyncCoinbasePayout: () -> Unit,
     onExecuteViaCoinbaseWallet: (AutomatedRebalancePlan) -> Unit,
+    onSelectLoopSpeed: (TradingLoopSpeed) -> Unit = {},
+    onTradeTokenForUsdNow: (String, Double) -> Unit = { _, _ -> },
 ) {
     val brand = LocalAnikaBrandColors.current
     val context = LocalContext.current
@@ -372,6 +376,129 @@ fun AgentTradingScreen(
                                 "Test Wallet & Agent Connection"
                             },
                             fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1B. Super-Fast Token -> USD (USDC) Instant Trading & Loop Speed Panel
+        item {
+            var selectedSellToken by rememberSaveable { mutableStateOf("ETH") }
+            var selectedUsdAmount by rememberSaveable { mutableStateOf(100.0) }
+            val sellTokens = listOf("ETH", "WETH", "cbETH", "\$ANIKA")
+            val usdAmounts = listOf(25.0, 100.0, 250.0, 1000.0)
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.25.dp, brand.emerald.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("turbo_usd_trading_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "SUPER-FAST TOKEN → USD (USDC)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = brand.emerald,
+                            )
+                            Text(
+                                text = "Zero API keys required • Public Coinbase & Base 8453 quotes",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Badge(containerColor = brand.emeraldContainer) {
+                            Text(
+                                text = serviceState.loopSpeed.label.uppercase(Locale.US),
+                                color = brand.emerald,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TradingLoopSpeed.entries.forEach { speed ->
+                            FilterChip(
+                                selected = serviceState.loopSpeed == speed,
+                                onClick = { onSelectLoopSpeed(speed) },
+                                label = { Text(speed.label, fontWeight = FontWeight.SemiBold) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("loop_speed_${speed.name}"),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        sellTokens.forEach { token ->
+                            FilterChip(
+                                selected = selectedSellToken == token,
+                                onClick = { selectedSellToken = token },
+                                label = { Text(token, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("usd_sell_token_${token.replace("$", "")}"),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        usdAmounts.forEach { usd ->
+                            FilterChip(
+                                selected = selectedUsdAmount == usd,
+                                onClick = { selectedUsdAmount = usd },
+                                label = { Text("$${usd.toInt()} USD") },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("usd_sell_amt_${usd.toInt()}"),
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { onTradeTokenForUsdNow(selectedSellToken, selectedUsdAmount) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = brand.emerald,
+                            contentColor = brand.onEmerald,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("instant_trade_for_usd_btn"),
+                    ) {
+                        Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Trade $selectedSellToken → $${selectedUsdAmount.toInt()} USD (USDC) Now",
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }

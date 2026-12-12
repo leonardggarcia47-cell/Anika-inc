@@ -121,6 +121,13 @@ object AgentTradingStrategyEngine {
                 else ->
                     SignalTuple("SIDEWAYS_STABLE", "HOLD", "USDC", "ETH", 0.0, 0.55)
             }
+
+            ExpertTraderStrategyMode.USD_CONVERSION_TURBO -> when {
+                canTakeProfitEth ->
+                    SignalTuple("TURBO_USD_CONVERSION", "TAKE_PROFIT_USDC", "ETH", "USDC", expertHighConviction, 0.94)
+                else ->
+                    SignalTuple("TURBO_USD_CONVERSION", "TAKE_PROFIT_USDC", "WETH", "USDC", expertUnitBase, 0.89)
+            }
         }
 
         val scaledAmount = signalTuple.suggestedUsd.coerceAtMost(policy.maxTradeUsd)

@@ -1,6 +1,5 @@
 package com.example.ucc
 
-import com.example.BuildConfig
 import com.example.data.model.UccOperationType
 import com.example.data.model.UccProviderClass
 import com.example.data.model.UccProviderConnectionStatus
@@ -36,34 +35,11 @@ object UccCredentialVaultProvider {
     }
 
     fun resolveCredentials(providerId: String): UccProviderCredentials {
-        return when (providerId) {
-            WaDolXmlAdapter.PROVIDER_ID -> UccProviderCredentials(
-                primaryId = BuildConfig.WA_DOL_UCC_SUBSCRIBER_ID,
-                secretToken = BuildConfig.WA_DOL_UCC_API_KEY,
-                sourceLabel = "AI Studio Secrets (WA_DOL_UCC_SUBSCRIBER_ID / WA_DOL_UCC_API_KEY)",
-            )
-            GaGscccaWebServiceAdapter.PROVIDER_ID -> UccProviderCredentials(
-                primaryId = BuildConfig.GA_GSCCCA_VENDOR_ID,
-                secretToken = BuildConfig.GA_GSCCCA_API_TOKEN,
-                sourceLabel = "AI Studio Secrets (GA_GSCCCA_VENDOR_ID / GA_GSCCCA_API_TOKEN)",
-            )
-            NyDosXml2025Adapter.PROVIDER_ID -> UccProviderCredentials(
-                primaryId = BuildConfig.NY_DOS_UCC_USERNAME,
-                secretToken = BuildConfig.NY_DOS_UCC_PASSWORD,
-                sourceLabel = "AI Studio Secrets (NY_DOS_UCC_USERNAME / NY_DOS_UCC_PASSWORD)",
-            )
-            CscGlobalUccAdapter.PROVIDER_ID -> UccProviderCredentials(
-                primaryId = "CSC_COMMERCIAL_ACCOUNT",
-                secretToken = BuildConfig.CSC_GLOBAL_UCC_API_KEY,
-                sourceLabel = "AI Studio Secrets (CSC_GLOBAL_UCC_API_KEY)",
-            )
-            CtCorpUccAdapter.PROVIDER_ID -> UccProviderCredentials(
-                primaryId = "CT_CORP_COMMERCIAL_ACCOUNT",
-                secretToken = BuildConfig.CT_CORP_WK_API_KEY,
-                sourceLabel = "AI Studio Secrets (CT_CORP_WK_API_KEY)",
-            )
-            else -> UccProviderCredentials("", "", "Unmapped Provider")
-        }
+        return UccProviderCredentials(
+            primaryId = "",
+            secretToken = "",
+            sourceLabel = "Zero-key local mode ($providerId)",
+        )
     }
 }
 

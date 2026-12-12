@@ -48,6 +48,15 @@ data class WalletAgentConnectionReport(
     val checks: List<ConnectionCheckItem> = emptyList(),
 )
 
+enum class TradingLoopSpeed(
+    val intervalMs: Long,
+    val label: String,
+) {
+    TURBO_1S(1_000L, "1s Turbo"),
+    FAST_3S(3_000L, "3s Fast"),
+    STANDARD_15S(15_000L, "15s Standard"),
+}
+
 data class AgentTradingServiceState(
     val isRunning: Boolean = false,
     val isScanningNow: Boolean = false,
@@ -56,8 +65,9 @@ data class AgentTradingServiceState(
     val isWalletSessionConnected: Boolean = false,
     val connectedWalletAddress: String = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
     val autoDispatchToWallet: Boolean = true,
-    val currentStrategy: String = "Expert Multi-Factor Quant Desk (Base 8453)",
-    val strategyMode: ExpertTraderStrategyMode = ExpertTraderStrategyMode.EXPERT_MULTI_FACTOR,
+    val loopSpeed: TradingLoopSpeed = TradingLoopSpeed.TURBO_1S,
+    val currentStrategy: String = "Fast Token → USD • Expert Pro ($2.5k / $25k)",
+    val strategyMode: ExpertTraderStrategyMode = ExpertTraderStrategyMode.USD_CONVERSION_TURBO,
     val volumeTier: AgentVolumeTier = AgentVolumeTier.EXPERT_PRO,
     val payoutAddress: String = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
     val isCoinbaseWalletPayoutLinked: Boolean = true,
@@ -112,6 +122,11 @@ class AgentTradingBackgroundService(
 
     fun clearAutoDispatchCooldown() {
         lastAutoDispatchEpochMs = 0L
+    }
+
+    fun updateLoopSpeed(speed: TradingLoopSpeed) {
+        _state.value = _state.value.copy(loopSpeed = speed)
+        addLog("Loop Speed Updated", "Autonomous scan cadence set to ${speed.label} (${speed.intervalMs}ms).")
     }
 
     fun updateConfiguration(
@@ -210,13 +225,109 @@ class AgentTradingBackgroundService(
                     )
                     addLog("Cycle Paused", formatNetworkFriendlyError(err.localizedMessage), isSuccess = false)
                 }
+                val baseInterval = _state.value.loopSpeed.intervalMs
                 val nextDelayMs = if (consecutiveNetworkFailures > 0) {
-                    (POLL_INTERVAL_MS * (1L shl consecutiveNetworkFailures.coerceAtMost(3))).coerceAtMost(120_000L)
+                    (baseInterval * (1L shl consecutiveNetworkFailures.coerceAtMost(3))).coerceAtMost(60_000L)
                 } else {
-                    POLL_INTERVAL_MS
+                    baseInterval
                 }
                 delay(nextDelayMs)
             }
+        }
+    }
+
+    suspend fun executeInstantTokenToUsdTrade(
+        tokenSymbol: String,
+        usdAmount: Double,
+        basePolicy: AgentWalletPolicy,
+    ): Pair<AutomatedRebalancePlan, ProposeTradeResult>? {
+        val effectivePolicy = buildEffectiveExpertPolicy(basePolicy)
+        val normIn = AgentWalletEngine.normalizeToken(tokenSymbol)
+        val spotEth = runCatching {
+            withTimeoutOrNull(3_000L) { coinbaseClient.fetchLiveInfrastructure().getOrNull()?.ethQuote?.spotUsd }
+        }.getOrNull()?.takeIf { it > 0.0 }
+            ?: _state.value.lastMarketTrend?.spotUsd?.takeIf { it > 0.0 }
+            ?: 2500.0
+
+        val unitUsd = when (normIn) {
+            "ETH", "WETH" -> spotEth
+            "CBETH" -> spotEth * 1.07
+            "\$ANIKA" -> 0.25
+            else -> 1.0
+        }
+        val boundedUsd = usdAmount.coerceIn(10.0, effectivePolicy.maxTradeUsd)
+        val tokenQty = boundedUsd / unitUsd
+        val amountStr = if (normIn == "\$ANIKA") {
+            String.format(Locale.US, "%.2f", tokenQty)
+        } else {
+            String.format(Locale.US, "%.5f", tokenQty)
+        }
+
+        val tradeInput = ProposeTradeInput(
+            action = "swap",
+            token = normIn,
+            tokenOut = "USDC",
+            amount = amountStr,
+            to = effectivePolicy.defaultRouterAddress,
+            slippageBps = 50.coerceAtMost(effectivePolicy.maxSlippageBps),
+            reason = String.format(Locale.US, "Fast Token -> USD: %s %s -> %.2f USDC", amountStr, normIn, boundedUsd),
+        )
+
+        val evaluation = AgentWalletEngine.evaluate(
+            input = tradeInput,
+            policy = effectivePolicy,
+            ethUsdPrice = spotEth,
+            spentTodayUsd = _state.value.settledVolumeUsd,
+            liveMode = true,
+        )
+
+        val analysis = MarketTrendAnalysis(
+            pair = "$normIn-USDC",
+            spotUsd = unitUsd,
+            change24hPercent = 0.0,
+            high24hUsd = unitUsd * 1.02,
+            low24hUsd = unitUsd * 0.98,
+            trendSignal = "TURBO_USD_CONVERSION",
+            recommendedAction = "SELL_${normIn}_FOR_USDC",
+            targetTokenIn = normIn,
+            targetTokenOut = "USDC",
+            suggestedAmountUsd = boundedUsd,
+            confidenceScore = 0.96,
+            strategyTag = "Fast Token → USD",
+        )
+        val plan = AutomatedRebalancePlan(
+            strategyName = "Fast Token → USD",
+            analysis = analysis,
+            tradeInput = tradeInput,
+            payoutAddress = effectivePolicy.payoutAddress,
+            expectedValueUsd = boundedUsd,
+            reason = tradeInput.reason,
+        )
+
+        if (evaluation.allowed) {
+            val nextStagedCount = _state.value.stagedExecutionsCount + 1
+            val nextStagedVol = _state.value.stagedVolumeUsd + evaluation.estimatedUsd
+            _state.value = _state.value.copy(
+                lastMarketTrend = analysis,
+                lastRebalancePlan = plan,
+                pendingOnchainPlan = plan,
+                stagedExecutionsCount = nextStagedCount,
+                totalTradesExecuted = nextStagedCount + _state.value.onchainSettledCount,
+                stagedVolumeUsd = nextStagedVol,
+                totalVolumeUsd = nextStagedVol + _state.value.settledVolumeUsd,
+                errorMessage = null,
+            )
+            stagedTradeHandler?.invoke(plan, evaluation)
+            addLog(
+                "Fast Token → USD (${evaluation.status})",
+                String.format(Locale.US, "%s %s → $%,.2f USDC • Router: %s", amountStr, normIn, evaluation.estimatedUsd, evaluation.routerLabel),
+                isSuccess = true,
+            )
+            return plan to evaluation
+        } else {
+            _state.value = _state.value.copy(errorMessage = evaluation.verdictReason)
+            addLog("Fast Token → USD Blocked", evaluation.verdictReason, isSuccess = false)
+            return null
         }
     }
 

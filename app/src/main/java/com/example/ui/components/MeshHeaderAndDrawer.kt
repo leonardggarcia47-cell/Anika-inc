@@ -452,7 +452,7 @@ fun ConfigureMeshKeysDialog(
                     )
                 }
                 Text(
-                    text = "Configure your Base Mainnet (Chain ID 8453) mesh node, custom RPC endpoint, and Etherscan V2 API key. Gemini AI authenticates automatically via Firebase App Check without an API key.",
+                    text = "Configure your Base Mainnet (Chain ID 8453) mesh node and optional custom RPC URL. No API keys or secrets are required.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -474,8 +474,8 @@ fun ConfigureMeshKeysDialog(
                 OutlinedTextField(
                     value = etherscanKey,
                     onValueChange = { etherscanKey = it },
-                    label = { Text("Etherscan V2 API Key (${currentConfig.etherscanKeyMasked})") },
-                    placeholder = { Text("Paste Etherscan V2 key or keep") },
+                    label = { Text("Optional Explorer Key (Not Required)") },
+                    placeholder = { Text("Leave blank for public Base RPC") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("etherscan_v2_key_input"),
                 )

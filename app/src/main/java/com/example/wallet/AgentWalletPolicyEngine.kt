@@ -53,6 +53,10 @@ enum class ExpertTraderStrategyMode(
         label = "Mean Reversion Scalp",
         description = "Accumulates oversold dips inside 24h range support and scales out into resistance.",
     ),
+    USD_CONVERSION_TURBO(
+        label = "Fast Token → USD",
+        description = "Rapidly rotates tokens (ETH, WETH, cbETH, \$ANIKA) into USDC (USD) using zero-key live Coinbase & Base 8453 feeds.",
+    ),
 }
 
 data class AllowedRouter(
@@ -85,7 +89,7 @@ data class AgentWalletPolicy(
     val payoutAddress: String = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
     val payoutLabel: String = "Coinbase Wallet Profile (0x2E85…dF16)",
     val volumeTier: AgentVolumeTier = AgentVolumeTier.STANDARD,
-    val strategyMode: ExpertTraderStrategyMode = ExpertTraderStrategyMode.EXPERT_MULTI_FACTOR,
+    val strategyMode: ExpertTraderStrategyMode = ExpertTraderStrategyMode.USD_CONVERSION_TURBO,
 ) {
     val defaultRouterAddress: String
         get() = allowedSpenders.first().address

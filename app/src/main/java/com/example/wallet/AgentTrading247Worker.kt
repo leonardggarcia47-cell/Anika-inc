@@ -36,7 +36,7 @@ data class Agent247PersistedConfig(
     val connectedWalletAddress: String = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
     val payoutAddress: String = AnikaSeedData.VALIDATOR_TREASURY_ADDRESS,
     val volumeTier: AgentVolumeTier = AgentVolumeTier.EXPERT_PRO,
-    val strategyMode: ExpertTraderStrategyMode = ExpertTraderStrategyMode.EXPERT_MULTI_FACTOR,
+    val strategyMode: ExpertTraderStrategyMode = ExpertTraderStrategyMode.USD_CONVERSION_TURBO,
     val backgroundCyclesCount: Int = 0,
     val lastBackgroundSyncUtc: String? = null,
     val lastBackgroundHeadline: String? = null,
@@ -60,9 +60,9 @@ object Agent247PrefsStore {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val tierName = prefs.getString(KEY_VOLUME_TIER, AgentVolumeTier.EXPERT_PRO.name)
         val tier = AgentVolumeTier.entries.firstOrNull { it.name == tierName } ?: AgentVolumeTier.EXPERT_PRO
-        val modeName = prefs.getString(KEY_STRATEGY_MODE, ExpertTraderStrategyMode.EXPERT_MULTI_FACTOR.name)
+        val modeName = prefs.getString(KEY_STRATEGY_MODE, ExpertTraderStrategyMode.USD_CONVERSION_TURBO.name)
         val mode = ExpertTraderStrategyMode.entries.firstOrNull { it.name == modeName }
-            ?: ExpertTraderStrategyMode.EXPERT_MULTI_FACTOR
+            ?: ExpertTraderStrategyMode.USD_CONVERSION_TURBO
         val connectedWallet = prefs.getString(KEY_CONNECTED_WALLET, AnikaSeedData.VALIDATOR_TREASURY_ADDRESS)
             ?.trim()?.ifBlank { AnikaSeedData.VALIDATOR_TREASURY_ADDRESS }
             ?: AnikaSeedData.VALIDATOR_TREASURY_ADDRESS

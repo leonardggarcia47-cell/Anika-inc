@@ -122,6 +122,7 @@ import com.example.ui.screens.AnikaFinOsScreen
 import com.example.ui.screens.BaseTokenizationAndContractManagementScreen
 import com.example.ui.screens.AnikaCommerceAndTradingCardsScreen
 import com.example.ui.screens.AnikaGoogleSponsorshipScreen
+import com.example.ui.screens.ConsumerIntegrityAuditScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -179,6 +180,7 @@ object AnikaRoutes {
     const val ROUTE_BASE_TOKENIZATION_CONTRACTS = "base_tokenization_contracts"
     const val ROUTE_COMMERCE_TRADING_CARDS = "anika_commerce_trading_cards"
     const val ROUTE_GOOGLE_SPONSORSHIP = "google_startup_sponsorship"
+    const val ROUTE_CONSUMER_INTEGRITY_AUDIT = "consumer_integrity_audit"
 }
 
 private data class NavDestinationItem(
@@ -502,8 +504,17 @@ fun AnikaApp(
                                 modifier = Modifier.weight(1f),
                             ) {
                         composable(AnikaRoutes.ROUTE_APP_LAUNCHER) {
+                            val signalText = agentTradingState.lastMarketTrend?.let { trend ->
+                                "${trend.pair} • ${trend.trendSignal} (${String.format(java.util.Locale.US, "$%,.2f", trend.spotUsd)})"
+                            }
                             AppLauncherHubScreen(
                                 is247AgentActive = agentTradingState.isRunning || agentTradingState.is247ScheduleArmed,
+                                totalTradesExecuted = agentTradingState.totalTradesExecuted,
+                                lastMarketSignalText = signalText,
+                                onStartTokenTrading = {
+                                    viewModel.startAgentTradingService(context)
+                                    navigateToRoute(AnikaRoutes.ROUTE_AGENT_TRADING)
+                                },
                                 onLaunchApp = navigateToRoute,
                             )
                         }
@@ -680,6 +691,12 @@ fun AnikaApp(
                                 onConnectOrSyncCoinbasePayout = viewModel::syncCoinbaseWalletAsPayout,
                                 onExecuteViaCoinbaseWallet = { plan ->
                                     viewModel.executeExpertPlanViaCoinbaseWallet(plan) { url ->
+                                        openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                    }
+                                },
+                                onSelectLoopSpeed = viewModel::setTradingLoopSpeed,
+                                onTradeTokenForUsdNow = { tokenSymbol, usdAmount ->
+                                    viewModel.tradeTokenForUsdNow(tokenSymbol, usdAmount) { url ->
                                         openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
                                     }
                                 },
@@ -1913,6 +1930,22 @@ fun AnikaApp(
                                 onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
                                 onSubmitApplication = viewModel::submitGoogleSponsorshipApplication,
                                 onGeneratePitch = viewModel::generateGoogleSponsorshipPitch,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_CONSUMER_INTEGRITY_AUDIT) {
+                            val integrityState by viewModel.consumerIntegrityState.collectAsStateWithLifecycle()
+                            ConsumerIntegrityAuditScreen(
+                                state = integrityState,
+                                onSelectTab = viewModel::selectConsumerIntegrityTab,
+                                onDismissBanner = viewModel::dismissConsumerIntegrityBanner,
+                                onNavigateBack = { navigateToRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                                onCycleConductStatus = viewModel::cycleConductCheckStatus,
+                                onAddConductCheck = viewModel::addCustomConductCheck,
+                                onRecordExhibit = viewModel::recordEvidentiaryExhibit,
+                                onScanForVcViolations = viewModel::scanForVcViolations,
+                                onLogManualVcViolation = viewModel::logManualVcViolation,
+                                onToggleRemediationControl = viewModel::toggleRemediationControl,
+                                onFormatThreeStateResponse = viewModel::formatLiteralThreeStateResponse,
                             )
                         }
                     }

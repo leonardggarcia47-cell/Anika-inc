@@ -138,7 +138,7 @@ class NexusToolboxRobolectricTest {
 
             val (cdpState, cdpNote) = engine.evaluateCdpConnection()
             assertEquals(CdpConnectionState.NOT_CONNECTED, cdpState)
-            assertTrue(cdpNote.contains("Not connected", ignoreCase = true))
+            assertTrue(cdpNote.contains("Zero-key", ignoreCase = true))
 
             val ledger = engine.gasLedgerFlow.first()
             assertTrue(ledger.isNotEmpty())
@@ -270,7 +270,7 @@ class NexusToolboxRobolectricTest {
 
         composeRule.onNodeWithTag("nexus_toolbox_screen").assertIsDisplayed()
         composeRule.onNodeWithText("Workspaces: 12").assertIsDisplayed()
-        composeRule.onNodeWithText("CDP: NOT CONNECTED").assertIsDisplayed()
+        composeRule.onNodeWithText("CDP: ZERO-KEY MODE").assertIsDisplayed()
         composeRule.onNodeWithTag("nexus_toolbox_list")
             .performScrollToNode(hasTestTag("nexus_compile_contract_btn"))
         composeRule.onNodeWithTag("nexus_toolbox_list")

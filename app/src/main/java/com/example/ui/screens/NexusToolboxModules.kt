@@ -547,7 +547,7 @@ fun DeploymentManagementModuleSection(
                         text = if (cdpReady) {
                             state.cdpCredentialNote
                         } else {
-                            "Coinbase CDP: NOT CONNECTED (Credentials required in AI Studio Secrets: CDP_API_KEY_NAME & CDP_API_KEY_SECRET). Direct Coinbase Wallet factory signing remains available when gates pass."
+                            "Zero-key mode active: no API secrets needed. Direct Coinbase Wallet factory signing remains available when gates pass."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (cdpReady) brand.emerald else brand.amber,

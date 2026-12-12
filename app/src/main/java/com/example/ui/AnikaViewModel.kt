@@ -195,6 +195,11 @@ import com.example.nexus.TcgBattleMove
 import com.example.nexus.AnikaGoogleSponsorshipEngine
 import com.example.nexus.GoogleSponsorshipUiState
 import com.example.nexus.GoogleSponsorshipTab
+import com.example.nexus.ConsumerIntegrityAuditEngine
+import com.example.nexus.ConsumerIntegrityTab
+import com.example.nexus.ConsumerIntegrityUiState
+import com.example.nexus.OperationalResponseState
+import com.example.nexus.VcRuleCode
 import org.json.JSONObject
 import com.example.data.repository.AnikaRepository
 import com.example.data.repository.CloudSyncRepository
@@ -224,6 +229,7 @@ import com.example.wallet.BaseGasOptimizerEngine
 import com.example.wallet.BaseWalletTelemetryClient
 import com.example.wallet.BaseWalletTelemetryTool
 import com.example.wallet.ExpertTraderStrategyMode
+import com.example.wallet.TradingLoopSpeed
 import com.example.wallet.MevOpportunity
 import com.example.wallet.MarketPrediction
 import com.example.wallet.PredictiveAiAgentClient
@@ -644,6 +650,8 @@ class AnikaViewModel(
     val commerceCardsState: StateFlow<AnikaCommerceUiState> = commerceCardsEngine.state
     private val googleSponsorshipEngine = AnikaGoogleSponsorshipEngine()
     val googleSponsorshipState: StateFlow<GoogleSponsorshipUiState> = googleSponsorshipEngine.state
+    private val consumerIntegrityAuditEngine = ConsumerIntegrityAuditEngine()
+    val consumerIntegrityState: StateFlow<ConsumerIntegrityUiState> = consumerIntegrityAuditEngine.state
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -947,6 +955,37 @@ class AnikaViewModel(
             )
         }
         _messages.tryEmit("Switched Expert Trader strategy to ${mode.label}")
+    }
+
+    fun setTradingLoopSpeed(speed: TradingLoopSpeed) {
+        agentTradingBackgroundService.updateLoopSpeed(speed)
+        _messages.tryEmit("Trading speed set to ${speed.label}")
+    }
+
+    fun tradeTokenForUsdNow(
+        tokenSymbol: String,
+        usdAmount: Double,
+        onFallbackLaunch: ((String) -> Unit)? = null,
+    ) {
+        viewModelScope.launch {
+            val activePolicy = _agentWalletState.value.policy
+                .withVolumeTier(agentTradingBackgroundService.state.value.volumeTier)
+                .copy(strategyMode = ExpertTraderStrategyMode.USD_CONVERSION_TURBO)
+            val result = agentTradingBackgroundService.executeInstantTokenToUsdTrade(
+                tokenSymbol = tokenSymbol,
+                usdAmount = usdAmount,
+                basePolicy = activePolicy,
+            )
+            if (result != null) {
+                val (plan, eval) = result
+                _messages.tryEmit("Staged ${plan.tradeInput.amount} ${plan.tradeInput.token} → $${String.format(java.util.Locale.US, "%,.2f", eval.estimatedUsd)} USDC")
+                if (agentTradingBackgroundService.state.value.isWalletSessionConnected) {
+                    executeExpertPlanViaCoinbaseWallet(plan, onFallbackLaunch)
+                }
+            } else {
+                _messages.tryEmit(agentTradingBackgroundService.state.value.errorMessage ?: "Trade blocked by policy")
+            }
+        }
     }
 
     fun setAgentPayoutAddress(addressInput: String) {
@@ -13770,6 +13809,54 @@ class AnikaViewModel(
 
     fun generateGoogleSponsorshipPitch(sponsor: String, title: String, requestedUsd: Double) {
         googleSponsorshipEngine.generateNewPitchPacket(sponsor, title, requestedUsd)
+    }
+
+    fun selectConsumerIntegrityTab(tab: ConsumerIntegrityTab) {
+        consumerIntegrityAuditEngine.selectTab(tab)
+    }
+
+    fun dismissConsumerIntegrityBanner() {
+        consumerIntegrityAuditEngine.dismissBanner()
+    }
+
+    fun cycleConductCheckStatus(checkId: String) {
+        consumerIntegrityAuditEngine.cycleConductCheckStatus(checkId)
+    }
+
+    fun addCustomConductCheck(category: String, controlTitle: String, risk: String) {
+        consumerIntegrityAuditEngine.addCustomConductCheck(category, controlTitle, risk)
+    }
+
+    fun recordEvidentiaryExhibit(
+        product: String,
+        modelIdentifier: String,
+        accountTier: String,
+        invocationPayload: String,
+        rawResponseArtifact: String,
+    ) {
+        consumerIntegrityAuditEngine.recordEvidentiaryExhibit(
+            product = product,
+            modelIdentifier = modelIdentifier,
+            accountTier = accountTier,
+            invocationPayload = invocationPayload,
+            rawResponseArtifact = rawResponseArtifact,
+        )
+    }
+
+    fun scanForVcViolations(textToScan: String) {
+        consumerIntegrityAuditEngine.scanResponseForVcViolations(textToScan)
+    }
+
+    fun logManualVcViolation(rule: VcRuleCode, excerpt: String) {
+        consumerIntegrityAuditEngine.logManualVcViolation(rule, excerpt)
+    }
+
+    fun toggleRemediationControl(controlId: String) {
+        consumerIntegrityAuditEngine.toggleRemediationControl(controlId)
+    }
+
+    fun formatLiteralThreeStateResponse(stateType: OperationalResponseState, detail: String) {
+        consumerIntegrityAuditEngine.formatLiteralThreeStateResponse(stateType, detail)
     }
 
     class Factory(

@@ -1,6 +1,5 @@
 package com.example.finos
 
-import com.example.BuildConfig
 import com.example.data.local.AnikaFinOsDao
 import com.example.data.local.LedgerAuditDao
 import com.example.data.local.MuseBusinessOpsDao
@@ -37,19 +36,15 @@ data class FinOsExternalCredentials(
 
 object FinOsCredentialProvider {
     fun resolveBankRail(): FinOsExternalCredentials {
-        val cid = runCatching { BuildConfig.ANIKA_BANK_RAIL_CLIENT_ID }.getOrDefault("")
-        val sec = runCatching { BuildConfig.ANIKA_BANK_RAIL_SECRET }.getOrDefault("")
-        return FinOsExternalCredentials(cid, sec, "AI Studio Secrets (ANIKA_BANK_RAIL)")
+        return FinOsExternalCredentials("", "", "Zero-key local mode")
     }
 
     fun resolvePaymentProcessor(): FinOsExternalCredentials {
-        val key = runCatching { BuildConfig.ANIKA_PAYMENT_PROCESSOR_KEY }.getOrDefault("")
-        return FinOsExternalCredentials("PROCESSOR", key, "AI Studio Secrets (ANIKA_PAYMENT_PROCESSOR_KEY)")
+        return FinOsExternalCredentials("PROCESSOR", "", "Zero-key local mode")
     }
 
     fun resolveCapitalFundingRail(): FinOsExternalCredentials {
-        val key = runCatching { BuildConfig.ANIKA_CAPITAL_FUNDING_API_KEY }.getOrDefault("")
-        return FinOsExternalCredentials("CAPITAL_LENDER", key, "AI Studio Secrets (ANIKA_CAPITAL_FUNDING_API_KEY)")
+        return FinOsExternalCredentials("CAPITAL_LENDER", "", "Zero-key local mode")
     }
 }
 

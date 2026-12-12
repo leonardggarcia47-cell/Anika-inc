@@ -108,10 +108,7 @@ object MeshKeyPrefsStore {
         }
     }
 
-    fun readBuildConfigEtherscanKey(): String {
-        val fromBuildConfig = runCatching { BuildConfig.ETHERSCAN_API_KEY }.getOrDefault("").trim()
-        return if (fromBuildConfig == PLACEHOLDER_SENTINEL) "" else fromBuildConfig
-    }
+    fun readBuildConfigEtherscanKey(): String = ""
 
     fun loadConfig(context: Context?): Pair<MeshNodeConfig, String> {
         val buildKey = readBuildConfigEtherscanKey()

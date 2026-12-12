@@ -1,6 +1,5 @@
 package com.example.nexus
 
-import com.example.BuildConfig
 import com.example.data.local.NexusToolboxDao
 import com.example.data.local.OnchainDeploymentDao
 import com.example.data.model.NexusDeploymentRecordEntity
@@ -35,11 +34,11 @@ enum class NexusToolboxTab(val title: String, val shortBadge: String) {
 
 enum class CdpConnectionState(val statusLabel: String, val badgeText: String) {
     NOT_CONNECTED(
-        statusLabel = "Not connected • CDP credentials required in AI Studio Secrets (CDP_API_KEY_NAME, CDP_API_KEY_SECRET)",
-        badgeText = "NOT CONNECTED",
+        statusLabel = "Zero-key Base 8453 mode • Direct Coinbase Wallet signing active (no API secret keys needed)",
+        badgeText = "ZERO-KEY MODE",
     ),
     CREDENTIALS_CONFIGURED(
-        statusLabel = "CDP credentials configured via BuildConfig • Ready for authenticated factory & Paymaster operations",
+        statusLabel = "CDP credentials configured • Ready for authenticated factory & Paymaster operations",
         badgeText = "CDP READY",
     ),
 }
@@ -53,7 +52,7 @@ data class NexusToolboxUiState(
     val gasLedger: List<NexusGasSponsorshipLedgerEntity> = emptyList(),
     val ipLiquidatorAssets: List<VerifiedAssetRecord> = emptyList(),
     val cdpConnectionState: CdpConnectionState = CdpConnectionState.NOT_CONNECTED,
-    val cdpCredentialNote: String = "Not connected • CDP credentials required",
+    val cdpCredentialNote: String = "Zero-key mode active • Direct Coinbase Wallet factory signing available without API secrets",
     val connectedWalletAddress: String? = null,
     val walletChainId: Long = LeonardGarciaRegistry.BASE_CHAIN_ID,
     val isCoinbaseWalletInstalled: Boolean = false,
@@ -77,9 +76,7 @@ class NexusToolboxEngine(
     private val dao: NexusToolboxDao,
     private val onchainDeploymentDao: OnchainDeploymentDao? = null,
     private val baseRpcClient: BaseRpcClient = HttpBaseRpcClient(),
-    private val cdpCredentialProvider: () -> Pair<String, String> = {
-        BuildConfig.CDP_API_KEY_NAME to BuildConfig.CDP_API_KEY_SECRET
-    },
+    private val cdpCredentialProvider: () -> Pair<String, String> = { "" to "" },
 ) {
     val workspacesFlow: Flow<List<NexusWorkspaceEntity>> = dao.observeWorkspaces()
     val securityChecksFlow: Flow<List<NexusSecurityCheckEntity>> = dao.observeSecurityChecks()
@@ -108,7 +105,7 @@ class NexusToolboxEngine(
             val masked = if (cleanName.length > 8) "${cleanName.take(4)}…${cleanName.takeLast(4)}" else "****"
             CdpConnectionState.CREDENTIALS_CONFIGURED to "CDP credentials loaded ($masked) • Coinbase Smart Contract Factory & Paymaster ready"
         } else {
-            CdpConnectionState.NOT_CONNECTED to "Not connected • CDP credentials required (set CDP_API_KEY_NAME & CDP_API_KEY_SECRET in AI Studio Secrets)"
+            CdpConnectionState.NOT_CONNECTED to "Zero-key mode active • Direct Coinbase Wallet factory signing available without API secrets"
         }
     }
 
