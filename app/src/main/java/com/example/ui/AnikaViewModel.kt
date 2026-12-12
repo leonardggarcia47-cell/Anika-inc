@@ -191,6 +191,9 @@ import com.example.nexus.BaseTokenizationUiState
 import com.example.nexus.AnikaCommerceAndTradingCardsEngine
 import com.example.nexus.AnikaCommerceUiState
 import com.example.nexus.AnikaCommerceTab
+import com.example.nexus.AnikaGoogleSponsorshipEngine
+import com.example.nexus.GoogleSponsorshipUiState
+import com.example.nexus.GoogleSponsorshipTab
 import org.json.JSONObject
 import com.example.data.repository.AnikaRepository
 import com.example.data.repository.CloudSyncRepository
@@ -638,6 +641,8 @@ class AnikaViewModel(
     val baseTokenizationState: StateFlow<BaseTokenizationUiState> = _baseTokenizationMeta.asStateFlow()
     private val commerceCardsEngine = AnikaCommerceAndTradingCardsEngine()
     val commerceCardsState: StateFlow<AnikaCommerceUiState> = commerceCardsEngine.state
+    private val googleSponsorshipEngine = AnikaGoogleSponsorshipEngine()
+    val googleSponsorshipState: StateFlow<GoogleSponsorshipUiState> = googleSponsorshipEngine.state
     val securityIntelligenceState: StateFlow<SecurityIntelligenceUiState> = _securityMeta.asStateFlow()
     val blockchainCommandState: StateFlow<BlockchainCommandUiState> = _blockchainMeta.asStateFlow()
     val movieStudioState: StateFlow<MovieStudioUiState> = _movieStudioMeta.asStateFlow()
@@ -13728,6 +13733,22 @@ class AnikaViewModel(
 
     fun optimizeRetailReadiness() {
         commerceCardsEngine.optimizeRetailReadiness()
+    }
+
+    fun selectGoogleSponsorshipTab(tab: GoogleSponsorshipTab) {
+        googleSponsorshipEngine.selectTab(tab)
+    }
+
+    fun dismissGoogleSponsorshipBanner() {
+        googleSponsorshipEngine.dismissBanner()
+    }
+
+    fun submitGoogleSponsorshipApplication(programId: String) {
+        googleSponsorshipEngine.submitSponsorshipApplication(programId)
+    }
+
+    fun generateGoogleSponsorshipPitch(sponsor: String, title: String, requestedUsd: Double) {
+        googleSponsorshipEngine.generateNewPitchPacket(sponsor, title, requestedUsd)
     }
 
     class Factory(

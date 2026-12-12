@@ -123,6 +123,14 @@ fun AppLauncherHubScreen(
             route = "anika_commerce_trading_cards",
             isHot = true,
         ),
+        BuiltInAppItem(
+            id = "google_startup_sponsorship",
+            title = "Google Startup Funding & Sponsorship",
+            subtitle = "Cloud Grants, Gemini AI Credits & Pitch Packets",
+            icon = Icons.Filled.Verified,
+            route = "google_startup_sponsorship",
+            isHot = true,
+        ),
     )
 
     LazyVerticalGrid(
