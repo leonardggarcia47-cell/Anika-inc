@@ -191,6 +191,7 @@ import com.example.nexus.BaseTokenizationUiState
 import com.example.nexus.AnikaCommerceAndTradingCardsEngine
 import com.example.nexus.AnikaCommerceUiState
 import com.example.nexus.AnikaCommerceTab
+import com.example.nexus.TcgBattleMove
 import com.example.nexus.AnikaGoogleSponsorshipEngine
 import com.example.nexus.GoogleSponsorshipUiState
 import com.example.nexus.GoogleSponsorshipTab
@@ -13733,6 +13734,26 @@ class AnikaViewModel(
 
     fun optimizeRetailReadiness() {
         commerceCardsEngine.optimizeRetailReadiness()
+    }
+
+    fun selectBattleMatchup(playerCardId: String, opponentCardId: String) {
+        commerceCardsEngine.selectBattleMatchup(playerCardId, opponentCardId)
+    }
+
+    fun startBattleWithCard(cardId: String) {
+        commerceCardsEngine.startBattleWithCard(cardId)
+    }
+
+    fun swapBattleSides() {
+        commerceCardsEngine.swapBattleCards()
+    }
+
+    fun executeBattleMove(move: TcgBattleMove) {
+        commerceCardsEngine.executeBattleMove(move)
+    }
+
+    fun resetTcgBattle() {
+        commerceCardsEngine.resetBattle()
     }
 
     fun selectGoogleSponsorshipTab(tab: GoogleSponsorshipTab) {

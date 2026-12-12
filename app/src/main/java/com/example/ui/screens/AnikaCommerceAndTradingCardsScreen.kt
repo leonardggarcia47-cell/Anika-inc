@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Games
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Token
 import androidx.compose.material.icons.filled.TrendingUp
@@ -61,6 +62,7 @@ import com.example.nexus.AnikaCommerceUiState
 import com.example.nexus.AnikaToyAndGameLine
 import com.example.nexus.AnikaTradingCard
 import com.example.nexus.EcommerceChannelItem
+import com.example.nexus.TcgBattleMove
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -74,6 +76,11 @@ fun AnikaCommerceAndTradingCardsScreen(
     onSyncChannel: (String) -> Unit,
     onMintCard: (String, String, String, Int, Int, Int) -> Unit,
     onOptimizeRetail: () -> Unit,
+    onSelectBattleMatchup: (String, String) -> Unit = { _, _ -> },
+    onStartBattleWithCard: (String) -> Unit = {},
+    onSwapBattleSides: () -> Unit = {},
+    onExecuteBattleMove: (TcgBattleMove) -> Unit = {},
+    onResetBattle: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val currencyFormat = NumberFormat.getCurrencyInstance(Locale.US)
@@ -214,6 +221,7 @@ fun AnikaCommerceAndTradingCardsScreen(
                             when (tab) {
                                 AnikaCommerceTab.MULTICHANNEL_RETAIL -> Icon(Icons.Filled.Store, contentDescription = null)
                                 AnikaCommerceTab.TRADING_CARD_ARENA -> Icon(Icons.Filled.Token, contentDescription = null)
+                                AnikaCommerceTab.BATTLE_SIMULATOR -> Icon(Icons.Filled.SportsEsports, contentDescription = null)
                                 AnikaCommerceTab.TOYS_AND_GAMES -> Icon(Icons.Filled.Games, contentDescription = null)
                                 AnikaCommerceTab.PROFIT_ROADMAP -> Icon(Icons.Filled.TrendingUp, contentDescription = null)
                             }
@@ -240,6 +248,17 @@ fun AnikaCommerceAndTradingCardsScreen(
                         TradingCardArenaTab(
                             cards = state.tradingCards,
                             onMintCard = onMintCard,
+                            onBattleWithCard = onStartBattleWithCard,
+                        )
+                    }
+                    AnikaCommerceTab.BATTLE_SIMULATOR -> {
+                        TcgBattleArenaTab(
+                            cards = state.tradingCards,
+                            battleState = state.battleState,
+                            onSelectMatchup = onSelectBattleMatchup,
+                            onSwapSides = onSwapBattleSides,
+                            onExecuteMove = onExecuteBattleMove,
+                            onResetBattle = onResetBattle,
                         )
                     }
                     AnikaCommerceTab.TOYS_AND_GAMES -> {
@@ -369,6 +388,7 @@ fun MultichannelRetailTab(
 fun TradingCardArenaTab(
     cards: List<AnikaTradingCard>,
     onMintCard: (String, String, String, Int, Int, Int) -> Unit,
+    onBattleWithCard: (String) -> Unit = {},
 ) {
     val currencyFormat = NumberFormat.getCurrencyInstance(Locale.US)
 
@@ -526,6 +546,19 @@ fun TradingCardArenaTab(
                                 ),
                             )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { onBattleWithCard(card.cardId) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("battle_with_card_${card.cardId}"),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Icon(Icons.Filled.SportsEsports, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Battle in Arena (${card.archetype.displayName})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

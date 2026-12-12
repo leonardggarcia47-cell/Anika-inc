@@ -1897,6 +1897,11 @@ fun AnikaApp(
                                 onSyncChannel = viewModel::syncCommerceChannel,
                                 onMintCard = viewModel::mintAnikaTradingCard,
                                 onOptimizeRetail = viewModel::optimizeRetailReadiness,
+                                onSelectBattleMatchup = viewModel::selectBattleMatchup,
+                                onStartBattleWithCard = viewModel::startBattleWithCard,
+                                onSwapBattleSides = viewModel::swapBattleSides,
+                                onExecuteBattleMove = viewModel::executeBattleMove,
+                                onResetBattle = viewModel::resetTcgBattle,
                             )
                         }
                         composable(AnikaRoutes.ROUTE_GOOGLE_SPONSORSHIP) {
