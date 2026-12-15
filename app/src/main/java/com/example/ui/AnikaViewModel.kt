@@ -978,12 +978,34 @@ class AnikaViewModel(
             )
             if (result != null) {
                 val (plan, eval) = result
-                _messages.tryEmit("Staged ${plan.tradeInput.amount} ${plan.tradeInput.token} → $${String.format(java.util.Locale.US, "%,.2f", eval.estimatedUsd)} USDC")
+                _messages.tryEmit("Staged ${plan.tradeInput.amount} ${plan.tradeInput.token} → $${String.format(java.util.Locale.US, "%,.2f", eval.estimatedUsd)} ${plan.tradeInput.tokenOut}")
                 if (agentTradingBackgroundService.state.value.isWalletSessionConnected) {
                     executeExpertPlanViaCoinbaseWallet(plan, onFallbackLaunch)
                 }
             } else {
                 _messages.tryEmit(agentTradingBackgroundService.state.value.errorMessage ?: "Trade blocked by policy")
+            }
+        }
+    }
+
+    fun placeAllTokensOnMarket() {
+        viewModelScope.launch {
+            val activePolicy = _agentWalletState.value.policy
+                .withVolumeTier(agentTradingBackgroundService.state.value.volumeTier)
+                .copy(strategyMode = ExpertTraderStrategyMode.USD_CONVERSION_TURBO)
+            val placements = agentTradingBackgroundService.placeAllTokensOnMarket(activePolicy)
+            if (placements.isNotEmpty()) {
+                val totalUsd = placements.sumOf { it.orderUsd }
+                _messages.tryEmit(
+                    String.format(
+                        Locale.US,
+                        "Placed all %d tokens on Base 8453 market ($%,.2f staged)",
+                        placements.size,
+                        totalUsd,
+                    ),
+                )
+            } else {
+                _messages.tryEmit(agentTradingBackgroundService.state.value.errorMessage ?: "Market placement blocked by policy")
             }
         }
     }

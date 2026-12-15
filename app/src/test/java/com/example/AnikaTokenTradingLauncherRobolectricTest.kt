@@ -296,4 +296,92 @@ class AnikaTokenTradingLauncherRobolectricTest {
         assertEquals("WETH", tradedToken)
         assertEquals(250.0, tradedUsd ?: 0.0, 0.01)
     }
+
+    @Test
+    fun `expanded trade wallet allows all 8 Base tokens and places all 8 on market`() = runBlocking {
+        val fakeCoinbase = object : CoinbaseInfrastructureClient {
+            override suspend fun fetchLiveInfrastructure(): Result<CoinbaseInfrastructureSnapshot> =
+                Result.success(
+                    CoinbaseInfrastructureSnapshot(
+                        ethQuote = CoinbasePairQuote(
+                            pair = "ETH-USD",
+                            baseSymbol = "ETH",
+                            spotUsd = 2600.0,
+                            open24hUsd = 2500.0,
+                            high24hUsd = 2650.0,
+                            low24hUsd = 2480.0,
+                            volume24hBase = 40_000.0,
+                            change24hPercent = 2.0,
+                        ),
+                        btcSpotUsd = 92_000.0,
+                        solSpotUsd = 195.0,
+                        baseBlockNumber = 29_000_000L,
+                        baseGasGwei = 0.004,
+                        fetchedAtUtc = "12:05:00",
+                        sources = listOf("api.coinbase.com", "https://mainnet.base.org"),
+                    ),
+                )
+        }
+        val service = AgentTradingBackgroundService(coinbaseClient = fakeCoinbase)
+        val policy = AgentWalletPolicy().withVolumeTier(com.example.wallet.AgentVolumeTier.MARKET_MAKER_PRO)
+
+        assertTrue(policy.allowedTokens.containsAll(setOf("ETH", "WETH", "USDC", "USDBC", "CBETH", "CBBTC", "\$ANIKA", "ELAMBO")))
+        assertEquals(50_000.0, policy.maxTradeUsd, 0.01)
+
+        val placements = service.placeAllTokensOnMarket(policy)
+        assertEquals(8, placements.size)
+        val symbols = placements.map { it.symbol }.toSet()
+        assertEquals(setOf("ETH", "ANIKA", "USDC", "WETH", "cbBTC", "cbETH", "USDbC", "ELAMBO"), symbols)
+
+        val cbBtcPlacement = placements.first { it.symbol == "cbBTC" }
+        assertEquals("cbBTC-USDC", cbBtcPlacement.quotePair)
+        assertEquals(92_000.0, cbBtcPlacement.spotUsd, 0.01)
+
+        val elamboPlacement = placements.first { it.symbol == "ELAMBO" }
+        assertEquals("ELAMBO-USDC", elamboPlacement.quotePair)
+        assertEquals(25_000.0, elamboPlacement.spotUsd, 0.01)
+
+        assertEquals(8, service.state.value.marketPlacements.size)
+        assertEquals(8, service.state.value.stagedExecutionsCount)
+        assertEquals(2_000.0, service.state.value.stagedVolumeUsd, 5.0)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h915dp")
+    fun `agent trading screen expanded wallet market card triggers place all tokens and sign swap`() = runBlocking {
+        val service = AgentTradingBackgroundService()
+        val placements = service.placeAllTokensOnMarket(AgentWalletPolicy())
+        var placeAllClicked = false
+        var signedSymbol: String? = null
+
+        composeRule.setContent {
+            AgentTradingScreen(
+                serviceState = service.state.value.copy(marketPlacements = placements),
+                linkedWalletAddress = null,
+                onConnectWalletAndStart247 = {},
+                onStartService = {},
+                onStopService = {},
+                onRunScanNow = {},
+                onToggleAutoDispatch = {},
+                onSelectVolumeTier = {},
+                onSelectStrategyMode = {},
+                onSetPayoutAddress = {},
+                onUseCoinbaseProfilePayout = {},
+                onOpenCoinbaseProfile = {},
+                onConnectOrSyncCoinbasePayout = {},
+                onExecuteViaCoinbaseWallet = { signedSymbol = it.tradeInput.token },
+                onPlaceAllTokensOnMarket = { placeAllClicked = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("agent_trading_screen")
+            .performScrollToNode(hasTestTag("expanded_trade_wallet_market_card"))
+        composeRule.onNodeWithTag("expanded_trade_wallet_market_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("place_all_tokens_market_btn").performClick()
+        assertTrue(placeAllClicked)
+
+        composeRule.onNodeWithTag("market_placement_row_cbBTC").assertIsDisplayed()
+        composeRule.onNodeWithTag("sign_market_placement_cbBTC").performClick()
+        assertEquals("CBBTC", signedSymbol)
+    }
 }

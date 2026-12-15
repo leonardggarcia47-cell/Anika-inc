@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -89,6 +90,7 @@ fun AgentTradingScreen(
     onExecuteViaCoinbaseWallet: (AutomatedRebalancePlan) -> Unit,
     onSelectLoopSpeed: (TradingLoopSpeed) -> Unit = {},
     onTradeTokenForUsdNow: (String, Double) -> Unit = { _, _ -> },
+    onPlaceAllTokensOnMarket: () -> Unit = {},
 ) {
     val brand = LocalAnikaBrandColors.current
     val context = LocalContext.current
@@ -386,7 +388,7 @@ fun AgentTradingScreen(
         item {
             var selectedSellToken by rememberSaveable { mutableStateOf("ETH") }
             var selectedUsdAmount by rememberSaveable { mutableStateOf(100.0) }
-            val sellTokens = listOf("ETH", "WETH", "cbETH", "\$ANIKA")
+            val sellTokens = listOf("ETH", "WETH", "cbETH", "cbBTC", "\$ANIKA", "USDbC", "ELAMBO")
             val usdAmounts = listOf(25.0, 100.0, 250.0, 1000.0)
 
             Surface(
@@ -500,6 +502,146 @@ fun AgentTradingScreen(
                             text = "Trade $selectedSellToken → $${selectedUsdAmount.toInt()} USD (USDC) Now",
                             fontWeight = FontWeight.Bold,
                         )
+                    }
+                }
+            }
+        }
+
+        // 1C. Expanded Trade Wallet • Place All Base Mainnet Tokens on Market
+        item {
+            val allTokens = com.example.wallet.LeonardGarciaRegistry.integratedTokens
+            val placements = serviceState.marketPlacements
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    1.25.dp,
+                    if (placements.isNotEmpty()) brand.cyan.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("expanded_trade_wallet_market_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "EXPANDED TRADE WALLET • ALL ${allTokens.size} TOKENS",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = brand.cyan,
+                            )
+                            Text(
+                                text = "ETH, \$ANIKA, USDC, WETH, cbBTC, cbETH, USDbC & ELAMBO on Base 8453 market",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Badge(
+                            containerColor = if (placements.isNotEmpty()) brand.emeraldContainer else brand.cyanContainer,
+                        ) {
+                            Text(
+                                text = if (placements.isNotEmpty()) {
+                                    "${placements.size}/${allTokens.size} ON MARKET"
+                                } else {
+                                    "${allTokens.size} TOKENS"
+                                },
+                                color = if (placements.isNotEmpty()) brand.emerald else brand.cyan,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        allTokens.forEach { spec ->
+                            val placed = placements.any { it.symbol.equals(spec.symbol, ignoreCase = true) }
+                            FilterChip(
+                                selected = placed,
+                                onClick = { onTradeTokenForUsdNow(spec.symbol, 100.0) },
+                                label = { Text(spec.symbol, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("wallet_market_token_chip_${spec.symbol}"),
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = onPlaceAllTokensOnMarket,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = brand.cyan,
+                            contentColor = brand.onCyan,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("place_all_tokens_market_btn"),
+                    ) {
+                        Icon(Icons.Filled.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (placements.isEmpty()) {
+                                "Place All ${allTokens.size} Tokens on Market"
+                            } else {
+                                "Refresh All ${allTokens.size} Market Listings"
+                            },
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
+                    if (placements.isNotEmpty()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        placements.forEach { placement ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .testTag("market_placement_row_${placement.symbol}"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${placement.quotePair} • ${placement.amountDisplay}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "Spot $%,.2f • Order $%,.2f • %s",
+                                            placement.spotUsd,
+                                            placement.orderUsd,
+                                            if (placement.status == "ONCHAIN_SIGNED") "ON-CHAIN SIGNED" else "ON MARKET (STAGED)",
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (placement.status == "ONCHAIN_SIGNED") brand.emerald else brand.cyan,
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { onExecuteViaCoinbaseWallet(placement.plan) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("sign_market_placement_${placement.symbol}"),
+                                ) {
+                                    Text("Sign Swap", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -35,6 +35,13 @@ enum class AgentVolumeTier(
         humanApprovalThresholdUsd = 5_000.0,
         maxSlippageBps = 150,
     ),
+    MARKET_MAKER_PRO(
+        label = "Expanded ($50k / $500k)",
+        maxTradeUsd = 50_000.0,
+        dailySpendLimitUsd = 500_000.0,
+        humanApprovalThresholdUsd = 25_000.0,
+        maxSlippageBps = 200,
+    ),
 }
 
 enum class ExpertTraderStrategyMode(
@@ -67,7 +74,7 @@ data class AllowedRouter(
 data class AgentWalletPolicy(
     val chainId: Long = 8453L,
     val chainName: String = "Base Mainnet",
-    val allowedTokens: Set<String> = setOf("ETH", "WETH", "USDC", "USDBC", "CBETH", "\$ANIKA"),
+    val allowedTokens: Set<String> = setOf("ETH", "WETH", "USDC", "USDBC", "CBETH", "CBBTC", "\$ANIKA", "ELAMBO"),
     val allowedSpenders: List<AllowedRouter> = listOf(
         AllowedRouter(
             address = "0x0000000000001fF3684f28c67538d4D072C22734",
@@ -156,7 +163,9 @@ object AgentWalletEngine {
         "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" to "USDC",
         "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca" to "USDBC",
         "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22" to "CBETH",
+        "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf" to "CBBTC",
         AnikaSeedData.ANIKA_TOKEN_ADDRESS.lowercase(Locale.US) to "\$ANIKA",
+        LeonardGarciaRegistry.ELECTRIC_LAMBORGHINI_DEFAULT.lowercase(Locale.US) to "ELAMBO",
     )
 
     fun normalizeToken(rawToken: String): String {
@@ -175,6 +184,7 @@ object AgentWalletEngine {
         return when (normalized) {
             "USDBC" -> "USDbC"
             "CBETH" -> "cbETH"
+            "CBBTC" -> "cbBTC"
             else -> normalized
         }
     }
@@ -183,12 +193,15 @@ object AgentWalletEngine {
         normalizedToken: String,
         amount: Double,
         ethUsdPrice: Double,
+        btcUsdPrice: Double = 91_000.0,
     ): Double {
         val unitUsd = when (normalizedToken) {
             "ETH", "WETH" -> ethUsdPrice
             "CBETH" -> ethUsdPrice * 1.07
+            "CBBTC" -> btcUsdPrice
             "USDC", "USDBC" -> 1.0
             "\$ANIKA" -> 0.25
+            "ELAMBO" -> 25_000.0
             else -> 0.0
         }
         return amount * unitUsd
@@ -200,6 +213,7 @@ object AgentWalletEngine {
         ethUsdPrice: Double = 2500.0,
         spentTodayUsd: Double = 0.0,
         liveMode: Boolean = true,
+        btcUsdPrice: Double = 91_000.0,
     ): ProposeTradeResult {
         val cleanAction = input.action.trim().lowercase(Locale.US)
         val normIn = normalizeToken(input.token)
@@ -255,7 +269,8 @@ object AgentWalletEngine {
         }
 
         val effectiveEthUsd = if (ethUsdPrice > 0.0) ethUsdPrice else 2500.0
-        val estimatedUsd = estimateUsd(normIn, parsedAmount, effectiveEthUsd)
+        val effectiveBtcUsd = if (btcUsdPrice > 0.0) btcUsdPrice else 91_000.0
+        val estimatedUsd = estimateUsd(normIn, parsedAmount, effectiveEthUsd, effectiveBtcUsd)
 
         if (estimatedUsd > policy.maxTradeUsd) {
             return denied(
@@ -285,8 +300,10 @@ object AgentWalletEngine {
         val outUnitUsd = when (normOut) {
             "ETH", "WETH" -> effectiveEthUsd
             "CBETH" -> effectiveEthUsd * 1.07
+            "CBBTC" -> effectiveBtcUsd
             "USDC", "USDBC" -> 1.0
             "\$ANIKA" -> 0.25
+            "ELAMBO" -> 25_000.0
             else -> 1.0
         }
         val estimatedOutAmount = if (outUnitUsd > 0.0) estimatedUsd / outUnitUsd else 0.0

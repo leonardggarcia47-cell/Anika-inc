@@ -57,6 +57,23 @@ enum class TradingLoopSpeed(
     STANDARD_15S(15_000L, "15s Standard"),
 }
 
+data class TokenMarketPlacement(
+    val id: String,
+    val symbol: String,
+    val name: String,
+    val contractAddress: String,
+    val standard: String,
+    val quotePair: String,
+    val spotUsd: Double,
+    val orderUsd: Double,
+    val amountDisplay: String,
+    val marketVenue: String,
+    val status: String, // "ON_MARKET_STAGED" or "ONCHAIN_SIGNED"
+    val baseScanUrl: String,
+    val placedAtUtc: String,
+    val plan: AutomatedRebalancePlan,
+)
+
 data class AgentTradingServiceState(
     val isRunning: Boolean = false,
     val isScanningNow: Boolean = false,
@@ -91,6 +108,9 @@ data class AgentTradingServiceState(
     val lastVerifiedTxHash: String? = null,
     val connectionReport: WalletAgentConnectionReport? = null,
     val logs: List<AgentTradingLogEntry> = emptyList(),
+    val marketPlacements: List<TokenMarketPlacement> = emptyList(),
+    val btcSpotUsd: Double = 91_000.0,
+    val expandedTradeWalletTokens: List<String> = listOf("ETH", "\$ANIKA", "USDC", "WETH", "cbBTC", "cbETH", "USDbC", "ELAMBO"),
     val errorMessage: String? = null,
 )
 
@@ -243,34 +263,41 @@ class AgentTradingBackgroundService(
     ): Pair<AutomatedRebalancePlan, ProposeTradeResult>? {
         val effectivePolicy = buildEffectiveExpertPolicy(basePolicy)
         val normIn = AgentWalletEngine.normalizeToken(tokenSymbol)
-        val spotEth = runCatching {
-            withTimeoutOrNull(3_000L) { coinbaseClient.fetchLiveInfrastructure().getOrNull()?.ethQuote?.spotUsd }
-        }.getOrNull()?.takeIf { it > 0.0 }
+        val snap = runCatching {
+            withTimeoutOrNull(3_000L) { coinbaseClient.fetchLiveInfrastructure().getOrNull() }
+        }.getOrNull()
+        val spotEth = snap?.ethQuote?.spotUsd?.takeIf { it > 0.0 }
             ?: _state.value.lastMarketTrend?.spotUsd?.takeIf { it > 0.0 }
             ?: 2500.0
+        val spotBtc = snap?.btcSpotUsd?.takeIf { it > 0.0 }
+            ?: _state.value.btcSpotUsd.takeIf { it > 0.0 }
+            ?: 91_000.0
 
         val unitUsd = when (normIn) {
             "ETH", "WETH" -> spotEth
             "CBETH" -> spotEth * 1.07
+            "CBBTC" -> spotBtc
             "\$ANIKA" -> 0.25
+            "ELAMBO" -> 25_000.0
             else -> 1.0
         }
+        val targetOut = if (normIn == "USDC") "ETH" else "USDC"
         val boundedUsd = usdAmount.coerceIn(10.0, effectivePolicy.maxTradeUsd)
         val tokenQty = boundedUsd / unitUsd
-        val amountStr = if (normIn == "\$ANIKA") {
-            String.format(Locale.US, "%.2f", tokenQty)
-        } else {
-            String.format(Locale.US, "%.5f", tokenQty)
+        val amountStr = when (normIn) {
+            "\$ANIKA", "USDC", "USDBC" -> String.format(Locale.US, "%.2f", tokenQty)
+            else -> String.format(Locale.US, "%.5f", tokenQty)
         }
+        val displayIn = AgentWalletEngine.displayTokenSymbol(normIn)
 
         val tradeInput = ProposeTradeInput(
             action = "swap",
             token = normIn,
-            tokenOut = "USDC",
+            tokenOut = targetOut,
             amount = amountStr,
             to = effectivePolicy.defaultRouterAddress,
             slippageBps = 50.coerceAtMost(effectivePolicy.maxSlippageBps),
-            reason = String.format(Locale.US, "Fast Token -> USD: %s %s -> %.2f USDC", amountStr, normIn, boundedUsd),
+            reason = String.format(Locale.US, "Fast Market Swap: %s %s -> %.2f %s", amountStr, displayIn, boundedUsd, targetOut),
         )
 
         val evaluation = AgentWalletEngine.evaluate(
@@ -279,18 +306,19 @@ class AgentTradingBackgroundService(
             ethUsdPrice = spotEth,
             spentTodayUsd = _state.value.settledVolumeUsd,
             liveMode = true,
+            btcUsdPrice = spotBtc,
         )
 
         val analysis = MarketTrendAnalysis(
-            pair = "$normIn-USDC",
+            pair = "$displayIn-$targetOut",
             spotUsd = unitUsd,
             change24hPercent = 0.0,
             high24hUsd = unitUsd * 1.02,
             low24hUsd = unitUsd * 0.98,
             trendSignal = "TURBO_USD_CONVERSION",
-            recommendedAction = "SELL_${normIn}_FOR_USDC",
+            recommendedAction = "SELL_${normIn}_FOR_${targetOut}",
             targetTokenIn = normIn,
-            targetTokenOut = "USDC",
+            targetTokenOut = targetOut,
             suggestedAmountUsd = boundedUsd,
             confidenceScore = 0.96,
             strategyTag = "Fast Token → USD",
@@ -311,6 +339,7 @@ class AgentTradingBackgroundService(
                 lastMarketTrend = analysis,
                 lastRebalancePlan = plan,
                 pendingOnchainPlan = plan,
+                btcSpotUsd = spotBtc,
                 stagedExecutionsCount = nextStagedCount,
                 totalTradesExecuted = nextStagedCount + _state.value.onchainSettledCount,
                 stagedVolumeUsd = nextStagedVol,
@@ -319,8 +348,8 @@ class AgentTradingBackgroundService(
             )
             stagedTradeHandler?.invoke(plan, evaluation)
             addLog(
-                "Fast Token → USD (${evaluation.status})",
-                String.format(Locale.US, "%s %s → $%,.2f USDC • Router: %s", amountStr, normIn, evaluation.estimatedUsd, evaluation.routerLabel),
+                "Fast Token → $targetOut (${evaluation.status})",
+                String.format(Locale.US, "%s %s → $%,.2f %s • Router: %s", amountStr, displayIn, evaluation.estimatedUsd, targetOut, evaluation.routerLabel),
                 isSuccess = true,
             )
             return plan to evaluation
@@ -329,6 +358,137 @@ class AgentTradingBackgroundService(
             addLog("Fast Token → USD Blocked", evaluation.verdictReason, isSuccess = false)
             return null
         }
+    }
+
+    suspend fun placeAllTokensOnMarket(
+        basePolicy: AgentWalletPolicy,
+    ): List<TokenMarketPlacement> = cycleMutex.withLock {
+        val effectivePolicy = buildEffectiveExpertPolicy(basePolicy)
+        val snap = runCatching {
+            withTimeoutOrNull(3_000L) { coinbaseClient.fetchLiveInfrastructure().getOrNull() }
+        }.getOrNull()
+        val spotEth = snap?.ethQuote?.spotUsd?.takeIf { it > 0.0 }
+            ?: _state.value.lastMarketTrend?.spotUsd?.takeIf { it > 0.0 }
+            ?: 2500.0
+        val spotBtc = snap?.btcSpotUsd?.takeIf { it > 0.0 }
+            ?: _state.value.btcSpotUsd.takeIf { it > 0.0 }
+            ?: 91_000.0
+
+        val orderUsd = minOf(250.0, effectivePolicy.maxTradeUsd).coerceAtLeast(10.0)
+        val timestampUtc = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        val placements = mutableListOf<TokenMarketPlacement>()
+        var addedVolumeUsd = 0.0
+        var lastAllowedPlan: AutomatedRebalancePlan? = null
+        var lastTrend: MarketTrendAnalysis? = null
+
+        LeonardGarciaRegistry.integratedTokens.forEach { spec ->
+            val normIn = AgentWalletEngine.normalizeToken(spec.symbol)
+            val unitUsd = when (normIn) {
+                "ETH", "WETH" -> spotEth
+                "CBETH" -> spotEth * 1.07
+                "CBBTC" -> spotBtc
+                "\$ANIKA" -> 0.25
+                "ELAMBO" -> 25_000.0
+                else -> 1.0
+            }
+            val targetOut = if (normIn == "USDC") "ETH" else "USDC"
+            val qty = orderUsd / unitUsd
+            val amountStr = when (normIn) {
+                "\$ANIKA", "USDC", "USDBC" -> String.format(Locale.US, "%.2f", qty)
+                else -> String.format(Locale.US, "%.5f", qty)
+            }
+            val displayIn = AgentWalletEngine.displayTokenSymbol(normIn)
+            val pair = "$displayIn-$targetOut"
+            val tradeInput = ProposeTradeInput(
+                action = "swap",
+                token = normIn,
+                tokenOut = targetOut,
+                amount = amountStr,
+                to = effectivePolicy.defaultRouterAddress,
+                slippageBps = 75.coerceAtMost(effectivePolicy.maxSlippageBps),
+                reason = "All-Tokens Market Placement: $amountStr $displayIn -> $targetOut",
+            )
+            val evaluation = AgentWalletEngine.evaluate(
+                input = tradeInput,
+                policy = effectivePolicy,
+                ethUsdPrice = spotEth,
+                spentTodayUsd = _state.value.settledVolumeUsd,
+                liveMode = true,
+                btcUsdPrice = spotBtc,
+            )
+            val analysis = MarketTrendAnalysis(
+                pair = pair,
+                spotUsd = unitUsd,
+                change24hPercent = 0.0,
+                high24hUsd = unitUsd * 1.02,
+                low24hUsd = unitUsd * 0.98,
+                trendSignal = "ON_MARKET_ACTIVE",
+                recommendedAction = "PLACE_${spec.symbol}_MARKET",
+                targetTokenIn = normIn,
+                targetTokenOut = targetOut,
+                suggestedAmountUsd = evaluation.estimatedUsd,
+                confidenceScore = 0.95,
+                strategyTag = "Expanded Trade Wallet Market",
+            )
+            val plan = AutomatedRebalancePlan(
+                strategyName = "Expanded Trade Wallet Market (${spec.symbol})",
+                analysis = analysis,
+                tradeInput = tradeInput,
+                payoutAddress = effectivePolicy.payoutAddress,
+                expectedValueUsd = evaluation.estimatedUsd,
+                reason = tradeInput.reason,
+            )
+            if (evaluation.allowed) {
+                addedVolumeUsd += evaluation.estimatedUsd
+                lastAllowedPlan = plan
+                lastTrend = analysis
+                stagedTradeHandler?.invoke(plan, evaluation)
+                placements += TokenMarketPlacement(
+                    id = "mkt-${spec.id}",
+                    symbol = spec.symbol,
+                    name = spec.name,
+                    contractAddress = spec.contractAddress,
+                    standard = spec.standard,
+                    quotePair = pair,
+                    spotUsd = unitUsd,
+                    orderUsd = evaluation.estimatedUsd,
+                    amountDisplay = "$amountStr $displayIn",
+                    marketVenue = evaluation.routerLabel,
+                    status = "ON_MARKET_STAGED",
+                    baseScanUrl = spec.baseScanUrl,
+                    placedAtUtc = timestampUtc,
+                    plan = plan,
+                )
+            }
+        }
+
+        val nextStagedCount = _state.value.stagedExecutionsCount + placements.size
+        val nextStagedVol = _state.value.stagedVolumeUsd + addedVolumeUsd
+        _state.value = _state.value.copy(
+            marketPlacements = placements,
+            btcSpotUsd = spotBtc,
+            baseBlockNumber = snap?.baseBlockNumber ?: _state.value.baseBlockNumber,
+            baseGasGwei = snap?.baseGasGwei ?: _state.value.baseGasGwei,
+            lastMarketTrend = lastTrend ?: _state.value.lastMarketTrend,
+            lastRebalancePlan = lastAllowedPlan ?: _state.value.lastRebalancePlan,
+            pendingOnchainPlan = lastAllowedPlan ?: _state.value.pendingOnchainPlan,
+            stagedExecutionsCount = nextStagedCount,
+            totalTradesExecuted = nextStagedCount + _state.value.onchainSettledCount,
+            stagedVolumeUsd = nextStagedVol,
+            totalVolumeUsd = nextStagedVol + _state.value.settledVolumeUsd,
+            errorMessage = null,
+        )
+        addLog(
+            "All ${placements.size} Trade Wallet Tokens Placed on Market",
+            String.format(
+                Locale.US,
+                "Placed %s on Base 8453 market book ($%,.2f total staged) • Sign in Coinbase Wallet to execute on-chain",
+                placements.joinToString(", ") { it.symbol },
+                addedVolumeUsd,
+            ),
+            isSuccess = true,
+        )
+        placements
     }
 
     fun runImmediateExpertScan(basePolicy: AgentWalletPolicy) {
@@ -505,11 +665,19 @@ class AgentTradingBackgroundService(
     ) {
         val nextOnchainCount = _state.value.onchainSettledCount + 1
         val nextSettledVolume = _state.value.settledVolumeUsd + volumeUsd
+        val updatedPlacements = _state.value.marketPlacements.map { placement ->
+            if (placement.plan.analysis.recommendedAction == actionLabel) {
+                placement.copy(status = "ONCHAIN_SIGNED")
+            } else {
+                placement
+            }
+        }
         _state.value = _state.value.copy(
             onchainSettledCount = nextOnchainCount,
             totalTradesExecuted = _state.value.stagedExecutionsCount + nextOnchainCount,
             settledVolumeUsd = nextSettledVolume,
             totalVolumeUsd = _state.value.stagedVolumeUsd + nextSettledVolume,
+            marketPlacements = updatedPlacements,
             lastVerifiedTxHash = txHash,
             pendingOnchainPlan = null,
             errorMessage = null,

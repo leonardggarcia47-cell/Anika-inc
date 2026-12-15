@@ -700,6 +700,7 @@ fun AnikaApp(
                                         openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
                                     }
                                 },
+                                onPlaceAllTokensOnMarket = viewModel::placeAllTokensOnMarket,
                             )
                         }
 
