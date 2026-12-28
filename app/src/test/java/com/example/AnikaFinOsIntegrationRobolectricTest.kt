@@ -296,8 +296,11 @@ class AnikaFinOsIntegrationRobolectricTest {
             royaltyRatePercent = 25.0,
         ).getOrThrow()
         assertEquals(200_000L, stmt.payableRoyaltyCents)
+        val acctBefore = db.anikaFinOsDao().getTreasuryAccountById("ACCT-GARCIA-ROY-INT")!!.balanceCents
         val paid = repository.payGarciaSoundsRoyaltyStatement(stmt.statementId).getOrThrow()
         assertEquals("PAID", paid.payoutStatus)
+        val acctAfter = db.anikaFinOsDao().getTreasuryAccountById("ACCT-GARCIA-ROY-INT")!!.balanceCents
+        assertEquals(acctBefore + stmt.payableRoyaltyCents, acctAfter)
         assertTrue(db.musicAssetDao().getRoyaltiesForAssetOnce(stmt.musicOrIpAssetId).isNotEmpty())
 
         val entitiesList = db.anikaFinOsDao().getEntitiesOnce()

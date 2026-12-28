@@ -6,17 +6,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.data.local.AnikaDatabase
-import com.example.data.repository.AnikaRepository
-import com.example.nexus.UccMaturityWorkScheduler
-import com.example.ui.AnikaApp
-import com.example.ui.AnikaViewModel
-import com.example.ui.MeshBrowserViewModel
-import com.example.wallet.AndroidPriceAlertNotifier
-import com.example.wallet.BaseRpcPingScheduler
+import com.example.casino.CasinoViewModel
+import com.example.casino.PrefsCasinoChipStore
+import com.example.platform.AnikaPlatformHubScreen
+import com.example.platform.AnikaPlatformHubViewModel
+import com.example.tokenization.PrefsTokenizationStore
+import com.example.tokenization.TokenizationStudioViewModel
+import com.example.ui.theme.AnikaTheme
 import com.example.wallet.CoinbaseWalletManager
 import com.example.wallet.HttpBaseRpcClient
-import com.example.wallet.configureAppCheck
+import com.example.web3.PrefsIpCollateralWalletStore
+import com.example.web3.Web3AutomationScheduler
+import com.example.web3.Web3IpCollateralViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -24,7 +25,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         val manager = CoinbaseWalletManager(applicationContext) { intent ->
@@ -38,65 +38,52 @@ class MainActivity : ComponentActivity() {
             manager.handleDeepLinkResponse(uri)
         }
 
-        val database = AnikaDatabase.getInstance(applicationContext)
-        val repository = AnikaRepository(
-            dao = database.creatorLinkDao(),
-            ledgerDao = database.ledgerAuditDao(),
-            verifiedAssetDao = database.verifiedAssetDao(),
-            recipeDeedDao = database.recipeDeedDao(),
-            ownershipAttestationDao = database.ownershipAttestationDao(),
-            ethPriceAlertDao = database.ethPriceAlertDao(),
-            agentTradeProposalDao = database.agentTradeProposalDao(),
-            rpcNodePingDao = database.rpcNodePingDao(),
-            dataRevenueDisclosureDao = database.dataRevenueDisclosureDao(),
-            onchainDeploymentDao = database.onchainDeploymentDao(),
-            museSocialDao = database.museSocialDao(),
-            autonomousDao = database.autonomousDao(),
-            museAcademyDao = database.museAcademyDao(),
-            universalConnectDao = database.universalConnectDao(),
-            movieStudioDao = database.movieStudioDao(),
-            blockchainDao = database.blockchainDao(),
-            securityIntelligenceDao = database.securityIntelligenceDao(),
-            ipValuationDao = database.ipValuationDao(),
-            musicAssetDao = database.musicAssetDao(),
-            nftAgentDao = database.nftAgentDao(),
-            coinbaseControlDao = database.coinbaseControlDao(),
-            masterIpCatalogDao = database.masterIpCatalogDao(),
-            nexusToolboxDao = database.nexusToolboxDao(),
-            garciaExchangeDao = database.garciaExchangeDao(),
-            aiDevPlatformDao = database.aiDevPlatformDao(),
-            museBusinessOpsDao = database.museBusinessOpsDao(),
-            universalAssetMobilityDao = database.universalAssetMobilityDao(),
-            uccProviderDao = database.uccProviderDao(),
-            anikaFinOsDao = database.anikaFinOsDao(),
-        )
-        runCatching {
-            BaseRpcPingScheduler.schedulePeriodicPing(applicationContext)
+        val chipStore = PrefsCasinoChipStore(applicationContext)
+        val web3Store = PrefsIpCollateralWalletStore(applicationContext)
+        val tokenizationStore = PrefsTokenizationStore(applicationContext)
+        val baseRpcClient = HttpBaseRpcClient()
+
+        if (web3Store.loadAutomationConfig().autoReceiptPollingEnabled) {
+            runCatching {
+                Web3AutomationScheduler.schedulePeriodicSync(applicationContext)
+            }
         }
-        runCatching {
-            UccMaturityWorkScheduler.schedulePeriodicMaturityMonitor(applicationContext)
-        }
-        val priceAlertNotifier = AndroidPriceAlertNotifier(applicationContext)
 
         setContent {
-            val viewModel: AnikaViewModel = viewModel(
-                factory = AnikaViewModel.Factory(
-                    repository = repository,
+            val hubViewModel: AnikaPlatformHubViewModel = viewModel(
+                factory = AnikaPlatformHubViewModel.Factory(
+                    appContext = applicationContext,
+                    rpcClient = baseRpcClient,
                     walletClient = manager,
-                    baseRpcClient = HttpBaseRpcClient(),
-                    priceAlertNotifier = priceAlertNotifier,
+                    collateralStore = web3Store,
+                    tokenizationStore = tokenizationStore,
+                    chipStore = chipStore,
                 ),
             )
-            val meshViewModel: MeshBrowserViewModel = viewModel(
-                factory = MeshBrowserViewModel.Factory(
-                    repository = repository,
+            val casinoViewModel: CasinoViewModel = viewModel(
+                factory = CasinoViewModel.Factory(chipStore = chipStore),
+            )
+            val web3ViewModel: Web3IpCollateralViewModel = viewModel(
+                factory = Web3IpCollateralViewModel.Factory(
+                    store = web3Store,
+                    walletClient = manager,
+                    rpcClient = baseRpcClient,
+                ),
+            )
+            val tokenizationViewModel: TokenizationStudioViewModel = viewModel(
+                factory = TokenizationStudioViewModel.Factory(
+                    store = tokenizationStore,
                     walletClient = manager,
                 ),
             )
-            AnikaApp(
-                viewModel = viewModel,
-                meshViewModel = meshViewModel,
-            )
+            AnikaTheme(darkTheme = true) {
+                AnikaPlatformHubScreen(
+                    hubViewModel = hubViewModel,
+                    web3ViewModel = web3ViewModel,
+                    tokenizationViewModel = tokenizationViewModel,
+                    casinoViewModel = casinoViewModel,
+                )
+            }
         }
     }
 
@@ -108,4 +95,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-

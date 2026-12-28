@@ -5054,7 +5054,7 @@ class AnikaViewModel(
                 if (packet.id == packetId) {
                     packet.copy(
                         royaltyPercent = splitPercent,
-                        royaltySplitProposal = "${"%.1f".format(splitPercent)}% Partner · ${"%.1f".format(100.0 - splitPercent)}% Anika Inc",
+                        royaltySplitProposal = "${"%.1f".format(splitPercent)}% Royalty Paid to Anika Inc (0% Paid by Creator)",
                     )
                 } else packet
             }
@@ -7518,7 +7518,7 @@ class AnikaViewModel(
         val summary = buildString {
             appendLine("AnikaOperatorTools Split (${record.outputFileName}):")
             splits.take(3).forEach { alloc ->
-                appendLine("• ${alloc.partnerName}: ${alloc.royaltyPercent}% ($${String.format(Locale.US, "%.2f", alloc.allocationUsd)} per $100) -> ${alloc.settlementRail}")
+                appendLine("• ${alloc.partnerName} -> Anika Inc: ${alloc.royaltyPercent}% ($${String.format(Locale.US, "%.2f", alloc.allocationUsd)} per $100) -> ${alloc.settlementRail}")
             }
         }.trimEnd()
         soundLabState.update { state ->

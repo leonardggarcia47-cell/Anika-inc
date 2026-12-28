@@ -300,7 +300,7 @@ private fun MusePacketCard(
                                 color = brand.cyan,
                             )
                             Text(
-                                text = "${"%.1f".format(currentSplit)}% Partner / ${"%.1f".format(100.0 - currentSplit)}% Anika Inc",
+                                text = "${"%.1f".format(currentSplit)}% Paid to Anika Inc (0% Paid Out)",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = brand.cyan,
@@ -405,7 +405,7 @@ private fun MusePacketCard(
                                     appendLine("OFFER:\n${packet.offerSummary}\n")
                                     appendLine("PROOF:\n${packet.proofSummary}\n")
                                     appendLine("ASK:\n${packet.askSummary}\n")
-                                    appendLine("ROYALTY SPLIT PROPOSAL:\n${"%.1f".format(currentSplit)}% Partner / ${"%.1f".format(100.0 - currentSplit)}% Anika Inc\nSettlement Rail: Base L2 (8453) USDC • leonardg.base.eth\n")
+                                    appendLine("ROYALTY SPLIT PROPOSAL:\n${"%.1f".format(currentSplit)}% Royalty Paid to Anika Inc (0% Paid by Creator)\nSettlement Rail: Base L2 (8453) USDC • leonardg.base.eth\n")
                                     appendLine("OUTREACH COPY:\n$editingDraft\n")
                                     appendLine("CHECKLIST STATUS: ${packet.completedChecklistCount}/7 Verified")
                                     packet.checklist.forEach { chk ->

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/anika_launcher_icon"
+        android:drawable="@drawable/casino_launcher_icon_1797345413575"
         android:gravity="center" />
 </layer-list>

@@ -732,25 +732,23 @@ class GarciaSoundsMonetizationEngine(
         if (stmt.payoutStatus == "PAID") return Result.success(stmt)
 
         val gsAcct = dao.getTreasuryAccountById("ACCT-GARCIA-ROY-INT")
-        if (gsAcct != null && (gsAcct.balanceCents - gsAcct.reservedCents) < stmt.payableRoyaltyCents) {
-            return Result.failure(IllegalStateException("Insufficient Garcia Sounds royalty ledger balance."))
-        }
 
         val txRes = txEngine.executeTransaction(
             idempotencyKey = "ROY-PAY-${stmt.statementId}",
             originatingEntityId = stmt.entityId,
-            counterparty = "Leonard Garcia / Rights Holders (${stmt.assetTitle})",
-            txCategory = "GARCIA_SOUNDS_ROYALTY_PAYOUT",
+            counterparty = "${stmt.licenseeName} -> Leonard Garcia / Garcia Sounds (${stmt.assetTitle})",
+            txCategory = "GARCIA_SOUNDS_ROYALTY_RECEIPT",
             amountCents = stmt.payableRoyaltyCents,
-            sourceAccountId = "ACCT-GARCIA-ROY-INT",
+            sourceAccountId = "",
+            destinationAccountId = "ACCT-GARCIA-ROY-INT",
             railKind = FinOsRailKind.INTERNAL_LEDGER,
             executionProvider = "GARCIA_SOUNDS_ROYALTY_ENGINE",
             requiresFounderGate = true,
             mfaVerified = mfaVerified,
-            debitAccountName = "Royalty Expense Payable — Garcia Sounds",
-            creditAccountName = "Cash — ACCT-GARCIA-ROY-INT",
+            debitAccountName = "Cash — ACCT-GARCIA-ROY-INT",
+            creditAccountName = "Royalty Revenue — Garcia Sounds",
             linkedRecordIdsCsv = "${stmt.statementId},${stmt.musicOrIpAssetId}",
-            memo = "Royalty payout (${stmt.royaltyRateBps / 100.0}% of $${stmt.grossRevenueCents / 100.0}) for ${stmt.assetTitle}",
+            memo = "Incoming royalty collected (${stmt.royaltyRateBps / 100.0}% of $${stmt.grossRevenueCents / 100.0}) from ${stmt.licenseeName} for ${stmt.assetTitle}",
         )
         val tx = txRes.getOrElse { return Result.failure(it) }
 
@@ -758,7 +756,7 @@ class GarciaSoundsMonetizationEngine(
         val nowUtc = txEngine.nowIsoUtc()
         gsAcct?.let {
             dao.upsertTreasuryAccount(
-                it.copy(balanceCents = it.balanceCents - stmt.payableRoyaltyCents, lastSyncedUtc = nowUtc, updatedAtEpochMs = nowMs),
+                it.copy(balanceCents = it.balanceCents + stmt.payableRoyaltyCents, lastSyncedUtc = nowUtc, updatedAtEpochMs = nowMs),
             )
         }
         musicAssetDao?.insertRoyaltyRecord(

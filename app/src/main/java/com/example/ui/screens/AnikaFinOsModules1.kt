@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.FinOsRailKind
+import com.example.export.RoyaltyProfitExportCard
+import com.example.export.RoyaltyProfitExportEngine
 import com.example.finos.AnikaFinOsUiState
 import com.example.ui.theme.LocalAnikaBrandColors
 
@@ -551,11 +553,25 @@ fun FinOsAccountingLedgerSection(state: AnikaFinOsUiState) {
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Royalty Expense: ${formatFinOsUsd(stmts.royaltyExpenseCents)} • Refunds: ${formatFinOsUsd(stmts.refundExpenseCents)}",
+                        "Royalties Collected: ${formatFinOsUsd(stmts.royaltyRevenueCollectedCents)} • Refunds: ${formatFinOsUsd(stmts.refundExpenseCents)}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
+        }
+
+        item {
+            val finOsExport = remember(state.statements, state.royaltyStatements) {
+                RoyaltyProfitExportEngine.fromFinOs(
+                    statements = state.statements,
+                    royalties = state.royaltyStatements,
+                )
+            }
+            RoyaltyProfitExportCard(
+                payload = finOsExport,
+                filePrefix = "anika_finos_royalty_profit",
+                testTagPrefix = "finos_gl_export",
+            )
         }
 
         items(stmts.ledgerLines, key = { it.accountName }) { line ->

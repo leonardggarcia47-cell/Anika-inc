@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.export.RoyaltyProfitExportCard
+import com.example.export.RoyaltyProfitExportEngine
 import com.example.finos.AnikaFinOsUiState
 import com.example.ui.theme.LocalAnikaBrandColors
 
@@ -379,6 +381,21 @@ fun FinOsCapitalGarciaMuseSection(
             }
         }
 
+        item {
+            val garciaExport = remember(state.statements, state.royaltyStatements) {
+                RoyaltyProfitExportEngine.fromFinOs(
+                    statements = state.statements,
+                    royalties = state.royaltyStatements,
+                    title = "Garcia Sounds Incoming Royalty & Profit Summary",
+                )
+            }
+            RoyaltyProfitExportCard(
+                payload = garciaExport,
+                filePrefix = "garcia_sounds_royalties",
+                testTagPrefix = "garcia_export",
+            )
+        }
+
         items(state.royaltyStatements, key = { it.statementId }) { stmt ->
             Surface(
                 shape = MaterialTheme.shapes.small,
@@ -401,7 +418,7 @@ fun FinOsCapitalGarciaMuseSection(
                                 .minimumInteractiveComponentSize()
                                 .testTag("finos_pay_royalty_${stmt.statementId}"),
                         ) {
-                            Text("Authorize & Pay Royalty")
+                            Text("Collect Incoming Royalty")
                         }
                     }
                 }

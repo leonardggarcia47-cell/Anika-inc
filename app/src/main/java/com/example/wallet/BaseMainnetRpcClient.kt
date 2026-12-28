@@ -135,6 +135,10 @@ interface BaseRpcClient {
         blockNumber = null,
         errorMessage = "Ping not implemented",
     )
+
+    suspend fun fetchGasPriceWeiHex(
+        customRpcUrl: String? = null,
+    ): Result<String> = Result.failure(UnsupportedOperationException("Gas price RPC not implemented"))
 }
 
 class HttpBaseRpcClient(
@@ -265,6 +269,15 @@ class HttpBaseRpcClient(
                 receiptJson = receiptObj,
                 rpcEndpoint = activeRpc,
             )
+        }
+    }
+
+    override suspend fun fetchGasPriceWeiHex(
+        customRpcUrl: String?,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val activeRpc = customRpcUrl?.trim()?.takeIf { it.isNotBlank() } ?: defaultRpcUrl
+        runCatching {
+            jsonRpcCall(activeRpc, "eth_gasPrice", JSONArray())
         }
     }
 

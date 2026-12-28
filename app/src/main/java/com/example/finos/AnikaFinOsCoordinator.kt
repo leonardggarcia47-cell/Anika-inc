@@ -45,6 +45,7 @@ data class FinOsFinancialStatements(
     val totalCollateralValueCents: Long = 0L,
     val deferredRevenueLiabilityCents: Long = 0L,
     val recognizedRevenueCents: Long = 0L,
+    val royaltyRevenueCollectedCents: Long = 0L,
     val royaltyExpenseCents: Long = 0L,
     val refundExpenseCents: Long = 0L,
     val trialBalanceDebitsCents: Long = 0L,
@@ -272,7 +273,7 @@ class AnikaFinOsCoordinator(
         val collateralUsd = pledges.sumOf { it.pledgedValueUsd }
         val deferredRev = subscriptions.sumOf { it.deferredRevenueCents } + invoices.sumOf { it.deferredRevenueCents }
         val recognizedRev = subscriptions.sumOf { it.recognizedRevenueCents }
-        val royaltyExp = royalties.filter { it.payoutStatus == "PAID" }.sumOf { it.payableRoyaltyCents }
+        val royaltiesCollected = royalties.filter { it.payoutStatus == "PAID" }.sumOf { it.payableRoyaltyCents }
         val refundExp = invoices.sumOf { it.refundedCents }
 
         val debitsByAcct = linkedMapOf<String, Long>()
@@ -301,7 +302,8 @@ class AnikaFinOsCoordinator(
             totalCollateralValueCents = Math.round(collateralUsd * 100.0),
             deferredRevenueLiabilityCents = deferredRev,
             recognizedRevenueCents = recognizedRev,
-            royaltyExpenseCents = royaltyExp,
+            royaltyRevenueCollectedCents = royaltiesCollected,
+            royaltyExpenseCents = 0L,
             refundExpenseCents = refundExp,
             trialBalanceDebitsCents = totalDebits,
             trialBalanceCreditsCents = totalCredits,

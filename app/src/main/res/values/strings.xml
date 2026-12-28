@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Anika Inc</string>
-    <string name="status_active_reinstated">Active &amp; Reinstated</string>
+    <string name="status_active_reinstated">Platform Active</string>
     <string name="handle_anika">@ANIKA_INC_</string>
     <string name="brand_short_name">ANIKA INC</string>
-    <string name="brand_full_name">Anika Incorporated</string>
+    <string name="brand_full_name">Casino Royale Vegas Experience</string>
     <string name="creator_name">Leonard Garcia</string>
     <string name="creator_bio">Independent music producer, animated story creator, and onchain architect uniting sound frequencies, visual worlds, and Base IP infrastructure.</string>
     <string name="ens_identity">leonardg.base.eth</string>
@@ -39,4 +39,9 @@
     <string name="cd_verified_badge">Verified Anika Incorporated Profile</string>
     <string name="cd_qr_code">Scannable QR Code for Anika Incorporated</string>
     <string name="widget_data_revenue_description">Anika Inc Data-to-Revenue Counter &amp; Partnership Royalty Split Wallet</string>
+    <string name="casino_virtual_subtitle">Virtual Chips Lounge • Play for Fun</string>
+    <string name="cd_casino_crest">Casino Royale Emblem</string>
+    <string name="cd_chip_balance">Open Virtual Chip Cashier</string>
+    <string name="cd_casino_hero">Casino Royale luxury table banner</string>
+    <string name="cd_bonus_chips">Claim bonus virtual chips</string>
 </resources>

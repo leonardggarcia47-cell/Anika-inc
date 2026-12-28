@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AnikaSeedData
 import com.example.data.model.PartnershipAgreement
+import com.example.export.RoyaltyProfitExportCard
+import com.example.export.RoyaltyProfitExportEngine
 import com.example.ui.BaseTxVerifierUiState
 import com.example.ui.theme.LocalAnikaBrandColors
 import com.example.wallet.AnikaOperatorTools
@@ -682,13 +684,12 @@ private fun SwapRoyaltyCalculatorToolPanel(
             agreements = agreements,
         )
     }
-    val totalPartnerPct = royaltySplits.sumOf { it.royaltyPercent }
-    val totalPartnerUsd = royaltySplits.sumOf { it.allocationUsd }
-    val creatorNetUsd = (grossUsd - totalPartnerUsd).coerceAtLeast(0.0)
+    val totalIncomingPct = royaltySplits.sumOf { it.royaltyPercent }
+    val totalIncomingRoyaltiesUsd = royaltySplits.sumOf { it.allocationUsd }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "Calculate Base L2 swap conversions, gas overhead, and royalty payouts across active Google/Meta/Claude/Gemini partnership splits.",
+            text = "Calculate Base L2 swap conversions, gas overhead, and incoming royalties owed to Leonard Garcia / Anika Inc across active Google/Meta/Claude/Gemini agreements (0% paid out by creator).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -717,7 +718,7 @@ private fun SwapRoyaltyCalculatorToolPanel(
         OutlinedTextField(
             value = usdInput,
             onValueChange = { usdInput = it },
-            label = { Text("Gross USD Amount") },
+            label = { Text("Partner Gross Revenue Base (USD)") },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
@@ -788,9 +789,8 @@ private fun SwapRoyaltyCalculatorToolPanel(
             Text(
                 text = String.format(
                     Locale.US,
-                    "Partnership Royalty Splits (%.1f%% Partner / %.1f%% Creator Net)",
-                    totalPartnerPct,
-                    (100.0 - totalPartnerPct).coerceAtLeast(0.0),
+                    "Incoming Royalties Owed to Anika Inc (%.1f%% Combined Rate • $0.00 Paid Out)",
+                    totalIncomingPct,
                 ),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -808,7 +808,7 @@ private fun SwapRoyaltyCalculatorToolPanel(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${split.partnerKey} • ${String.format(Locale.US, "%.1f%%", split.royaltyPercent)}",
+                                text = "${split.partnerKey} • ${String.format(Locale.US, "%.1f%%", split.royaltyPercent)} Paid to Anika",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -823,7 +823,7 @@ private fun SwapRoyaltyCalculatorToolPanel(
                         Text(
                             text = String.format(Locale.US, "$%,.2f", split.allocationUsd),
                             style = MaterialTheme.typography.titleSmall,
-                            color = brand.amber,
+                            color = brand.emerald,
                         )
                     }
                 }
@@ -839,18 +839,30 @@ private fun SwapRoyaltyCalculatorToolPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Creator Net • Leonard Garcia (leonardg.base.eth)",
+                        text = "Total Royalties Paid to Leonard Garcia (leonardg.base.eth)",
                         style = MaterialTheme.typography.labelMedium,
                         color = brand.emerald,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = String.format(Locale.US, "$%,.2f", creatorNetUsd),
+                        text = String.format(Locale.US, "$%,.2f", totalIncomingRoyaltiesUsd),
                         style = MaterialTheme.typography.titleSmall,
                         color = brand.emerald,
                     )
                 }
             }
+
+            val calcExport = remember(grossUsd, royaltySplits) {
+                RoyaltyProfitExportEngine.fromCalculatorAllocations(
+                    grossBaseUsd = grossUsd,
+                    allocations = royaltySplits,
+                )
+            }
+            RoyaltyProfitExportCard(
+                payload = calcExport,
+                filePrefix = "anika_royalty_calculator",
+                testTagPrefix = "calc_export",
+            )
         }
     }
 }
