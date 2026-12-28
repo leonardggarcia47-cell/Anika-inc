@@ -118,7 +118,7 @@ class AnimatedVisualWorldsRobolectricTest {
         assertEquals(VisualWorldGridLayoutMode.TWO_COLUMN, selectedMode)
 
         // Switch Filter
-        composeRule.onNodeWithText("Animated GIFs").performScrollTo().performClick()
+        composeRule.onNodeWithTag("filter_chip_ANIMATED_GIFS").performClick()
         assertEquals(VisualWorldFilter.ANIMATED_GIFS, selectedFilter)
 
         // Click a world card
@@ -158,7 +158,7 @@ class AnimatedVisualWorldsRobolectricTest {
         assertFalse(playing)
 
         // Change Speed
-        composeRule.onNodeWithTag("speed_chip_2.0").performClick()
+        composeRule.onNodeWithTag("speed_chip_2.0").performScrollTo().performClick()
         assertEquals(2.0f, speed, 0.01f)
 
         // Copy Link

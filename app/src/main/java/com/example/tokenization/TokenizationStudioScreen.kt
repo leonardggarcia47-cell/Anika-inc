@@ -54,9 +54,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -169,9 +169,10 @@ fun TokenizationStudioScreen(
                         }
                     }
 
-                    TabRow(
+                    ScrollableTabRow(
                         selectedTabIndex = state.activeTab.ordinal,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        edgePadding = 12.dp,
                     ) {
                         TokenizationStudioTab.entries.forEach { tab ->
                             Tab(
@@ -356,6 +357,18 @@ fun TokenizationStudioScreen(
                                     null
                                 },
                                 onRemove = { viewModel.removeAssetDraft(draft.id) },
+                            )
+                        }
+                    }
+
+                    TokenizationStudioTab.TOOLS_BUILDER -> {
+                        item(key = "tools_builder") {
+                            TokenizationAdvancedToolsCard(
+                                defaultOwnerWallet = state.inspectWalletInput,
+                                chainId = state.selectedChain.chainId,
+                                onCopy = copyText,
+                                onStatusMessage = { viewModel.setStatusMessage(it) },
+                                onEnsureWriteAccess = { viewModel.ensureWriteAccess() },
                             )
                         }
                     }

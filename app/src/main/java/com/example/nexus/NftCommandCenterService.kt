@@ -307,7 +307,7 @@ class NftCommandCenterService(
             when (normalizedMedia) {
                 "VIDEO_NFT" -> "Cinematic anamorphic dark emerald & obsidian architectural motion keyframe for $cleanName"
                 "MUSIC_NFT" -> "1990s Southern West Coast heavy luxury soundscape album cover for $cleanName"
-                else -> "Futuristic dark obsidian and electric cyan sovereign emblem for $cleanName"
+                else -> "Futuristic dark obsidian and electric cyan autonomous emblem for $cleanName"
             }
         }
         val creator = creatorAttribution.trim().ifBlank { "ANIKA INCORPORATED / Meta Muse" }

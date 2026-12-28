@@ -386,7 +386,7 @@ class NftAgentSuiteEngine(
                     collectionId = DEFAULT_COLLECTION_ID,
                     name = "Anika Sovereign Emblem #001",
                     description = "Genesis draft asset inside ANIKA AI NFT Studio. No image rendered or token minted yet.",
-                    artPrompt = "Obsidian emerald and electric cyan geometric sovereign crest sculpted in dark brushed titanium, 432Hz harmonic wave lines, luxury West Coast architectural lighting, studio key art, 1:1",
+                    artPrompt = "Obsidian emerald and electric cyan geometric autonomous crest sculpted in dark brushed titanium, 432Hz harmonic wave lines, luxury West Coast architectural lighting, studio key art, 1:1",
                     imageLocalPath = "",
                     imageModelUsed = "Not Generated Yet",
                     attributesJson = initialAttrs.toString(),

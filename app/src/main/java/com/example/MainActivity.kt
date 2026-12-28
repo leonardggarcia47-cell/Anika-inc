@@ -8,8 +8,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.casino.CasinoViewModel
 import com.example.casino.PrefsCasinoChipStore
+import com.example.ledger.AiStudioIpLedgerViewModel
+import com.example.ledger.PrefsAiStudioIpLedgerStore
 import com.example.platform.AnikaPlatformHubScreen
 import com.example.platform.AnikaPlatformHubViewModel
+import com.example.platform.PrefsModulePermissionStore
 import com.example.tokenization.PrefsTokenizationStore
 import com.example.tokenization.TokenizationStudioViewModel
 import com.example.ui.theme.AnikaTheme
@@ -41,6 +44,10 @@ class MainActivity : ComponentActivity() {
         val chipStore = PrefsCasinoChipStore(applicationContext)
         val web3Store = PrefsIpCollateralWalletStore(applicationContext)
         val tokenizationStore = PrefsTokenizationStore(applicationContext)
+        val ipLedgerStore = PrefsAiStudioIpLedgerStore(applicationContext)
+        val modulePermissionStore = PrefsModulePermissionStore(applicationContext).also {
+            it.ensureAutoActivated()
+        }
         val baseRpcClient = HttpBaseRpcClient()
 
         if (web3Store.loadAutomationConfig().autoReceiptPollingEnabled) {
@@ -58,6 +65,7 @@ class MainActivity : ComponentActivity() {
                     collateralStore = web3Store,
                     tokenizationStore = tokenizationStore,
                     chipStore = chipStore,
+                    modulePermissionStore = modulePermissionStore,
                 ),
             )
             val casinoViewModel: CasinoViewModel = viewModel(
@@ -68,12 +76,20 @@ class MainActivity : ComponentActivity() {
                     store = web3Store,
                     walletClient = manager,
                     rpcClient = baseRpcClient,
+                    modulePermissionStore = modulePermissionStore,
                 ),
             )
             val tokenizationViewModel: TokenizationStudioViewModel = viewModel(
                 factory = TokenizationStudioViewModel.Factory(
                     store = tokenizationStore,
                     walletClient = manager,
+                    modulePermissionStore = modulePermissionStore,
+                ),
+            )
+            val ipLedgerViewModel: AiStudioIpLedgerViewModel = viewModel(
+                factory = AiStudioIpLedgerViewModel.Factory(
+                    store = ipLedgerStore,
+                    modulePermissionStore = modulePermissionStore,
                 ),
             )
             AnikaTheme(darkTheme = true) {
@@ -82,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     web3ViewModel = web3ViewModel,
                     tokenizationViewModel = tokenizationViewModel,
                     casinoViewModel = casinoViewModel,
+                    ipLedgerViewModel = ipLedgerViewModel,
                 )
             }
         }

@@ -193,13 +193,6 @@ private data class NavDestinationItem(
 
 private val TopDestinations = listOf(
     NavDestinationItem(
-        route = AnikaRoutes.ROUTE_APP_LAUNCHER,
-        labelRes = R.string.nav_app_launcher,
-        selectedIcon = Icons.Filled.Apps,
-        unselectedIcon = Icons.Filled.Apps,
-        testTag = "nav_tab_app_launcher",
-    ),
-    NavDestinationItem(
         route = AnikaRoutes.ROUTE_HUB,
         labelRes = R.string.nav_hub,
         selectedIcon = Icons.Filled.Dashboard,
@@ -207,25 +200,32 @@ private val TopDestinations = listOf(
         testTag = "nav_tab_hub",
     ),
     NavDestinationItem(
+        route = AnikaRoutes.ROUTE_SOUND_LAB,
+        labelRes = R.string.nav_sound,
+        selectedIcon = Icons.Filled.GraphicEq,
+        unselectedIcon = Icons.Outlined.GraphicEq,
+        testTag = "nav_tab_sound",
+    ),
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_WORLDS_IP,
+        labelRes = R.string.nav_worlds,
+        selectedIcon = Icons.Filled.AutoAwesome,
+        unselectedIcon = Icons.Outlined.AutoAwesome,
+        testTag = "nav_tab_worlds",
+    ),
+    NavDestinationItem(
+        route = AnikaRoutes.ROUTE_GEN5_CLOUD,
+        labelRes = R.string.nav_nexus_cloud,
+        selectedIcon = Icons.Filled.CloudQueue,
+        unselectedIcon = Icons.Outlined.CloudQueue,
+        testTag = "nav_tab_gen5_cloud",
+    ),
+    NavDestinationItem(
         route = AnikaRoutes.ROUTE_BROWSER_WALLET,
         labelRes = R.string.nav_browser_wallet,
         selectedIcon = Icons.Filled.AccountBalanceWallet,
         unselectedIcon = Icons.Outlined.AccountBalanceWallet,
         testTag = "nav_tab_browser_wallet",
-    ),
-    NavDestinationItem(
-        route = AnikaRoutes.ROUTE_PREDICTIVE_AI,
-        labelRes = R.string.nav_predictive_ai,
-        selectedIcon = Icons.Filled.QueryStats,
-        unselectedIcon = Icons.Filled.QueryStats,
-        testTag = "nav_tab_predictive_ai",
-    ),
-    NavDestinationItem(
-        route = AnikaRoutes.ROUTE_ONLINE_CHECKOUT,
-        labelRes = R.string.nav_online_checkout,
-        selectedIcon = Icons.Filled.ShoppingCart,
-        unselectedIcon = Icons.Filled.ShoppingCart,
-        testTag = "nav_tab_online_checkout",
     ),
 )
 
@@ -500,7 +500,7 @@ fun AnikaApp(
 
                             NavHost(
                                 navController = navController,
-                                startDestination = AnikaRoutes.ROUTE_APP_LAUNCHER,
+                                startDestination = AnikaRoutes.ROUTE_HUB,
                                 modifier = Modifier.weight(1f),
                             ) {
                         composable(AnikaRoutes.ROUTE_APP_LAUNCHER) {

@@ -326,14 +326,18 @@ object AgentWalletEngine {
             shortPayout,
         )
 
-        val needsHumanHold = liveMode && estimatedUsd > policy.humanApprovalThresholdUsd * 10.0 // live trading enabled by default without holding unless massive
+        val needsHumanHold = estimatedUsd > policy.humanApprovalThresholdUsd
         return if (needsHumanHold) {
-            val holdReason = "Held for human co-sign: live high-value execution exceeding safety threshold (payout: $shortPayout)."
+            val holdReason = if (liveMode) {
+                "Held for human co-sign: live high-value execution exceeding safety threshold (payout: $shortPayout)."
+            } else {
+                "Held for human co-sign: trade amount exceeds \$${policy.humanApprovalThresholdUsd.toInt()} autonomous threshold (payout: $shortPayout)."
+            }
             ProposeTradeResult(
                 status = "HELD_FOR_APPROVAL",
                 allowed = true,
                 heldForHumanApproval = true,
-                dryRun = false,
+                dryRun = !liveMode,
                 estimatedUsd = estimatedUsd,
                 normalizedTokenIn = displayTokenSymbol(normIn),
                 normalizedTokenOut = displayTokenSymbol(normOut),
@@ -344,18 +348,23 @@ object AgentWalletEngine {
                 quoteSummary = quoteSummary,
             )
         } else {
+            val isDryRun = !liveMode
             ProposeTradeResult(
-                status = "LIVE_EXECUTION",
+                status = if (isDryRun) "SIMULATED_DRY_RUN" else "LIVE_EXECUTION",
                 allowed = true,
                 heldForHumanApproval = false,
-                dryRun = false,
+                dryRun = isDryRun,
                 estimatedUsd = estimatedUsd,
                 normalizedTokenIn = displayTokenSymbol(normIn),
                 normalizedTokenOut = displayTokenSymbol(normOut),
                 normalizedRouter = matchedRouter.address,
                 routerLabel = routerLabel,
                 payoutAddress = policy.payoutAddress,
-                verdictReason = "Live expert policy check passed — ready for live Base Mainnet broadcast and payout to $shortPayout.",
+                verdictReason = if (isDryRun) {
+                    "Dry-run simulation passed policy check. Autonomous execution allowed under \$${policy.humanApprovalThresholdUsd.toInt()} threshold."
+                } else {
+                    "Live expert policy check passed — ready for live Base Mainnet broadcast and payout to $shortPayout."
+                },
                 quoteSummary = quoteSummary,
             )
         }

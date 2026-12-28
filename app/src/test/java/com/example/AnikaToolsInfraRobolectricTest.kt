@@ -107,7 +107,7 @@ class AnikaToolsInfraRobolectricTest {
     @Test
     fun infraStateDefaults_andTemplateExporter_areConsistent() {
         val state = AnikaToolsInfraUiState()
-        assertEquals(10, state.agentTools.size)
+        assertEquals(13, state.agentTools.size)
         assertTrue(state.agentTools.any { it.id == "tool_base_wallet_telemetry" })
         assertTrue(state.agentTools.any { it.id == "tool_harmonic_wav_exporter" })
         assertTrue(state.agentTools.any { it.id == "tool_suno_release_auditor" })

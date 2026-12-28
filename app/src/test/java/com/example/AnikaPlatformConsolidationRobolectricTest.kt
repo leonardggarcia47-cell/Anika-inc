@@ -246,7 +246,7 @@ class AnikaPlatformConsolidationRobolectricTest {
             tokenizationStore = InMemoryTokenizationStore(),
             chipStore = InMemoryCasinoChipStore(),
         )
-        assertEquals(9, results.size)
+        assertEquals(10, results.size)
         assertEquals(ConnectionStatus.OK, results.first { it.id == "base_primary_rpc" }.status)
         assertEquals(ConnectionStatus.OK, results.first { it.id == "base_failover_rpc" }.status)
         assertEquals(ConnectionStatus.OK, results.first { it.id == "bsc_mainnet_rpc" }.status)
@@ -254,6 +254,7 @@ class AnikaPlatformConsolidationRobolectricTest {
         assertEquals(ConnectionStatus.OK, results.first { it.id == "local_storage_probe" }.status)
         assertEquals(ConnectionStatus.OK, results.first { it.id == "export_engine_invariant" }.status)
         assertEquals(ConnectionStatus.OK, results.first { it.id == "clanker_v5_calldata" }.status)
+        assertEquals(ConnectionStatus.OK, results.first { it.id == "module_rw_permissions" }.status)
 
         val firebaseCheck = results.first { it.id == "firebase_config" }
         assertEquals(ConnectionStatus.WARN, firebaseCheck.status)
@@ -409,7 +410,7 @@ class AnikaPlatformConsolidationRobolectricTest {
         composeRule.waitForIdle()
         assertTrue(hubVm.state.value.hasRunChecks)
         assertEquals(0, hubVm.state.value.failCount)
-        assertEquals(7, hubVm.state.value.okCount)
+        assertEquals(8, hubVm.state.value.okCount)
 
         // Open optional Casino Lounge and return
         composeRule.onNodeWithTag("platform_diagnostics_list")

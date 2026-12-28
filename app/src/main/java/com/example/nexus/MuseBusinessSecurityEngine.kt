@@ -407,7 +407,7 @@ class MuseBusinessSecurityEngine(
                         targetSystemOrDept = "Banking, Intellgus Services & Treasury Fallback",
                         rtoMinutes = 60,
                         rpoMinutes = 30,
-                        retentionPolicy = "Daily operational snapshot · Designated successor & Base L2 sovereign failover",
+                        retentionPolicy = "Daily operational snapshot · Designated successor & Base L2 autonomous failover",
                         backupChecksumSha256 = sha256Hex("ANIKA-BCP-OUTAGE-$nowUtc"),
                         lastValidatedUtc = nowUtc,
                         restoreTestPassed = false,

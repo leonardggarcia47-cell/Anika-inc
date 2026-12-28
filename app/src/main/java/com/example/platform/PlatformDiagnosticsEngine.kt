@@ -96,6 +96,13 @@ object PlatformDiagnosticsEngine {
             endpointOrTarget = "proposeCreatorRightsTransfer",
             detail = "Not tested yet. Checks ABI calldata length and zero-address protection.",
         ),
+        ConnectionCheckResult(
+            id = "module_rw_permissions",
+            title = "Module Read/Write Permissions",
+            category = "Permissions",
+            endpointOrTarget = "All 6 Modules + SAF",
+            detail = "Not tested yet. Checks automatic Read/Write activation, INTERNET, and zero-permission SAF.",
+        ),
     )
 
     suspend fun runAllChecks(
@@ -106,6 +113,7 @@ object PlatformDiagnosticsEngine {
         collateralStore: IpCollateralWalletStore,
         tokenizationStore: TokenizationStore,
         chipStore: CasinoChipStore?,
+        modulePermissionStore: ModulePermissionStore = InMemoryModulePermissionStore(),
     ): List<ConnectionCheckResult> = listOf(
         checkBasePrimaryRpc(rpcClient),
         checkBaseFailoverPool(rpcClient),
@@ -116,6 +124,7 @@ object PlatformDiagnosticsEngine {
         checkLocalStorage(context, collateralStore, tokenizationStore, chipStore),
         checkExportInvariant(),
         checkClankerV5Encoder(),
+        checkModulePermissions(context, modulePermissionStore),
     )
 
     private suspend fun checkBasePrimaryRpc(rpcClient: BaseRpcClient): ConnectionCheckResult {
@@ -436,6 +445,34 @@ object PlatformDiagnosticsEngine {
             status = ConnectionStatus.FAIL,
             endpointOrTarget = "proposeCreatorRightsTransfer",
             detail = "Encoder check failed: ${err.message}",
+            checkedAtUtc = Web3IpCollateralProtocol.nowIsoUtc(),
+        )
+    }
+
+    private fun checkModulePermissions(
+        context: Context,
+        modulePermissionStore: ModulePermissionStore,
+    ): ConnectionCheckResult {
+        val snapshot = modulePermissionStore.load()
+        val sys = SystemPermissionSummary.inspect(context)
+        val allRwOk = snapshot.allReadWriteActive
+        val status = when {
+            !sys.internetGranted -> ConnectionStatus.FAIL
+            allRwOk -> ConnectionStatus.OK
+            else -> ConnectionStatus.WARN
+        }
+        val notifLabel = when {
+            !sys.notificationsRuntimeRequired -> "Notifications: auto-granted"
+            sys.notificationsGranted -> "Notifications: granted"
+            else -> "Notifications: optional (not granted)"
+        }
+        return ConnectionCheckResult(
+            id = "module_rw_permissions",
+            title = "Module Read/Write Permissions",
+            category = "Permissions",
+            status = status,
+            endpointOrTarget = "${snapshot.fullAccessCount}/${snapshot.totalCount} R/W Active",
+            detail = "Built-in R/W: ${snapshot.fullAccessCount}/${snapshot.totalCount} active (auto=${snapshot.autoActivateOnLaunch}) • INTERNET=${sys.internetGranted} • $notifLabel • SAF zero-permission export ready.",
             checkedAtUtc = Web3IpCollateralProtocol.nowIsoUtc(),
         )
     }

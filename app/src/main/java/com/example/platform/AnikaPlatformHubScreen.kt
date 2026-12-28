@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -86,6 +87,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.casino.CasinoAppScreen
 import com.example.casino.CasinoViewModel
 import com.example.export.RoyaltyProfitExportCard
+import com.example.ledger.AiStudioIpLedgerScreen
+import com.example.ledger.AiStudioIpLedgerViewModel
 import com.example.tokenization.TokenizationStudioScreen
 import com.example.tokenization.TokenizationStudioViewModel
 import com.example.ui.theme.LocalAnikaBrandColors
@@ -109,12 +112,35 @@ fun AnikaPlatformHubScreen(
     web3ViewModel: Web3IpCollateralViewModel,
     tokenizationViewModel: TokenizationStudioViewModel,
     casinoViewModel: CasinoViewModel? = null,
+    ipLedgerViewModel: AiStudioIpLedgerViewModel? = null,
 ) {
     val hubState by hubViewModel.state.collectAsStateWithLifecycle()
     val web3State by web3ViewModel.state.collectAsStateWithLifecycle()
     val tokenState by tokenizationViewModel.state.collectAsStateWithLifecycle()
     val casinoState = casinoViewModel?.state?.collectAsStateWithLifecycle()?.value
+    val ledgerState = ipLedgerViewModel?.state?.collectAsStateWithLifecycle()?.value
     val brand = LocalAnikaBrandColors.current
+
+    if (hubState.showIpLedger && ipLedgerViewModel != null) {
+        val basePayloadForLedger = remember(casinoState) {
+            if (casinoViewModel != null && casinoState != null) {
+                casinoViewModel.buildExportPayload(casinoState)
+            } else {
+                null
+            }
+        }
+        val web3CombinedForLedger = remember(web3State, basePayloadForLedger) {
+            web3ViewModel.buildCombinedExportPayload(basePayloadForLedger)
+        }
+        AiStudioIpLedgerScreen(
+            viewModel = ipLedgerViewModel,
+            tokenDrafts = tokenState.tokenizedAssets,
+            collateralRecords = web3State.records,
+            baseExportPayload = web3CombinedForLedger,
+            onBack = { hubViewModel.closeIpLedger() },
+        )
+        return
+    }
 
     if (hubState.showCasinoLounge && casinoViewModel != null) {
         BackHandler { hubViewModel.closeCasinoLounge() }
@@ -169,8 +195,13 @@ fun AnikaPlatformHubScreen(
             null
         }
     }
-    val combinedExportPayload = remember(web3State, baseExportPayload) {
-        web3ViewModel.buildCombinedExportPayload(baseExportPayload)
+    val combinedExportPayload = remember(web3State, baseExportPayload, ledgerState) {
+        val web3Combined = web3ViewModel.buildCombinedExportPayload(baseExportPayload)
+        if (ipLedgerViewModel != null && ledgerState != null) {
+            ipLedgerViewModel.buildExportPayload(web3Combined)
+        } else {
+            web3Combined
+        }
     }
 
     if (hubState.showResetDialog) {
@@ -285,7 +316,15 @@ fun AnikaPlatformHubScreen(
                             proposalCount = tokenState.rightsProposals.size,
                             draftCount = tokenState.tokenizedAssets.size,
                             royaltyLogCount = combinedExportPayload.royaltyLogs.size,
+                            ledgerAssetCount = ledgerState?.snapshot?.entries?.size,
+                            ledgerValuationUsd = ledgerState?.snapshot?.totalValuationUsd ?: 0.0,
+                            ledgerRoyaltiesUsd = ledgerState?.snapshot?.totalIncomingRoyaltiesAccruedUsd ?: 0.0,
                             onSelectTab = { hubViewModel.selectTab(it) },
+                            onOpenLedger = if (ipLedgerViewModel != null) {
+                                { hubViewModel.openIpLedger() }
+                            } else {
+                                null
+                            },
                             onRunAllTests = {
                                 hubViewModel.selectTab(PlatformTab.TEST)
                                 hubViewModel.runAllConnectionChecks()
@@ -293,41 +332,76 @@ fun AnikaPlatformHubScreen(
                             onOpenReset = { hubViewModel.openResetDialog() },
                         )
 
-                        PlatformTab.COLLATERAL -> Web3IpCollateralScreen(
-                            viewModel = web3ViewModel,
-                            onBack = { hubViewModel.selectTab(PlatformTab.HOME) },
-                            baseExportPayload = baseExportPayload,
-                        )
-
-                        PlatformTab.TOKENIZE -> TokenizationStudioScreen(
-                            viewModel = tokenizationViewModel,
-                            onBack = { hubViewModel.selectTab(PlatformTab.HOME) },
-                            onSendToCollateralWallet = { title, category, contract, standard, tokenId, symbol, valuationUsd, notes ->
-                                web3ViewModel.addIpCollateralAndVerify(
-                                    title = title,
-                                    category = category,
-                                    contractAddress = contract,
-                                    tokenStandard = standard,
-                                    tokenId = tokenId,
-                                    symbol = symbol,
-                                    decimals = if (standard == IpTokenStandard.ERC20) 18 else 0,
-                                    valuationUsd = valuationUsd,
-                                    notes = notes,
+                        PlatformTab.COLLATERAL -> Column(modifier = Modifier.fillMaxSize()) {
+                            ModulePermissionGuardBanner(
+                                permission = hubState.modulePermissions.forModule(PlatformModuleId.COLLATERAL),
+                                onEnableReadWrite = {
+                                    hubViewModel.toggleModuleWrite(PlatformModuleId.COLLATERAL, true)
+                                },
+                            )
+                            Box(modifier = Modifier.weight(1f)) {
+                                Web3IpCollateralScreen(
+                                    viewModel = web3ViewModel,
+                                    onBack = { hubViewModel.selectTab(PlatformTab.HOME) },
+                                    baseExportPayload = baseExportPayload,
                                 )
-                                hubViewModel.selectTab(PlatformTab.COLLATERAL)
-                            },
-                        )
+                            }
+                        }
 
-                        PlatformTab.EXPORT -> PlatformExportTab(
-                            payload = combinedExportPayload,
-                            onStatusMessage = { hubViewModel.setStatusMessage(it) },
-                            onGoCollateral = { hubViewModel.selectTab(PlatformTab.COLLATERAL) },
-                        )
+                        PlatformTab.TOKENIZE -> Column(modifier = Modifier.fillMaxSize()) {
+                            ModulePermissionGuardBanner(
+                                permission = hubState.modulePermissions.forModule(PlatformModuleId.TOKENIZE),
+                                onEnableReadWrite = {
+                                    hubViewModel.toggleModuleWrite(PlatformModuleId.TOKENIZE, true)
+                                },
+                            )
+                            Box(modifier = Modifier.weight(1f)) {
+                                TokenizationStudioScreen(
+                                    viewModel = tokenizationViewModel,
+                                    onBack = { hubViewModel.selectTab(PlatformTab.HOME) },
+                                    onSendToCollateralWallet = { title, category, contract, standard, tokenId, symbol, valuationUsd, notes ->
+                                        web3ViewModel.addIpCollateralAndVerify(
+                                            title = title,
+                                            category = category,
+                                            contractAddress = contract,
+                                            tokenStandard = standard,
+                                            tokenId = tokenId,
+                                            symbol = symbol,
+                                            decimals = if (standard == IpTokenStandard.ERC20) 18 else 0,
+                                            valuationUsd = valuationUsd,
+                                            notes = notes,
+                                        )
+                                        hubViewModel.selectTab(PlatformTab.COLLATERAL)
+                                    },
+                                )
+                            }
+                        }
+
+                        PlatformTab.EXPORT -> Column(modifier = Modifier.fillMaxSize()) {
+                            ModulePermissionGuardBanner(
+                                permission = hubState.modulePermissions.forModule(PlatformModuleId.EXPORT),
+                                onEnableReadWrite = {
+                                    hubViewModel.toggleModuleWrite(PlatformModuleId.EXPORT, true)
+                                },
+                            )
+                            Box(modifier = Modifier.weight(1f)) {
+                                PlatformExportTab(
+                                    payload = combinedExportPayload,
+                                    onStatusMessage = { hubViewModel.setStatusMessage(it) },
+                                    onGoCollateral = { hubViewModel.selectTab(PlatformTab.COLLATERAL) },
+                                )
+                            }
+                        }
 
                         PlatformTab.TEST -> PlatformDiagnosticsTab(
                             hubState = hubState,
                             hasCasinoLounge = casinoViewModel != null,
                             onRunChecks = { hubViewModel.runAllConnectionChecks() },
+                            onToggleAutoActivate = { hubViewModel.setAutoActivateOnLaunch(it) },
+                            onToggleRead = { id, enabled -> hubViewModel.toggleModuleRead(id, enabled) },
+                            onToggleWrite = { id, enabled -> hubViewModel.toggleModuleWrite(id, enabled) },
+                            onActivateAll = { hubViewModel.activateAllReadWrite() },
+                            onStatusMessage = { hubViewModel.setStatusMessage(it) },
                             onOpenReset = { hubViewModel.openResetDialog() },
                             onOpenCasino = { hubViewModel.openCasinoLounge() },
                         )
@@ -346,7 +420,11 @@ private fun PlatformHomeTab(
     proposalCount: Int,
     draftCount: Int,
     royaltyLogCount: Int,
+    ledgerAssetCount: Int? = null,
+    ledgerValuationUsd: Double = 0.0,
+    ledgerRoyaltiesUsd: Double = 0.0,
     onSelectTab: (PlatformTab) -> Unit,
+    onOpenLedger: (() -> Unit)? = null,
     onRunAllTests: () -> Unit,
     onOpenReset: () -> Unit,
 ) {
@@ -453,6 +531,38 @@ private fun PlatformHomeTab(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Badge(
+                                containerColor = if (hubState.modulePermissions.allReadWriteActive) {
+                                    brand.emeraldContainer
+                                } else {
+                                    brand.amberContainer
+                                },
+                                modifier = Modifier.testTag("home_rw_badge"),
+                            ) {
+                                Text(
+                                    text = "${hubState.modulePermissions.fullAccessCount}/${hubState.modulePermissions.totalCount} R/W ON",
+                                    color = if (hubState.modulePermissions.allReadWriteActive) {
+                                        brand.emerald
+                                    } else {
+                                        brand.amber
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                            if (hubState.modulePermissions.autoActivateOnLaunch) {
+                                Badge(containerColor = brand.cyanContainer) {
+                                    Text(
+                                        text = "AUTO-ACTIVATE",
+                                        color = brand.cyan,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -548,6 +658,20 @@ private fun PlatformHomeTab(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground,
                 )
+            }
+
+            if (onOpenLedger != null) {
+                item(key = "nav_card_ip_ledger") {
+                    QuickLaunchCard(
+                        title = "AI Studio IP Ledger (${ledgerAssetCount ?: 0} Assets)",
+                        description = "Track every IP created in AI Studio, Relief-from-Royalty valuations (${usd.format(ledgerValuationUsd)}), incoming royalties (${usd.format(ledgerRoyaltiesUsd)}), payout amounts, and SHA-256 audit chain.",
+                        icon = Icons.Filled.MenuBook,
+                        accent = brand.emerald,
+                        container = brand.emeraldContainer,
+                        testTag = "home_launch_ledger",
+                        onClick = onOpenLedger,
+                    )
+                }
             }
 
             item(key = "nav_card_collateral") {
@@ -751,6 +875,11 @@ private fun PlatformDiagnosticsTab(
     hubState: PlatformHubUiState,
     hasCasinoLounge: Boolean,
     onRunChecks: () -> Unit,
+    onToggleAutoActivate: (Boolean) -> Unit,
+    onToggleRead: (PlatformModuleId, Boolean) -> Unit,
+    onToggleWrite: (PlatformModuleId, Boolean) -> Unit,
+    onActivateAll: () -> Unit,
+    onStatusMessage: (String) -> Unit,
     onOpenReset: () -> Unit,
     onOpenCasino: () -> Unit,
 ) {
@@ -901,6 +1030,17 @@ private fun PlatformDiagnosticsTab(
                         )
                     }
                 }
+            }
+
+            item(key = "module_permissions") {
+                ModulePermissionsCard(
+                    snapshot = hubState.modulePermissions,
+                    onToggleAutoActivate = onToggleAutoActivate,
+                    onToggleRead = onToggleRead,
+                    onToggleWrite = onToggleWrite,
+                    onActivateAll = onActivateAll,
+                    onStatusMessage = onStatusMessage,
+                )
             }
 
             item(key = "reset_card") {

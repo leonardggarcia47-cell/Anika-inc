@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.lending.IpValuationEngine
+import com.example.platform.InMemoryModulePermissionStore
+import com.example.platform.ModulePermissionStore
+import com.example.platform.PlatformModuleId
 import com.example.wallet.WalletVerificationClient
 import com.example.web3.Web3IpCollateralProtocol
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +21,7 @@ class TokenizationStudioViewModel(
     private val store: TokenizationStore = InMemoryTokenizationStore(),
     private val rpcClient: TokenStatusRpcClient = HttpTokenStatusRpcClient(),
     private val walletClient: WalletVerificationClient? = null,
+    private val modulePermissionStore: ModulePermissionStore = InMemoryModulePermissionStore(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -71,7 +75,29 @@ class TokenizationStudioViewModel(
         }
     }
 
+    fun ensureWriteAccess(): Boolean = enforceAccess(requiresWrite = true)
+
+    private fun enforceAccess(requiresWrite: Boolean): Boolean {
+        val check = modulePermissionStore.ensureModuleAccess(
+            moduleId = PlatformModuleId.TOKENIZE,
+            requiresWrite = requiresWrite,
+        )
+        return check.fold(
+            onSuccess = { true },
+            onFailure = { err ->
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        errorMessage = err.message ?: "Module permission required for Tokenization Studio.",
+                    )
+                }
+                false
+            },
+        )
+    }
+
     fun inspectLiveToken() {
+        if (!enforceAccess(requiresWrite = false)) return
         val current = _state.value
         val chain = current.selectedChain
         val tokenAddr = current.inspectTokenInput.trim()
@@ -114,6 +140,7 @@ class TokenizationStudioViewModel(
     }
 
     fun auditAllRegistryContracts() {
+        if (!enforceAccess(requiresWrite = false)) return
         val items = _state.value.registryAudits
         viewModelScope.launch {
             _state.update {
@@ -146,6 +173,7 @@ class TokenizationStudioViewModel(
         newAdminAddress: String,
         notes: String = "",
     ): Boolean {
+        if (!enforceAccess(requiresWrite = true)) return false
         val chain = _state.value.selectedChain
         return runCatching {
             val cleanToken = TokenizationGovernanceEngine.requireValidNonZeroAddress(tokenAddress, "token address")
@@ -184,6 +212,7 @@ class TokenizationStudioViewModel(
     }
 
     fun submitProposalToWallet(proposalId: String) {
+        if (!enforceAccess(requiresWrite = true)) return
         val proposal = _state.value.rightsProposals.firstOrNull { it.id == proposalId } ?: return
         val client = walletClient
         if (client == null || !client.isCoinbaseWalletInstalled() || !client.isConnected()) {
@@ -253,6 +282,7 @@ class TokenizationStudioViewModel(
         incomingRoyaltyPercent: Double,
         notes: String = "",
     ): Boolean {
+        if (!enforceAccess(requiresWrite = true)) return false
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
             _state.update { it.copy(errorMessage = "Enter an IP asset title.") }
@@ -345,6 +375,7 @@ class TokenizationStudioViewModel(
         private val store: TokenizationStore,
         private val rpcClient: TokenStatusRpcClient = HttpTokenStatusRpcClient(),
         private val walletClient: WalletVerificationClient? = null,
+        private val modulePermissionStore: ModulePermissionStore = InMemoryModulePermissionStore(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -352,6 +383,7 @@ class TokenizationStudioViewModel(
                 store = store,
                 rpcClient = rpcClient,
                 walletClient = walletClient,
+                modulePermissionStore = modulePermissionStore,
             ) as T
         }
     }

@@ -381,7 +381,7 @@ class SmartContractDeploySkillRobolectricTest {
 
         composeRule.onNodeWithTag("bw_tab_contracts").performClick()
         composeRule.onNodeWithTag("smart_contract_skill_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("contract_preflight_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("contract_preflight_badge").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("contract_predicted_address_text").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag("contract_skill_goal_input")

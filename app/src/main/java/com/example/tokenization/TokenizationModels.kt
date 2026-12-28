@@ -33,6 +33,7 @@ enum class TokenizationStudioTab(val label: String) {
     REGISTRY("Contracts"),
     CLANKER_RIGHTS("Rights V5"),
     TOKENIZE_IP("Tokenize IP"),
+    TOOLS_BUILDER("Builder"),
 }
 
 enum class ClankerRightsAction(

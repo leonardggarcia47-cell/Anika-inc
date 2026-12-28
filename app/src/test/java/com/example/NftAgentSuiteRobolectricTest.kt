@@ -303,7 +303,7 @@ class NftAgentSuiteRobolectricTest {
             val artRes = engine.generateArtworkForDraft(
                 context = context,
                 draftId = NftAgentSuiteEngine.DEFAULT_DRAFT_ID,
-                promptOverride = "Obsidian emerald sovereign geometric totem",
+                promptOverride = "Obsidian emerald autonomous geometric totem",
             )
             assertTrue(artRes.isSuccess)
             val withArt = artRes.getOrThrow()
@@ -312,7 +312,7 @@ class NftAgentSuiteRobolectricTest {
 
             val metaRes = engine.generateMetadataForDraft(
                 draftId = NftAgentSuiteEngine.DEFAULT_DRAFT_ID,
-                conceptOverride = "Obsidian emerald sovereign geometric totem",
+                conceptOverride = "Obsidian emerald autonomous geometric totem",
             )
             assertTrue(metaRes.isSuccess)
             val withMeta = metaRes.getOrThrow()

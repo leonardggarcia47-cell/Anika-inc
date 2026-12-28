@@ -7,6 +7,9 @@ import com.example.export.IpCollateralExportEntry
 import com.example.export.RoyaltyProfitExportEngine
 import com.example.export.RoyaltyProfitExportPayload
 import com.example.lending.IpValuationEngine
+import com.example.platform.InMemoryModulePermissionStore
+import com.example.platform.ModulePermissionStore
+import com.example.platform.PlatformModuleId
 import com.example.wallet.BaseRpcClient
 import com.example.wallet.EvmSignatureVerifier
 import com.example.wallet.HttpBaseRpcClient
@@ -25,6 +28,7 @@ class Web3IpCollateralViewModel(
     private val store: IpCollateralWalletStore = InMemoryIpCollateralWalletStore(),
     private val walletClient: WalletVerificationClient? = null,
     private val rpcClient: BaseRpcClient = HttpBaseRpcClient(),
+    private val modulePermissionStore: ModulePermissionStore = InMemoryModulePermissionStore(),
 ) : ViewModel() {
 
     private val savedCustomToken = store.loadCustomGasToken()
@@ -55,6 +59,26 @@ class Web3IpCollateralViewModel(
 
     fun setStatusMessage(msg: String) {
         _state.update { it.copy(statusMessage = msg, errorMessage = null) }
+    }
+
+    private fun enforceAccess(requiresWrite: Boolean): Boolean {
+        val check = modulePermissionStore.ensureModuleAccess(
+            moduleId = PlatformModuleId.COLLATERAL,
+            requiresWrite = requiresWrite,
+        )
+        return check.fold(
+            onSuccess = { true },
+            onFailure = { err ->
+                _state.update {
+                    it.copy(
+                        isBusy = false,
+                        isPipelineRunning = false,
+                        errorMessage = err.message ?: "Module permission required for Web3 IP Collateral Wallet.",
+                    )
+                }
+                false
+            },
+        )
     }
 
     fun reloadFromStore() {
@@ -127,6 +151,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun refreshWalletTelemetry() {
+        if (!enforceAccess(requiresWrite = false)) return
         val addr = Web3IpCollateralProtocol.normalizeAddress(_state.value.activeWalletAddress)
         if (addr == null) {
             _state.update { it.copy(errorMessage = "Enter a valid 0x EVM wallet address (42 characters).") }
@@ -282,6 +307,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun signGasPermitAuthorization() {
+        if (!enforceAccess(requiresWrite = true)) return
         val client = walletClient
         val current = _state.value
         val wallet = Web3IpCollateralProtocol.normalizeAddress(current.activeWalletAddress)
@@ -390,6 +416,7 @@ class Web3IpCollateralViewModel(
         valuationUsd: Double,
         notes: String = "",
     ): Boolean {
+        if (!enforceAccess(requiresWrite = true)) return false
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) {
             _state.update { it.copy(errorMessage = "Enter an IP collateral asset title.") }
@@ -451,6 +478,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun verifyRecordOnBase(recordId: String) {
+        if (!enforceAccess(requiresWrite = false)) return
         val target = _state.value.records.firstOrNull { it.id == recordId } ?: return
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true, errorMessage = null) }
@@ -484,6 +512,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun watchAssetInCoinbaseWallet(recordId: String) {
+        if (!enforceAccess(requiresWrite = true)) return
         val target = _state.value.records.firstOrNull { it.id == recordId } ?: return
         val client = walletClient
         if (client == null || !client.isCoinbaseWalletInstalled()) {
@@ -534,6 +563,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun signCollateralAttestation(recordId: String) {
+        if (!enforceAccess(requiresWrite = true)) return
         val target = _state.value.records.firstOrNull { it.id == recordId } ?: return
         val client = walletClient
         if (client == null || !client.isCoinbaseWalletInstalled() || !_state.value.isWalletConnected) {
@@ -588,6 +618,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun sendAnchorTxToWallet(recordId: String) {
+        if (!enforceAccess(requiresWrite = true)) return
         val target = _state.value.records.firstOrNull { it.id == recordId } ?: return
         val client = walletClient
         if (client == null || !client.isCoinbaseWalletInstalled() || !_state.value.isWalletConnected) {
@@ -644,6 +675,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun verifyTransactionReceipt(recordId: String) {
+        if (!enforceAccess(requiresWrite = false)) return
         val target = _state.value.records.firstOrNull { it.id == recordId } ?: return
         val txHash = target.walletTxHash?.trim().orEmpty()
         if (!txHash.startsWith("0x") || txHash.length != 66) {
@@ -874,6 +906,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun runFullAutomationPipeline(basePayload: RoyaltyProfitExportPayload? = null) {
+        if (!enforceAccess(requiresWrite = true)) return
         if (_state.value.isPipelineRunning) return
         viewModelScope.launch {
             val steps = mutableListOf<AutomationStepResult>()
@@ -1124,6 +1157,7 @@ class Web3IpCollateralViewModel(
     }
 
     fun removeRecord(recordId: String) {
+        if (!enforceAccess(requiresWrite = true)) return
         val updated = _state.value.records.filterNot { it.id == recordId }
         store.saveRecords(updated)
         _state.update {
@@ -1146,6 +1180,7 @@ class Web3IpCollateralViewModel(
         private val store: IpCollateralWalletStore,
         private val walletClient: WalletVerificationClient?,
         private val rpcClient: BaseRpcClient = HttpBaseRpcClient(),
+        private val modulePermissionStore: ModulePermissionStore = InMemoryModulePermissionStore(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -1153,6 +1188,7 @@ class Web3IpCollateralViewModel(
                 store = store,
                 walletClient = walletClient,
                 rpcClient = rpcClient,
+                modulePermissionStore = modulePermissionStore,
             ) as T
         }
     }
