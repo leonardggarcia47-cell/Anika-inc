@@ -134,6 +134,15 @@ object CivicOversightPlatformEngine {
             apiCountLabel = "CO SOS SODA · GLEIF · SEC EDGAR",
         ),
         PlatformModuleDescriptor(
+            id = "mod_contract_writers",
+            title = "Contract Tools & Writer Suite",
+            subtitle = "10 tools where every tool writes persistent records and contract sales settle directly to your wallet.",
+            badge = "10 WRITERS",
+            route = "contract_writer_toolsuite",
+            statutesSummary = "Base 8453 smart contracts · Room DB ledger receipts · RCW 42.56 · UCC Art. 9 · RSS 2.0",
+            apiCountLabel = "Base 8453 · Room DB Ledger · Wayback",
+        ),
+        PlatformModuleDescriptor(
             id = "mod_ucc_connect",
             title = "UCC, Business & Legal Channels",
             subtitle = "Corporate registry connectors (GLEIF LEI, SEC EDGAR, Colorado SOS), UCC filings, and Fed oversight panels.",
@@ -314,6 +323,18 @@ object CivicOversightPlatformEngine {
                     detail = st.uccArticle9AdoptionNotes,
                     targetRoute = "ucc_corporate_registry",
                     externalUrl = st.portalUrl,
+                ),
+            )
+        }
+        com.example.contractwriter.ContractToolTab.entries.forEach { tool ->
+            add(
+                PlatformSearchHit(
+                    id = "cwt_${tool.name.lowercase(Locale.US)}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = "Tool #${tool.index}: ${tool.title}",
+                    subtitle = "Smart Contract Connected Writer Tool",
+                    detail = "Writes persistent records; financial transactions route through Base smart contracts settling to your wallet.",
+                    targetRoute = "contract_writer_toolsuite",
                 ),
             )
         }

@@ -10,6 +10,7 @@
     { "id": "child_protection_compliance", "title": "Child Protection & Federal Awards", "statutes": "FAR 52.222-50/56; 22 U.S.C. § 7104; 29 U.S.C. § 212; 19 U.S.C. § 1307; 18 U.S.C. §§ 1589, 1591, 1595" },
     { "id": "official_website_hub", "title": "Official Website & Connection Hub", "statutes": "Public transparency directory & zero-JS static web bundle" },
     { "id": "ucc_corporate_registry", "title": "UCC & Corporate Registry Search", "statutes": "UCC Article 9 §§ 9-108, 9-307, 9-310, 9-502, 9-515; ISO 17442; Model Business Corp Act § 1.28" },
+    { "id": "contract_writer_toolsuite", "title": "Contract Tools & Writer Suite", "statutes": "Base Chain 8453 smart contracts; Room DB ledger receipts; RCW 42.56; RSS 2.0" },
     { "id": "universal_connect_v5", "title": "UCC, Business & Legal Channels", "statutes": "UCC Arts. 3/4/4A/9; GLEIF LEI; SEC EDGAR; State SOS" },
     { "id": "consumer_integrity_audit", "title": "Consumer Integrity & FTC § 5 Audit", "statutes": "15 U.S.C. § 45 (FTC Act § 5)" }
   ],

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Gavel
@@ -102,6 +103,7 @@ val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_CIVIC_OVERSIGHT_PLATFORM, "Oversight Platform", "ALL", Icons.Filled.VerifiedUser, "sidebar_civic_oversight_platform"),
     SidebarNavEntry(AnikaRoutes.ROUTE_CONSTITUTIONAL_OFFICIAL_RULES, "Officials Rules & Editor", "EDIT", Icons.Filled.Gavel, "sidebar_constitutional_official_rules"),
     SidebarNavEntry(AnikaRoutes.ROUTE_UCC_CORPORATE_REGISTRY, "UCC & Corporate Search", "UCC", Icons.Filled.Search, "sidebar_ucc_corporate_registry"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_CONTRACT_WRITER_TOOLSUITE, "Contract Writers Suite", "10 WRITERS", Icons.Filled.Description, "sidebar_contract_writer_toolsuite"),
     SidebarNavEntry(AnikaRoutes.ROUTE_OFFICIAL_WEBSITE_HUB, "Official Website & Channels", "WEB", Icons.Filled.Language, "sidebar_official_website_hub"),
     SidebarNavEntry(AnikaRoutes.ROUTE_BANK_COMPLIANCE_AUDIT, "Bank Audit & Penalties", "CMP", Icons.Filled.Gavel, "sidebar_bank_compliance_audit"),
     SidebarNavEntry(AnikaRoutes.ROUTE_CHILD_PROTECTION_COMPLIANCE, "Child Protection & Awards", "FAR", Icons.Filled.VerifiedUser, "sidebar_child_protection_compliance"),

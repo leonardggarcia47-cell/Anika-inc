@@ -8205,6 +8205,12 @@ class AnikaViewModel(
         runCatching { repository.upsertLedgerAuditEntries(listOf(entry)) }
     }
 
+    fun recordLedgerAuditEntry(entry: LedgerAuditEntry) {
+        viewModelScope.launch {
+            runCatching { repository.upsertLedgerAuditEntries(listOf(entry)) }
+        }
+    }
+
     fun selectTransparencyArchitectureLayer(layer: ArchitectureLayer) {
         _transparencyLiveMeta.update { it.copy(selectedLayer = layer) }
     }

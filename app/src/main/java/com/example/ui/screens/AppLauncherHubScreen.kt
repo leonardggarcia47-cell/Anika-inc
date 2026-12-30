@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Language
@@ -100,6 +101,14 @@ fun AppLauncherHubScreen(
             subtitle = "State UCC Filings, Corporate Charters & Article 9 Verification",
             icon = Icons.Filled.Search,
             route = "ucc_corporate_registry",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "contract_writer_toolsuite",
+            title = "Contract Writers Suite",
+            subtitle = "10 Tools That Write: Smart Contract Sales, Splits, Sanctions & Ledger",
+            icon = Icons.Filled.Description,
+            route = "contract_writer_toolsuite",
             isHot = true,
         ),
         BuiltInAppItem(
