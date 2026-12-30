@@ -125,6 +125,10 @@ import com.example.ui.screens.AnikaGoogleSponsorshipScreen
 import com.example.ui.screens.ConsumerIntegrityAuditScreen
 import com.example.ui.screens.ConstitutionalAuditLogScreen
 import com.example.ui.screens.OfficialWebsiteHubScreen
+import com.example.ui.screens.BankComplianceAuditScreen
+import com.example.ui.screens.ChildProtectionComplianceScreen
+import com.example.ui.screens.CivicOversightPlatformScreen
+import com.example.ui.screens.ConstitutionalOfficialRulesScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -185,6 +189,10 @@ object AnikaRoutes {
     const val ROUTE_CONSUMER_INTEGRITY_AUDIT = "consumer_integrity_audit"
     const val ROUTE_CONSTITUTIONAL_AUDIT_LOG = "constitutional_audit_log"
     const val ROUTE_OFFICIAL_WEBSITE_HUB = "official_website_hub"
+    const val ROUTE_BANK_COMPLIANCE_AUDIT = "bank_compliance_audit"
+    const val ROUTE_CHILD_PROTECTION_COMPLIANCE = "child_protection_compliance"
+    const val ROUTE_CIVIC_OVERSIGHT_PLATFORM = "civic_oversight_platform"
+    const val ROUTE_CONSTITUTIONAL_OFFICIAL_RULES = "constitutional_official_rules"
 }
 
 private data class NavDestinationItem(
@@ -1964,6 +1972,27 @@ fun AnikaApp(
                             OfficialWebsiteHubScreen(
                                 onNavigateBack = { navController.popBackStack() },
                                 onOpenRoute = navigateToRoute,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_BANK_COMPLIANCE_AUDIT) {
+                            BankComplianceAuditScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_CHILD_PROTECTION_COMPLIANCE) {
+                            ChildProtectionComplianceScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_CIVIC_OVERSIGHT_PLATFORM) {
+                            CivicOversightPlatformScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenRoute = navigateToRoute,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_CONSTITUTIONAL_OFFICIAL_RULES) {
+                            ConstitutionalOfficialRulesScreen(
+                                onNavigateBack = { navController.popBackStack() },
                             )
                         }
                     }

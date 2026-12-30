@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Inventory
@@ -97,7 +98,11 @@ data class SidebarNavEntry(
 val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_APP_LAUNCHER, "Phone Apps", "HOME", Icons.Filled.Apps, "sidebar_app_launcher"),
     SidebarNavEntry(AnikaRoutes.ROUTE_HUB, "Hub", null, Icons.Filled.Dashboard, "sidebar_hub"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_CIVIC_OVERSIGHT_PLATFORM, "Oversight Platform", "ALL", Icons.Filled.VerifiedUser, "sidebar_civic_oversight_platform"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_CONSTITUTIONAL_OFFICIAL_RULES, "Officials Rules & Editor", "EDIT", Icons.Filled.Gavel, "sidebar_constitutional_official_rules"),
     SidebarNavEntry(AnikaRoutes.ROUTE_OFFICIAL_WEBSITE_HUB, "Official Website & Channels", "WEB", Icons.Filled.Language, "sidebar_official_website_hub"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_BANK_COMPLIANCE_AUDIT, "Bank Audit & Penalties", "CMP", Icons.Filled.Gavel, "sidebar_bank_compliance_audit"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_CHILD_PROTECTION_COMPLIANCE, "Child Protection & Awards", "FAR", Icons.Filled.VerifiedUser, "sidebar_child_protection_compliance"),
     SidebarNavEntry(AnikaRoutes.ROUTE_BROWSER_WALLET, "Browser Wallet", "WEB3", Icons.Filled.Language, "sidebar_browser_wallet"),
     SidebarNavEntry(AnikaRoutes.ROUTE_PREDICTIVE_AI, "Predictive AI", "ALPHA", Icons.Filled.QueryStats, "sidebar_predictive_ai"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ONLINE_CHECKOUT, "Marketplace", "SHOP", Icons.Filled.ShoppingCart, "sidebar_online_checkout"),

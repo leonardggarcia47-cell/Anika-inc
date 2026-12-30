@@ -1,0 +1,23 @@
+{
+  "platformName": "Anika Accountability & Compliance Platform",
+  "repository": "https://github.com/leonardggarcia47-cell/Anika-inc",
+  "constitutionalBasis": "U.S. Const. Preamble ('We the People'); Art. VI, cl. 2–3 (Supremacy & Oath); Amends. I (Right to Petition), IX & X (Rights & Powers Reserved to the People)",
+  "disclaimer": "Constitutional authority flows from the consent of the people. This platform equips the public to exercise oversight through live public-data audits, SHA-256 evidence records, Right to Petition filings, FOIA/APA comments, and statutory referrals to oath-bound enforcement offices.",
+  "modules": [
+    { "id": "constitutional_official_rules", "title": "Constitutional Rules & Editor", "statutes": "U.S. Const. Art. VI; Arts. I–III; Amends. I, IV, V, X, XIV, XXVII; 5 U.S.C. § 3331; 18 U.S.C. §§ 201, 208, 242; 31 U.S.C. § 1341" },
+    { "id": "constitutional_audit_log", "title": "Constitutional & Fed Audit Log", "statutes": "U.S. Const. Preamble; Art. I, § 8; Art. VI; 12 U.S.C. §§ 225b, 391, 412; 31 U.S.C. § 714" },
+    { "id": "bank_compliance_audit", "title": "Bank Audit & Penalty Suite", "statutes": "12 U.S.C. § 1818(i)(2); 12 U.S.C. § 5565(c); 31 U.S.C. § 5321" },
+    { "id": "child_protection_compliance", "title": "Child Protection & Federal Awards", "statutes": "FAR 52.222-50/56; 22 U.S.C. § 7104; 29 U.S.C. § 212; 19 U.S.C. § 1307; 18 U.S.C. §§ 1589, 1591, 1595" },
+    { "id": "official_website_hub", "title": "Official Website & Connection Hub", "statutes": "Public transparency directory & zero-JS static web bundle" },
+    { "id": "universal_connect_v5", "title": "UCC, Business & Legal Channels", "statutes": "UCC Arts. 3/4/4A/9; GLEIF LEI; SEC EDGAR; State SOS" },
+    { "id": "consumer_integrity_audit", "title": "Consumer Integrity & FTC § 5 Audit", "statutes": "15 U.S.C. § 45 (FTC Act § 5)" }
+  ],
+  "urgentReportingChannels": [
+    { "name": "NCMEC CyberTipline", "phone": "1-800-843-5678", "url": "https://report.cybertip.org" },
+    { "name": "National Human Trafficking Hotline", "phone": "1-888-373-7888 (text 233733)", "url": "https://humantraffickinghotline.org" },
+    { "name": "DHS / ICE HSI Tips", "phone": "1-866-347-2423", "url": "https://www.ice.gov/tips" },
+    { "name": "FBI Tips", "phone": "1-800-225-5324", "url": "https://tips.fbi.gov" },
+    { "name": "DOL Wage & Hour (Child Labor)", "phone": "1-866-487-9243", "url": "https://www.dol.gov/agencies/whd/contact/complaints" },
+    { "name": "SAM.gov Exclusions / Debarment", "url": "https://sam.gov" }
+  ]
+}

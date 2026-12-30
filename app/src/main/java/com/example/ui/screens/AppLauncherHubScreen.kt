@@ -78,6 +78,22 @@ fun AppLauncherHubScreen(
 
     val corePlatforms = listOf(
         BuiltInAppItem(
+            id = "civic_oversight_platform",
+            title = "Anika Oversight Platform",
+            subtitle = "Unified Hub: Constitution, Fed, Banks, Child Protection & APIs",
+            icon = Icons.Filled.Shield,
+            route = "civic_oversight_platform",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "constitutional_official_rules",
+            title = "Officials Rules & Editor",
+            subtitle = "Constitutional Rulebook, Live Redline Editor & Conduct Audit",
+            icon = Icons.Filled.Gavel,
+            route = "constitutional_official_rules",
+            isHot = true,
+        ),
+        BuiltInAppItem(
             id = "agent_trading",
             title = "24/7 Token Trading Desk",
             subtitle = "Policy-Bounded Base 8453 Swaps, Coinbase Quotes & Wallet Sign",
@@ -163,6 +179,22 @@ fun AppLauncherHubScreen(
             subtitle = "Static HTML5 Site, 30+ Verified Links & Live Gov APIs",
             icon = Icons.Filled.Language,
             route = "official_website_hub",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "bank_compliance_audit",
+            title = "Bank Audit & Penalty Suite",
+            subtitle = "FDIC/CFPB Audits, CMP Calculator & Referral Packets",
+            icon = Icons.Filled.AccountBalance,
+            route = "bank_compliance_audit",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "child_protection_compliance",
+            title = "Child Protection & Federal Awards",
+            subtitle = "USAspending Audit, FAR 52.222-50, FLSA CMPs & Reporting",
+            icon = Icons.Filled.Shield,
+            route = "child_protection_compliance",
             isHot = true,
         ),
     )
