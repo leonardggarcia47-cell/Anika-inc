@@ -129,6 +129,16 @@ data class TreasuryReceipt(
     val blockNumber: Long,
 )
 
+data class WrittenToolArtifact(
+    val id: String,
+    val toolTab: String,
+    val title: String,
+    val summary: String,
+    val payload: String,
+    val sha256Digest: String,
+    val timestampUtc: String,
+)
+
 object ContractWriterToolsuiteEngine {
 
     const val SALE_CONTRACT_ADDRESS = "0xF36cC00aF2861Ed9527B6Ad8CF463fae64576E2c"
@@ -138,6 +148,7 @@ object ContractWriterToolsuiteEngine {
     const val CHAIN_ID = LeonardGarciaRegistry.BASE_CHAIN_ID
 
     private const val PREFS_NAME = "anika_contract_writer_toolsuite_v1"
+    private const val KEY_ARTIFACTS_JSON = "written_artifacts_json"
 
     val catalogSaleItems: List<ContractSaleItem> = listOf(
         ContractSaleItem(
@@ -174,6 +185,93 @@ object ContractWriterToolsuiteEngine {
             description = "Canonical Base L2 animated world collector edition with onchain royalty routing to treasury.",
         ),
     )
+
+    fun loadWrittenArtifacts(context: Context): List<WrittenToolArtifact> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ARTIFACTS_JSON, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    add(
+                        WrittenToolArtifact(
+                            id = obj.optString("id"),
+                            toolTab = obj.optString("toolTab"),
+                            title = obj.optString("title"),
+                            summary = obj.optString("summary"),
+                            payload = obj.optString("payload"),
+                            sha256Digest = obj.optString("sha256Digest"),
+                            timestampUtc = obj.optString("timestampUtc"),
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveWrittenArtifact(context: Context, artifact: WrittenToolArtifact): List<WrittenToolArtifact> {
+        val updated = (listOf(artifact) + loadWrittenArtifacts(context)).take(100)
+        val arr = JSONArray().apply {
+            updated.forEach { item ->
+                put(
+                    JSONObject().apply {
+                        put("id", item.id)
+                        put("toolTab", item.toolTab)
+                        put("title", item.title)
+                        put("summary", item.summary)
+                        put("payload", item.payload)
+                        put("sha256Digest", item.sha256Digest)
+                        put("timestampUtc", item.timestampUtc)
+                    },
+                )
+            }
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ARTIFACTS_JSON, arr.toString())
+            .apply()
+        return updated
+    }
+
+    fun createArtifact(
+        toolTab: ContractToolTab,
+        title: String,
+        summary: String,
+        payload: String,
+        digest: String = sha256Hex(payload),
+    ): WrittenToolArtifact = WrittenToolArtifact(
+        id = "ART-${toolTab.index}-" + UUID.randomUUID().toString().take(8).uppercase(Locale.US),
+        toolTab = toolTab.shortTitle,
+        title = title,
+        summary = summary,
+        payload = payload,
+        sha256Digest = digest,
+        timestampUtc = nowIso(),
+    )
+
+    fun createIpLedgerAuditEntryForSplitSheet(
+        releaseTitle: String,
+        splitHash: String,
+        contributorCount: Int,
+    ): LedgerAuditEntry {
+        val now = nowIso()
+        val txId = "TX-IP-SPLIT-" + UUID.randomUUID().toString().take(8).uppercase(Locale.US)
+        return LedgerAuditEntry(
+            transactionId = txId,
+            seq = (System.currentTimeMillis() % 100000).toInt(),
+            block = 26500000L + (System.currentTimeMillis() % 10000),
+            timestamp = now,
+            sourceNode = SETTLEMENT_WALLET,
+            targetNode = IP_VAULT_CONTRACT_ADDRESS,
+            amountUsd = 0L,
+            rail = "IP_LEDGER_REGISTRY",
+            category = "RELEASE_SPLIT_SHEET_${contributorCount}_WRITERS",
+            status = "ARCHIVED_HASH_LOCKED",
+            txHash = "0x" + splitHash.take(64),
+            merkleProof = sha256Hex("$txId|$releaseTitle|$splitHash|$now"),
+        )
+    }
 
     fun createLedgerAuditEntryForSale(
         item: ContractSaleItem,
@@ -214,6 +312,12 @@ object ContractWriterToolsuiteEngine {
         isrc: String,
         upc: String,
         contributors: List<SplitContributor>,
+        readinessChecklist: List<Pair<String, Boolean>> = listOf(
+            "24-bit / 432Hz Master Stems Verified" to true,
+            "ISRC & UPC Registered" to true,
+            "PRO Writer Splits Signed (100%)" to true,
+            "IP Vault Smart Contract Metadata Anchored" to true,
+        ),
     ): Pair<String, String> {
         val now = nowIso()
         val totalSplit = contributors.sumOf { it.splitPercent }
@@ -224,6 +328,15 @@ object ContractWriterToolsuiteEngine {
             put("totalSplitPercent", totalSplit)
             put("timestampUtc", now)
             put("settlementWallet", SETTLEMENT_WALLET)
+            put("ipVaultContract", IP_VAULT_CONTRACT_ADDRESS)
+            put("readinessChecklist", JSONArray().apply {
+                readinessChecklist.forEach { (item, checked) ->
+                    put(JSONObject().apply {
+                        put("item", item)
+                        put("completed", checked)
+                    })
+                }
+            })
             put("contributors", JSONArray().apply {
                 contributors.forEach { c ->
                     put(JSONObject().apply {

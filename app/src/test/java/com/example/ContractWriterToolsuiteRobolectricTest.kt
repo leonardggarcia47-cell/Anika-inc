@@ -55,6 +55,7 @@ class ContractWriterToolsuiteRobolectricTest {
         val (splitJson, splitHash) = ContractWriterToolsuiteEngine.generateSplitSheetReport("Test Release", "US-XYZ-26-00001", "123456789012", contributors)
         assertEquals(64, splitHash.length)
         assertTrue(splitJson.contains("totalSplitPercent\": 100"))
+        assertTrue(splitJson.contains("readinessChecklist"))
 
         // Tool 4: Music Catalog Verifier
         val trackIssues = ContractWriterToolsuiteEngine.auditCatalogTracks(null)
@@ -128,7 +129,7 @@ class ContractWriterToolsuiteRobolectricTest {
 
         // Tool 1: Purchase and write ledger
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tool_content")
-        composeRule.onNodeWithTag("cw_buy_btn_sale_track_01").performClick()
+        composeRule.onNodeWithTag("cw_buy_btn_sale_track_01").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(1, writtenEntries.size)
         assertTrue(writtenEntries.first().transactionId.startsWith("TX-SALE-"))
@@ -139,24 +140,26 @@ class ContractWriterToolsuiteRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tool_content")
         composeRule.onNodeWithTag("cw_qr_canvas").assertExists()
-        composeRule.onNodeWithTag("cw_qr_record_btn").performClick()
+        composeRule.onNodeWithTag("cw_qr_record_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(2, writtenEntries.size)
 
-        // Tool 3: Splits tab
+        // Tool 3: Splits tab (writes both artifact and IP ledger entry)
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tabs")
         composeRule.onNodeWithTag(ContractToolTab.RELEASE_SPLITS.tag).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tool_content")
-        composeRule.onNodeWithTag("cw_splits_save_btn").performClick()
+        composeRule.onNodeWithTag("cw_splits_save_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
+        assertEquals(3, writtenEntries.size)
+        assertTrue(writtenEntries.last().transactionId.startsWith("TX-IP-SPLIT-"))
 
         // Tool 6: WA Records tab
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tabs")
         composeRule.onNodeWithTag(ContractToolTab.WA_RECORDS.tag).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tool_content")
-        composeRule.onNodeWithTag("cw_wa_write_btn").performClick()
+        composeRule.onNodeWithTag("cw_wa_write_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cw_wa_letter_preview").assertExists()
 
@@ -165,9 +168,12 @@ class ContractWriterToolsuiteRobolectricTest {
         composeRule.onNodeWithTag(ContractToolTab.TREASURY_WATCH.tag).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_tool_content")
-        composeRule.onNodeWithTag("cw_treasury_write_btn").performClick()
+        composeRule.onNodeWithTag("cw_treasury_write_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
-        assertEquals(3, writtenEntries.size)
+        assertEquals(4, writtenEntries.size)
+
+        composeRule.onNodeWithTag("cw_list").performScrollToKey("cw_saved_artifacts")
+        composeRule.onNodeWithTag("cw_saved_artifacts_card").assertExists()
 
         composeRule.onNodeWithTag("cw_back_btn").performClick()
         assertTrue(backPressed)

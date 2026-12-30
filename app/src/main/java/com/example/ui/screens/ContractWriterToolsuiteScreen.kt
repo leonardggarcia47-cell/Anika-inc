@@ -78,17 +78,53 @@ fun ContractWriterToolsuiteScreen(
     val scope = rememberCoroutineScope()
 
     var activeTab by remember { mutableStateOf(ContractToolTab.SMART_SALE) }
-    var writtenRecordsCount by remember { mutableIntStateOf(0) }
+    var savedArtifacts by remember {
+        mutableStateOf(ContractWriterToolsuiteEngine.loadWrittenArtifacts(context))
+    }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var lastTxHash by remember { mutableStateOf<String?>(null) }
 
-    fun recordLedger(entry: LedgerAuditEntry, note: String) {
-        writtenRecordsCount++
+    fun persistArtifact(
+        tab: ContractToolTab,
+        title: String,
+        summary: String,
+        payload: String,
+        digest: String = ContractWriterToolsuiteEngine.sha256Hex(payload),
+    ) {
+        val artifact = ContractWriterToolsuiteEngine.createArtifact(
+            toolTab = tab,
+            title = title,
+            summary = summary,
+            payload = payload,
+            digest = digest,
+        )
+        savedArtifacts = ContractWriterToolsuiteEngine.saveWrittenArtifact(context, artifact)
+        statusBanner = summary
+    }
+
+    fun recordLedger(
+        tab: ContractToolTab,
+        title: String,
+        entry: LedgerAuditEntry,
+        note: String,
+    ) {
         lastTxHash = entry.txHash
-        statusBanner = "$note · Receipt written to Room DB ledger: ${entry.transactionId}"
+        persistArtifact(
+            tab = tab,
+            title = title,
+            summary = "$note · Receipt written to Room DB ledger: ${entry.transactionId}",
+            payload = "${entry.transactionId}|${entry.targetNode}|${entry.amountUsd}|${entry.txHash}",
+            digest = entry.merkleProof,
+        )
         scope.launch {
             onWriteLedgerEntry(entry)
         }
+    }
+
+    fun copyToClipboard(label: String, text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+        statusBanner = "Copied $label (${text.take(20)}…) to clipboard."
     }
 
     Scaffold(
@@ -172,7 +208,7 @@ fun ContractWriterToolsuiteScreen(
                             )
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ToolkitMetricTile("TOOLS", "10 WRITERS", brand.cyan, Modifier.weight(1f))
-                                ToolkitMetricTile("WRITES", "$writtenRecordsCount LOGGED", brand.emerald, Modifier.weight(1f))
+                                ToolkitMetricTile("WRITES", "${savedArtifacts.size} SAVED", brand.emerald, Modifier.weight(1f))
                                 ToolkitMetricTile("CHAIN", "BASE 8453", brand.amber, Modifier.weight(1f))
                                 ToolkitMetricTile("SETTLE", "WALLET OK", brand.violet, Modifier.weight(1f))
                             }
@@ -231,7 +267,12 @@ fun ContractWriterToolsuiteScreen(
                             SmartContractSalePanel(
                                 onBuyItem = { item: ContractSaleItem, buyer: String ->
                                     val entry = ContractWriterToolsuiteEngine.createLedgerAuditEntryForSale(item, buyer)
-                                    recordLedger(entry, "Purchased '${item.title}' via smart contract ${item.contractAddress.take(10)}…")
+                                    recordLedger(
+                                        tab = ContractToolTab.SMART_SALE,
+                                        title = "Contract Sale: ${item.title}",
+                                        entry = entry,
+                                        note = "Purchased '${item.title}' via smart contract ${item.contractAddress.take(10)}…",
+                                    )
                                 },
                             )
                         }
@@ -245,7 +286,12 @@ fun ContractWriterToolsuiteScreen(
                                         item = item.copy(priceUsd = amountUsd),
                                         buyerAddress = "0xContractQrPayer",
                                     )
-                                    recordLedger(entry, "Contract purchase QR confirmed for \$${amountUsd.toInt()}")
+                                    recordLedger(
+                                        tab = ContractToolTab.PAY_QR,
+                                        title = "Contract QR Payment: ${item.title}",
+                                        entry = entry,
+                                        note = "Contract purchase QR confirmed for \$${amountUsd.toInt()}",
+                                    )
                                 },
                             )
                         }
@@ -253,8 +299,22 @@ fun ContractWriterToolsuiteScreen(
                         ContractToolTab.RELEASE_SPLITS -> {
                             ReleaseSplitSheetPanel(
                                 onSaveSplits = { title, json, contributors, hash ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written & Saved Split Sheet for '$title' (${contributors.size} contributors, Hash: ${hash.take(16)}…)"
+                                    val ledgerEntry = ContractWriterToolsuiteEngine.createIpLedgerAuditEntryForSplitSheet(
+                                        releaseTitle = title,
+                                        splitHash = hash,
+                                        contributorCount = contributors.size,
+                                    )
+                                    lastTxHash = ledgerEntry.txHash
+                                    persistArtifact(
+                                        tab = ContractToolTab.RELEASE_SPLITS,
+                                        title = "Split Sheet: $title",
+                                        summary = "Written & Saved Split Sheet for '$title' (${contributors.size} contributors, Hash: ${hash.take(16)}…)",
+                                        payload = json,
+                                        digest = hash,
+                                    )
+                                    scope.launch {
+                                        onWriteLedgerEntry(ledgerEntry)
+                                    }
                                 },
                             )
                         }
@@ -262,8 +322,15 @@ fun ContractWriterToolsuiteScreen(
                         ContractToolTab.CATALOG_VERIFIER -> {
                             CatalogVerifierPanel(
                                 onWriteFixLog = { issues ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written catalog fix log for ${issues.size} discrepancy records."
+                                    val logPayload = issues.joinToString("\n") {
+                                        "${it.trackId}|${it.field}|${it.issueDescription}|FIX=${it.proposedFix}"
+                                    }
+                                    persistArtifact(
+                                        tab = ContractToolTab.CATALOG_VERIFIER,
+                                        title = "Catalog Verifier Fix Log (${issues.size} tracks)",
+                                        summary = "Written catalog fix log for ${issues.size} discrepancy records.",
+                                        payload = logPayload,
+                                    )
                                 },
                             )
                         }
@@ -271,17 +338,26 @@ fun ContractWriterToolsuiteScreen(
                         ContractToolTab.SANCTIONS_SCREEN -> {
                             SanctionsScreeningPanel(
                                 onWriteReport = { rep ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written & signed sanctions screening report for ${rep.targetQuery} (${rep.status})"
+                                    persistArtifact(
+                                        tab = ContractToolTab.SANCTIONS_SCREEN,
+                                        title = "Sanctions Screening: ${rep.targetQuery.take(18)}",
+                                        summary = "Written & signed sanctions screening report for ${rep.targetQuery} (${rep.status})",
+                                        payload = "${rep.id}|${rep.targetQuery}|${rep.status}|risk=${rep.riskScore}|${rep.notes}",
+                                        digest = rep.sha256Digest,
+                                    )
                                 },
                             )
                         }
 
                         ContractToolTab.WA_RECORDS -> {
-                            WaPublicRecordsRequestPanel(
+                            WaRecordsRequestPanel(
                                 onWriteRequestLetter = { req ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written RCW 42.56 records request letter to ${req.agencyName}"
+                                    persistArtifact(
+                                        tab = ContractToolTab.WA_RECORDS,
+                                        title = "RCW 42.56 Request: ${req.agencyName}",
+                                        summary = "Written RCW 42.56 records request letter to ${req.agencyName}",
+                                        payload = req.formalLetterText,
+                                    )
                                 },
                             )
                         }
@@ -289,8 +365,12 @@ fun ContractWriterToolsuiteScreen(
                         ContractToolTab.PODCAST_RSS -> {
                             PodcastRssBuilderPanel(
                                 onWriteRssFeed = { xml ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written and published podcast feed (${xml.length} bytes) to website hub."
+                                    persistArtifact(
+                                        tab = ContractToolTab.PODCAST_RSS,
+                                        title = "Podcast RSS Feed XML",
+                                        summary = "Written and published podcast feed (${xml.length} bytes) to website hub.",
+                                        payload = xml,
+                                    )
                                 },
                             )
                         }
@@ -298,8 +378,13 @@ fun ContractWriterToolsuiteScreen(
                         ContractToolTab.PRIOR_ART -> {
                             PriorArtEvidencePanel(
                                 onWritePacket = { packet ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written prior-art evidence packet: ${packet.id} (SHA-256: ${packet.sha256Digest.take(16)}…)"
+                                    persistArtifact(
+                                        tab = ContractToolTab.PRIOR_ART,
+                                        title = "Prior-Art Packet: ${packet.title}",
+                                        summary = "Written prior-art evidence packet: ${packet.id} (SHA-256: ${packet.sha256Digest.take(16)}…)",
+                                        payload = "${packet.waybackUrl}\n${packet.chainOfCustodyDeclaration}",
+                                        digest = packet.sha256Digest,
+                                    )
                                 },
                             )
                         }
@@ -307,8 +392,12 @@ fun ContractWriterToolsuiteScreen(
                         ContractToolTab.POOL_MONITOR -> {
                             PoolMonitorPanel(
                                 onWritePoolReport = { rep ->
-                                    writtenRecordsCount++
-                                    statusBanner = "Written pool liquidity report and saved active price threshold alert."
+                                    persistArtifact(
+                                        tab = ContractToolTab.POOL_MONITOR,
+                                        title = "ANIKA Pool Report (${rep.id})",
+                                        summary = "Written pool liquidity report and saved active price threshold alert.",
+                                        payload = "${rep.poolName}|price=${rep.anikaPriceUsd}|threshold=${rep.alertThresholdUsd}|${rep.statusSummary}",
+                                    )
                                 },
                             )
                         }
@@ -322,9 +411,70 @@ fun ContractWriterToolsuiteScreen(
                                         assetSymbol = receipt.assetSymbol,
                                         purpose = receipt.purpose,
                                     )
-                                    recordLedger(entry, "Treasury receipt written: ${receipt.receiptId} (\$$receipt.amountUsd)")
+                                    recordLedger(
+                                        tab = ContractToolTab.TREASURY_WATCH,
+                                        title = "Treasury Receipt: ${receipt.receiptId}",
+                                        entry = entry,
+                                        note = "Treasury receipt written: ${receipt.receiptId} (\$${receipt.amountUsd})",
+                                    )
                                 },
                             )
+                        }
+                    }
+                }
+
+                if (savedArtifacts.isNotEmpty()) {
+                    item(key = "cw_saved_artifacts") {
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth().testTag("cw_saved_artifacts_card"),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Saved Written Artifacts (${savedArtifacts.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                savedArtifacts.take(5).forEach { artifact ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier.fillMaxWidth().testTag("cw_artifact_${artifact.id}"),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = "${artifact.toolTab} · ${artifact.title}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                Text(
+                                                    text = "SHA-256: ${artifact.sha256Digest.take(20)}… · ${artifact.timestampUtc}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = { copyToClipboard(artifact.title, artifact.payload) },
+                                                modifier = Modifier.minimumInteractiveComponentSize(),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.ContentCopy,
+                                                    contentDescription = "Copy ${artifact.title}",
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

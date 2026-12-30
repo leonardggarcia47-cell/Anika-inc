@@ -62,6 +62,10 @@ fun ReleaseSplitSheetPanel(
     var releaseTitle by remember { mutableStateOf("Pacific Northwest Resonance (Master 432Hz)") }
     var isrc by remember { mutableStateOf("US-XYZ-26-00042") }
     var upc by remember { mutableStateOf("198000123456") }
+    var masterVerified by remember { mutableStateOf(true) }
+    var metadataVerified by remember { mutableStateOf(true) }
+    var proCleared by remember { mutableStateOf(true) }
+    var contractAnchored by remember { mutableStateOf(true) }
 
     val contributors = remember {
         listOf(
@@ -103,6 +107,27 @@ fun ReleaseSplitSheetPanel(
                 )
             }
 
+            Text("Release Readiness Checklist", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            val checklistItems = listOf(
+                Triple("24-bit / 432Hz Master Stems Verified", masterVerified) { v: Boolean -> masterVerified = v },
+                Triple("ISRC & UPC Registered", metadataVerified) { v: Boolean -> metadataVerified = v },
+                Triple("PRO Writer Splits Signed (100%)", proCleared) { v: Boolean -> proCleared = v },
+                Triple("IP Vault Contract Metadata Anchored", contractAnchored) { v: Boolean -> contractAnchored = v },
+            )
+            checklistItems.forEachIndexed { idx, (label, checked, onChecked) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = checked,
+                        onCheckedChange = onChecked,
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("cw_splits_check_$idx"),
+                    )
+                    Text(label, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
             Text("Contributor Splits (Total: ${contributors.sumOf { it.splitPercent }}%)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             contributors.forEach { c ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -113,7 +138,14 @@ fun ReleaseSplitSheetPanel(
 
             Button(
                 onClick = {
-                    val (json, hash) = ContractWriterToolsuiteEngine.generateSplitSheetReport(releaseTitle, isrc, upc, contributors)
+                    val checklist = checklistItems.map { it.first to it.second }
+                    val (json, hash) = ContractWriterToolsuiteEngine.generateSplitSheetReport(
+                        releaseTitle = releaseTitle,
+                        isrc = isrc,
+                        upc = upc,
+                        contributors = contributors,
+                        readinessChecklist = checklist,
+                    )
                     onSaveSplits(releaseTitle, json, contributors, hash)
                 },
                 modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("cw_splits_save_btn"),
