@@ -125,6 +125,15 @@ object CivicOversightPlatformEngine {
             apiCountLabel = "12+ Zero-Key Public APIs",
         ),
         PlatformModuleDescriptor(
+            id = "mod_ucc_registry",
+            title = "UCC & Corporate Registry Search",
+            subtitle = "State UCC filings, corporate charters, GLEIF LEI, SEC EDGAR, and UCC Article 9 compliance audits.",
+            badge = "UCC / SOS",
+            route = "ucc_corporate_registry",
+            statutesSummary = "UCC Article 9 §§ 9-108, 9-307, 9-310, 9-502, 9-515 · ISO 17442",
+            apiCountLabel = "CO SOS SODA · GLEIF · SEC EDGAR",
+        ),
+        PlatformModuleDescriptor(
             id = "mod_ucc_connect",
             title = "UCC, Business & Legal Channels",
             subtitle = "Corporate registry connectors (GLEIF LEI, SEC EDGAR, Colorado SOS), UCC filings, and Fed oversight panels.",
@@ -280,6 +289,31 @@ object CivicOversightPlatformEngine {
                     subtitle = "${r.citation} · ${r.branch.shortLabel}",
                     detail = "${r.requirement} Remedy: ${r.accountabilityRemedy}",
                     targetRoute = "constitutional_official_rules",
+                ),
+            )
+        }
+        UccCorporateRegistrySearchEngine.complianceControls.forEach { ctl ->
+            add(
+                PlatformSearchHit(
+                    id = "ucc_ctl_${ctl.id}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = "${ctl.code} · ${ctl.title}",
+                    subtitle = "${ctl.citation} · ${ctl.governingAuthority}",
+                    detail = "${ctl.requirement} Risk: ${ctl.riskIfFailed}",
+                    targetRoute = "ucc_corporate_registry",
+                ),
+            )
+        }
+        UccCorporateRegistrySearchEngine.stateSosDirectory.forEach { st ->
+            add(
+                PlatformSearchHit(
+                    id = "ucc_sos_${st.stateCode}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = "${st.stateName} (${st.stateCode}) Secretary of State UCC Portal",
+                    subtitle = "Fee: ${st.ucc1ElectronicFilingFee} · Search: ${st.searchFee}",
+                    detail = st.uccArticle9AdoptionNotes,
+                    targetRoute = "ucc_corporate_registry",
+                    externalUrl = st.portalUrl,
                 ),
             )
         }

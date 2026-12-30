@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Games
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Token
 import androidx.compose.material.icons.filled.Verified
@@ -91,6 +92,14 @@ fun AppLauncherHubScreen(
             subtitle = "Constitutional Rulebook, Live Redline Editor & Conduct Audit",
             icon = Icons.Filled.Gavel,
             route = "constitutional_official_rules",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "ucc_corporate_registry",
+            title = "UCC & Corporate Search",
+            subtitle = "State UCC Filings, Corporate Charters & Article 9 Verification",
+            icon = Icons.Filled.Search,
+            route = "ucc_corporate_registry",
             isHot = true,
         ),
         BuiltInAppItem(

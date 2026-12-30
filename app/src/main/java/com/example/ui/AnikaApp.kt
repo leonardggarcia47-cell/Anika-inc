@@ -129,6 +129,7 @@ import com.example.ui.screens.BankComplianceAuditScreen
 import com.example.ui.screens.ChildProtectionComplianceScreen
 import com.example.ui.screens.CivicOversightPlatformScreen
 import com.example.ui.screens.ConstitutionalOfficialRulesScreen
+import com.example.ui.screens.UccCorporateRegistrySearchScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -193,6 +194,7 @@ object AnikaRoutes {
     const val ROUTE_CHILD_PROTECTION_COMPLIANCE = "child_protection_compliance"
     const val ROUTE_CIVIC_OVERSIGHT_PLATFORM = "civic_oversight_platform"
     const val ROUTE_CONSTITUTIONAL_OFFICIAL_RULES = "constitutional_official_rules"
+    const val ROUTE_UCC_CORPORATE_REGISTRY = "ucc_corporate_registry"
 }
 
 private data class NavDestinationItem(
@@ -1992,6 +1994,11 @@ fun AnikaApp(
                         }
                         composable(AnikaRoutes.ROUTE_CONSTITUTIONAL_OFFICIAL_RULES) {
                             ConstitutionalOfficialRulesScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_UCC_CORPORATE_REGISTRY) {
+                            UccCorporateRegistrySearchScreen(
                                 onNavigateBack = { navController.popBackStack() },
                             )
                         }
