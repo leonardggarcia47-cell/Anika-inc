@@ -106,6 +106,7 @@ fun MuseBusinessOpsScreen(
     onScanUccMaturitiesNow: () -> Unit = {},
     onUccCalendarSynced: (String?, String) -> Unit = { _, _ -> },
     onOpenUccConnect: () -> Unit = {},
+    onOpenConstitutionalAuditLog: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -331,6 +332,7 @@ fun MuseBusinessOpsScreen(
                             onScanUccMaturitiesNow = onScanUccMaturitiesNow,
                             onUccCalendarSynced = onUccCalendarSynced,
                             onOpenUccConnect = onOpenUccConnect,
+                            onOpenConstitutionalAuditLog = onOpenConstitutionalAuditLog,
                         )
                     }
                     BusinessHubSection.FINANCE_BANK_TAX -> {

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Anika Incorporated — Official Website &amp; Connection Channel</title>
+<meta name="description" content="Official Anika Incorporated hub linking Base Mainnet contracts, creator channels, business/UCC registries, Constitutional &amp; Federal Reserve Act oversight portals, and zero-key U.S. public data APIs." />
+<style>
+  :root {
+    --bg: #070b12;
+    --surface: #0f1622;
+    --surface-2: #161f30;
+    --border: #263449;
+    --cyan: #38bdf8;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --text: #eef4ff;
+    --muted: #9eb0c9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at top right, rgba(56,189,248,0.14), transparent 36%), var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    line-height: 1.55;
+    padding: 16px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .topbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px;
+  }
+  .brand { font-weight: 800; letter-spacing: 0.06em; font-size: 15px; color: #fff; }
+  .brand-sub { font-size: 12px; color: var(--cyan); }
+  .disclaimer {
+    background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.45);
+    border-radius: 12px; padding: 12px 14px; font-size: 12px; color: #fde68a; margin-bottom: 14px;
+  }
+  .tab-radio { display: none; }
+  .tab-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .tab-lbl {
+    padding: 9px 15px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  #t-home:checked ~ .tab-nav label[for="t-home"],
+  #t-dir:checked ~ .tab-nav label[for="t-dir"],
+  #t-apis:checked ~ .tab-nav label[for="t-apis"],
+  #t-stat:checked ~ .tab-nav label[for="t-stat"] {
+    background: var(--cyan); color: #05111d; border-color: var(--cyan);
+  }
+  .panel { display: none; }
+  #t-home:checked ~ .p-home,
+  #t-dir:checked ~ .p-dir,
+  #t-apis:checked ~ .p-apis,
+  #t-stat:checked ~ .p-stat { display: block; }
+  .hero {
+    background: linear-gradient(135deg, #0c1320, #132136);
+    border: 1px solid rgba(56,189,248,0.45); border-radius: 16px; padding: 24px; margin-bottom: 16px;
+  }
+  .eyebrow { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); font-weight: 700; }
+  h1 { font-size: 26px; margin: 8px 0; color: #fff; }
+  h2 { font-size: 16px; margin: 14px 0 8px; color: #fff; }
+  h3 { font-size: 14px; color: var(--cyan); margin-bottom: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .meta { font-size: 11px; color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; font-size: 12px; }
+  .pill {
+    display: inline-block; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+    background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); width: fit-content;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .btn {
+    display: inline-block; padding: 9px 14px; border-radius: 9px; text-decoration: none;
+    font-size: 12px; font-weight: 700; background: var(--cyan); color: #06121f;
+  }
+  .btn-alt { background: transparent; color: var(--cyan); border: 1px solid var(--cyan); }
+  a.ext { color: var(--cyan); text-decoration: none; font-size: 12px; font-weight: 700; margin-top: auto; padding-top: 6px; }
+  footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <div class="brand">ANIKA INCORPORATED</div>
+      <div class="brand-sub">Official Website &amp; Unified Connection Channel</div>
+    </div>
+    <span class="pill">Static HTML5 &middot; Zero Tracking</span>
+  </header>
+
+  <div class="disclaimer">
+    Anika Incorporated is an independent private technology &amp; creative publishing company. Official U.S. government, Federal Reserve, Treasury, eCFR, FDIC, CFPB, SEC, and state portals linked below are operated solely by their respective public authorities.
+  </div>
+
+  <input class="tab-radio" type="radio" name="tabs" id="t-home" checked />
+  <input class="tab-radio" type="radio" name="tabs" id="t-dir" />
+  <input class="tab-radio" type="radio" name="tabs" id="t-apis" />
+  <input class="tab-radio" type="radio" name="tabs" id="t-stat" />
+
+  <nav class="tab-nav">
+    <label class="tab-lbl" for="t-home">Home</label>
+    <label class="tab-lbl" for="t-dir">All Connections</label>
+    <label class="tab-lbl" for="t-apis">Zero-Key Public APIs</label>
+    <label class="tab-lbl" for="t-stat">Constitutional &amp; Statutory</label>
+  </nav>
+
+  <section class="panel p-home">
+    <div class="hero">
+      <div class="eyebrow">Independent Publisher &bull; Base Mainnet 8453 &bull; Civic Transparency</div>
+      <h1>Leonard Joseph Garcia &mdash; Anika Incorporated</h1>
+      <p>Central public website unifying Anika Inc&apos;s creator platforms, Base Mainnet smart contracts, UCC &amp; corporate registries, Constitutional &amp; Federal Reserve Act oversight channels, and live zero-key U.S. government open-data APIs.</p>
+      <div class="btn-row">
+        <a class="btn" href="https://basescan.org/address/0x2e85106e70b556bc88dd36131a2650b1bd81df16" target="_blank" rel="noopener noreferrer">BaseScan Treasury</a>
+        <a class="btn btn-alt" href="https://github.com/leonardggarcia47-cell/Anika-inc" target="_blank" rel="noopener noreferrer">Source Repository</a>
+        <a class="btn btn-alt" href="channels.json" target="_blank" rel="noopener noreferrer">channels.json</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Verified Core Identifiers</h2>
+      <p class="mono">Base Name: leonardg.base.eth</p>
+      <p class="mono">Treasury:  0x2e85106e70b556bc88dd36131a2650b1bd81df16</p>
+      <p class="mono">Base RPC:  https://mainnet.base.org (Chain ID 8453)</p>
+      <p class="mono">Contact:   leonardggarcia47@gmail.com</p>
+    </div>
+  </section>
+
+  <section class="panel p-dir">
+    <h3>Anika Brand &amp; Creator Channels</h3>
+    <div class="grid">
+      <div class="card"><strong>GitHub Repository</strong><span class="meta">Source &amp; GitHub Pages Host</span><a class="ext" href="https://github.com/leonardggarcia47-cell/Anika-inc" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>Base Name Profile</strong><span class="meta">leonardg.base.eth</span><a class="ext" href="https://www.base.org/name/leonardg" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>Instagram</strong><span class="meta">@ANIKA_INC_</span><a class="ext" href="https://www.instagram.com/ANIKA_INC_/" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>TikTok</strong><span class="meta">@ANIKA_INC_</span><a class="ext" href="https://www.tiktok.com/@ANIKA_INC_" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>Suno Studio</strong><span class="meta">@anikainc</span><a class="ext" href="https://suno.com/@anikainc" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>Spotify Catalog</strong><span class="meta">Anika Inc Revolution</span><a class="ext" href="https://open.spotify.com/search/Anika%20Inc%20Revolution" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+    </div>
+
+    <h3>Business, UCC &amp; Regulatory Portals</h3>
+    <div class="grid">
+      <div class="card"><strong>GLEIF LEI Lookup</strong><span class="meta">CC0 Global Legal Entity API</span><a class="ext" href="https://www.gleif.org/en/lei-data/gleif-lei-lookup-api" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>SEC EDGAR</strong><span class="meta">Corporate Submissions API</span><a class="ext" href="https://www.sec.gov/search-filings/edgar-application-programming-interfaces" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>Colorado SOS Entities &amp; UCC</strong><span class="meta">Socrata Open Data</span><a class="ext" href="https://data.colorado.gov/Business/Uniform-Commercial-Code-UCC-Filings/wffy-3uut" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>California SOS bizfile</strong><span class="meta">Entities &amp; UCC Portal</span><a class="ext" href="https://bizfileonline.sos.ca.gov" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>USPTO</strong><span class="meta">Patents &amp; Trademarks</span><a class="ext" href="https://www.uspto.gov" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+      <div class="card"><strong>USA.gov Agency Index</strong><span class="meta">Official Federal Directory</span><a class="ext" href="https://www.usa.gov/agency-index" target="_blank" rel="noopener noreferrer">Open &rarr;</a></div>
+    </div>
+  </section>
+
+  <section class="panel p-apis">
+    <h2>Live Zero-Key Public Government &amp; Registry APIs</h2>
+    <div class="grid">
+      <div class="card"><strong>U.S. Treasury Fiscal Data</strong><span class="meta">TGA Operating Cash &amp; Debt to the Penny</span><p class="mono">https://api.fiscaldata.treasury.gov/services/api/fiscal_service/</p></div>
+      <div class="card"><strong>Federal Register API v1</strong><span class="meta">APA &sect; 553 Proposed &amp; Final Rules</span><p class="mono">https://www.federalregister.gov/api/v1/documents.json</p></div>
+      <div class="card"><strong>eCFR API (Title 12)</strong><span class="meta">Code of Federal Regulations</span><p class="mono">https://www.ecfr.gov/api/versioner/v1/titles.json</p></div>
+      <div class="card"><strong>FDIC BankFind API</strong><span class="meta">Insured Banks &amp; Financials</span><p class="mono">https://banks.data.fdic.gov/api/institutions</p></div>
+      <div class="card"><strong>USAspending.gov API</strong><span class="meta">Federal Agency Budgets &amp; Outlays</span><p class="mono">https://api.usaspending.gov/api/v2/references/toptier_agencies/</p></div>
+      <div class="card"><strong>CFPB Complaint API</strong><span class="meta">Consumer Financial Complaints</span><p class="mono">https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/</p></div>
+      <div class="card"><strong>FRED H.4.1 CSV</strong><span class="meta">WALCL, WCURCIR, UNRATE, FEDFUNDS</span><p class="mono">https://fred.stlouisfed.org/graph/fredgraph.csv</p></div>
+      <div class="card"><strong>Federal Reserve RSS</strong><span class="meta">FOMC &amp; Monetary Policy Releases</span><p class="mono">https://www.federalreserve.gov/feeds/press_monetary.xml</p></div>
+    </div>
+  </section>
+
+  <section class="panel p-stat">
+    <div class="grid">
+      <div class="card"><strong>U.S. Const. Art. I, &sect; 8</strong><p>Congressional borrowing (cl. 2), coinage/value authority (cl. 5), and necessary &amp; proper authority (cl. 18).</p></div>
+      <div class="card"><strong>Federal Reserve Act</strong><p>12 U.S.C. &sect;&sect; 225a, 225b, 343 (&sect; 13(3)), 391 (TGA fiscal agent), and 412 (note collateral).</p></div>
+      <div class="card"><strong>GAO, FOIA &amp; APA</strong><p>31 U.S.C. &sect; 714 (GAO audit scope), 5 U.S.C. &sect; 552 (FOIA), and 5 U.S.C. &sect; 553 (public comment).</p></div>
+    </div>
+  </section>
+
+  <footer>
+    Anika Incorporated &middot; Zero-JS Static Official Website &middot; Deploy from <code>public/website/</code> to GitHub Pages, Cloudflare Pages, or Firebase Hosting
+  </footer>
+</div>
+</body>
+</html>

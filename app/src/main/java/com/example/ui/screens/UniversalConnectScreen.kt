@@ -101,6 +101,7 @@ fun UniversalConnectScreen(
     onSubmitAuthorizedUccFiling: (String) -> Unit = {},
     onReconcileUccFilingStatus: (String) -> Unit = {},
     onExecuteUccProviderQuery: (String, UccOperationType, String, String) -> Unit = { _, _, _, _ -> },
+    onOpenConstitutionalAuditLog: () -> Unit = {},
 ) {
     val brandColors = LocalAnikaBrandColors.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -281,6 +282,7 @@ fun UniversalConnectScreen(
                             onSubmitAuthorizedFiling = onSubmitAuthorizedUccFiling,
                             onReconcileFiling = onReconcileUccFilingStatus,
                             onExecuteQuery = onExecuteUccProviderQuery,
+                            onOpenConstitutionalAuditLog = onOpenConstitutionalAuditLog,
                         )
                     }
                     UniversalConnectTab.DELEGATION -> {

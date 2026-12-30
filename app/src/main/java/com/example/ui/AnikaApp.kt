@@ -123,6 +123,8 @@ import com.example.ui.screens.BaseTokenizationAndContractManagementScreen
 import com.example.ui.screens.AnikaCommerceAndTradingCardsScreen
 import com.example.ui.screens.AnikaGoogleSponsorshipScreen
 import com.example.ui.screens.ConsumerIntegrityAuditScreen
+import com.example.ui.screens.ConstitutionalAuditLogScreen
+import com.example.ui.screens.OfficialWebsiteHubScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
 import com.example.ui.theme.AnikaTheme
@@ -181,6 +183,8 @@ object AnikaRoutes {
     const val ROUTE_COMMERCE_TRADING_CARDS = "anika_commerce_trading_cards"
     const val ROUTE_GOOGLE_SPONSORSHIP = "google_startup_sponsorship"
     const val ROUTE_CONSUMER_INTEGRITY_AUDIT = "consumer_integrity_audit"
+    const val ROUTE_CONSTITUTIONAL_AUDIT_LOG = "constitutional_audit_log"
+    const val ROUTE_OFFICIAL_WEBSITE_HUB = "official_website_hub"
 }
 
 private data class NavDestinationItem(
@@ -1398,6 +1402,7 @@ fun AnikaApp(
                                 onSubmitAuthorizedUccFiling = viewModel::submitAuthorizedUccFiling,
                                 onReconcileUccFilingStatus = viewModel::reconcileUccFilingStatus,
                                 onExecuteUccProviderQuery = viewModel::executeUccProviderQuery,
+                                onOpenConstitutionalAuditLog = { navigateToRoute(AnikaRoutes.ROUTE_CONSTITUTIONAL_AUDIT_LOG) },
                             )
                         }
 
@@ -1749,6 +1754,7 @@ fun AnikaApp(
                                     viewModel.selectUniversalTab(com.example.nexus.UniversalConnectTab.UCC_CONNECT)
                                     navigateToRoute(AnikaRoutes.ROUTE_UNIVERSAL_CONNECT)
                                 },
+                                onOpenConstitutionalAuditLog = { navigateToRoute(AnikaRoutes.ROUTE_CONSTITUTIONAL_AUDIT_LOG) },
                             )
                         }
                         composable(AnikaRoutes.ROUTE_UNIVERSAL_ASSET_CENTER) {
@@ -1947,6 +1953,17 @@ fun AnikaApp(
                                 onLogManualVcViolation = viewModel::logManualVcViolation,
                                 onToggleRemediationControl = viewModel::toggleRemediationControl,
                                 onFormatThreeStateResponse = viewModel::formatLiteralThreeStateResponse,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_CONSTITUTIONAL_AUDIT_LOG) {
+                            ConstitutionalAuditLogScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_OFFICIAL_WEBSITE_HUB) {
+                            OfficialWebsiteHubScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenRoute = navigateToRoute,
                             )
                         }
                     }

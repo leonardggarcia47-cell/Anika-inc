@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Games
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueryStats
@@ -154,6 +155,14 @@ fun AppLauncherHubScreen(
             subtitle = "FTC § 5 Conduct, SHA-256 Evidence & Violation Clock",
             icon = Icons.Filled.Gavel,
             route = "consumer_integrity_audit",
+            isHot = true,
+        ),
+        BuiltInAppItem(
+            id = "official_website_hub",
+            title = "Official Website & Connection Hub",
+            subtitle = "Static HTML5 Site, 30+ Verified Links & Live Gov APIs",
+            icon = Icons.Filled.Language,
+            route = "official_website_hub",
             isHot = true,
         ),
     )

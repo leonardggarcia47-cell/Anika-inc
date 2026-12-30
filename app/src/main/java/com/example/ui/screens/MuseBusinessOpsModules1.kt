@@ -351,6 +351,7 @@ fun LazyListScope.bizFormationLegalGovSection(
     onScanUccMaturitiesNow: () -> Unit = {},
     onUccCalendarSynced: (String?, String) -> Unit = { _, _ -> },
     onOpenUccConnect: () -> Unit = {},
+    onOpenConstitutionalAuditLog: () -> Unit = {},
 ) {
     item(key = "formation_new_filing") {
         var filingType by remember { mutableStateOf("Annual Report & Good Standing Prep") }
@@ -454,6 +455,32 @@ fun LazyListScope.bizFormationLegalGovSection(
             onScanMaturitiesNow = onScanUccMaturitiesNow,
             onCalendarSynced = onUccCalendarSynced,
         )
+    }
+
+    item(key = "ucc_doing_business_toolkit") {
+        UccBusinessToolkitPanel(
+            onStageContract = onCreateContract,
+        )
+    }
+
+    item(key = "official_channel_connectors") {
+        OfficialChannelsPanel()
+    }
+
+    item(key = "fed_oversight_tools") {
+        FedOversightPanel()
+    }
+
+    item(key = "civic_action_tools") {
+        CivicActionPanel()
+    }
+
+    item(key = "fed_audit_workbench") {
+        FedAuditPanel(onOpenFullAuditLog = onOpenConstitutionalAuditLog)
+    }
+
+    item(key = "treasury_and_fed_channels") {
+        TreasuryAndFedChannelsPanel()
     }
 
     item(key = "legal_new_contract") {

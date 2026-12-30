@@ -104,6 +104,7 @@ fun LazyListScope.uccConnectSection(
     onSubmitAuthorizedFiling: (String) -> Unit,
     onReconcileFiling: (String) -> Unit,
     onExecuteQuery: (providerId: String, op: UccOperationType, debtorName: String, filingNumber: String) -> Unit,
+    onOpenConstitutionalAuditLog: () -> Unit = {},
 ) {
     item(key = "ucc_connect_truth_banner") {
         val brand = LocalAnikaBrandColors.current
@@ -161,6 +162,30 @@ fun LazyListScope.uccConnectSection(
             lastQuerySummary = lastQuerySummary,
             onExecuteQuery = onExecuteQuery,
         )
+    }
+
+    item(key = "ucc_doing_business_toolkit") {
+        UccBusinessToolkitPanel()
+    }
+
+    item(key = "official_channel_connectors") {
+        OfficialChannelsPanel()
+    }
+
+    item(key = "fed_oversight_tools") {
+        FedOversightPanel()
+    }
+
+    item(key = "civic_action_tools") {
+        CivicActionPanel()
+    }
+
+    item(key = "fed_audit_workbench") {
+        FedAuditPanel(onOpenFullAuditLog = onOpenConstitutionalAuditLog)
+    }
+
+    item(key = "treasury_and_fed_channels") {
+        TreasuryAndFedChannelsPanel()
     }
 
     if (filings.isNotEmpty()) {

@@ -1,0 +1,24 @@
+{
+  "siteName": "Anika Incorporated — Official Website & Connection Channel",
+  "repository": "https://github.com/leonardggarcia47-cell/Anika-inc",
+  "contactEmail": "leonardggarcia47@gmail.com",
+  "baseChainId": 8453,
+  "baseName": "leonardg.base.eth",
+  "baseTreasuryAddress": "0x2e85106e70b556bc88dd36131a2650b1bd81df16",
+  "disclaimer": "Anika Incorporated is an independent private technology & creative publishing company. Official U.S. government, Federal Reserve, Treasury, eCFR, FDIC, CFPB, SEC, and state portals linked below are operated solely by their respective public authorities.",
+  "zeroKeyPublicApis": [
+    "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance?format=json&sort=-record_date&page[size]=5",
+    "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?format=json&sort=-record_date&page[size]=5",
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WALCL,WCURCIR,UNRATE,FEDFUNDS&cosd=2026-10-01",
+    "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "https://www.federalregister.gov/api/v1/documents.json?per_page=3&conditions[agencies][]=federal-reserve-system",
+    "https://www.ecfr.gov/api/versioner/v1/titles.json",
+    "https://banks.data.fdic.gov/api/institutions?filters=ACTIVE:1&fields=CERT,NAME,CITY,STALP,ASSET&sort_by=ASSET&sort_order=DESC&limit=3&format=json",
+    "https://api.usaspending.gov/api/v2/references/toptier_agencies/",
+    "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/?size=3&sort=created_date_desc",
+    "https://api.gleif.org/api/v1/lei-records?filter[fulltext]=Apple%20Inc&page[size]=1",
+    "https://data.sec.gov/submissions/CIK0000320193.json",
+    "https://data.colorado.gov/resource/4ykn-tg5h.json?$limit=1",
+    "https://data.colorado.gov/resource/wffy-3uut.json?$limit=1"
+  ]
+}

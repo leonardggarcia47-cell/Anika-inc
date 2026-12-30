@@ -97,6 +97,7 @@ data class SidebarNavEntry(
 val SidebarDestinations = listOf(
     SidebarNavEntry(AnikaRoutes.ROUTE_APP_LAUNCHER, "Phone Apps", "HOME", Icons.Filled.Apps, "sidebar_app_launcher"),
     SidebarNavEntry(AnikaRoutes.ROUTE_HUB, "Hub", null, Icons.Filled.Dashboard, "sidebar_hub"),
+    SidebarNavEntry(AnikaRoutes.ROUTE_OFFICIAL_WEBSITE_HUB, "Official Website & Channels", "WEB", Icons.Filled.Language, "sidebar_official_website_hub"),
     SidebarNavEntry(AnikaRoutes.ROUTE_BROWSER_WALLET, "Browser Wallet", "WEB3", Icons.Filled.Language, "sidebar_browser_wallet"),
     SidebarNavEntry(AnikaRoutes.ROUTE_PREDICTIVE_AI, "Predictive AI", "ALPHA", Icons.Filled.QueryStats, "sidebar_predictive_ai"),
     SidebarNavEntry(AnikaRoutes.ROUTE_ONLINE_CHECKOUT, "Marketplace", "SHOP", Icons.Filled.ShoppingCart, "sidebar_online_checkout"),
