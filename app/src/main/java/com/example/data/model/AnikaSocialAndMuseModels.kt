@@ -66,7 +66,7 @@ data class MusePartnershipPacket(
                 category = "Platform",
                 stage = "Designed",
                 evidenceCount = 1,
-                evidenceNote = "1 evidence note · Production Cloud Run bridge with Firebase AI Logic (gemini-3.8-flash) and App Check active.",
+                evidenceNote = "1 evidence note · Production Cloud Run bridge with Firebase AI Logic (gemini-4-hydrogen) and App Check active.",
                 offerSummary = "Autonomous agent platform (Anika Nexus) built with zero hardcoded keys, App Check attestation, and Credential Manager Google Sign-In.",
                 proofSummary = "Android production build com.aistudio.anikainc.vqrmtx with automated background check and Cloud Run gateway.",
                 askSummary = "Direct developer platform payments, enterprise Vertex AI quota, and revenue share for building flagship Android apps on Base L2.",

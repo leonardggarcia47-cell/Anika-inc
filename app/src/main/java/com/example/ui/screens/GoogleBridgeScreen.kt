@@ -75,6 +75,7 @@ import com.example.ui.components.AndroidBuildDiagnosticsCard
 import com.example.ui.components.AndroidPlatformToolsCard
 import com.example.ui.components.ConnectionsHubCard
 import com.example.ui.components.GeminiCapabilityStudioCard
+import com.example.ui.components.GoogleDeploymentConsoleCard
 import com.example.ui.components.GoogleProductsBackgroundCheckCard
 import com.example.ui.components.GoogleTechBuilderCard
 import com.example.ui.components.GoogleWeeklySettlementCard
@@ -169,6 +170,12 @@ fun GoogleBridgeScreen(
                 ConnectionsHubCard(
                     onCopyText = onCopyText,
                     onOpenExternalUrl = onOpenExternalUrl,
+                )
+            }
+            item(key = "google_deploy_console_item") {
+                GoogleDeploymentConsoleCard(
+                    bridgeBaseUrl = state.bridgeBaseUrl,
+                    onCopyText = onCopyText,
                 )
             }
         }

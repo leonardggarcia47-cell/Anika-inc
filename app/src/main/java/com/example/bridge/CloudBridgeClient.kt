@@ -35,7 +35,7 @@ interface CloudBridgeClient {
         baseUrl: String = DEFAULT_CLOUD_RUN_URL,
         firebaseIdToken: String = "",
         prompt: String,
-        modelId: String = "gemini-3.8-flash",
+        modelId: String = "gemini-4-hydrogen",
         extraParams: Map<String, Any> = emptyMap(),
     ): Result<CloudGeminiAnalysisResponse>
 

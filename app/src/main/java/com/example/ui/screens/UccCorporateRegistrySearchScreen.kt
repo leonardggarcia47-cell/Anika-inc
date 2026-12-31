@@ -30,10 +30,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Balance
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -78,6 +81,9 @@ import com.example.ucc.RegistrySearchTab
 import com.example.ucc.RegistrySource
 import com.example.ucc.UccCorporateRegistrySearchEngine
 import com.example.ucc.UccHttpTransport
+import com.example.ui.components.BusinessLicensingUccPanel
+import com.example.ui.components.LawEnforcementAuditPanel
+import com.example.ui.components.UccDmvConstitutionalAuditPanel
 import com.example.ui.theme.LocalAnikaBrandColors
 import kotlinx.coroutines.launch
 
@@ -287,6 +293,9 @@ fun UccCorporateRegistrySearchScreen(
                                 RegistrySearchTab.VERIFICATION -> Icons.Filled.VerifiedUser
                                 RegistrySearchTab.DIRECTORY -> Icons.Filled.Language
                                 RegistrySearchTab.EXPORT -> Icons.Filled.Folder
+                                RegistrySearchTab.DMV_AUDIT -> Icons.Filled.Balance
+                                RegistrySearchTab.BUSINESS_LICENSING -> Icons.Filled.Business
+                                RegistrySearchTab.LAW_ENFORCEMENT_AUDIT -> Icons.Filled.Policy
                             }
                             FilterChip(
                                 selected = activeTab == tab,
@@ -735,6 +744,66 @@ fun UccCorporateRegistrySearchScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    RegistrySearchTab.DMV_AUDIT -> {
+                        item(key = "ucc_dmv_audit_panel_item") {
+                            UccDmvConstitutionalAuditPanel(
+                                onCopyText = { label, text ->
+                                    copyUccText(context, label, text)
+                                    statusBanner = "Copied $label."
+                                },
+                                onOpenUrl = { url ->
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    RegistrySearchTab.BUSINESS_LICENSING -> {
+                        item(key = "ucc_biz_licensing_panel_item") {
+                            BusinessLicensingUccPanel(
+                                onCopyText = { label, text ->
+                                    copyUccText(context, label, text)
+                                    statusBanner = "Copied $label."
+                                },
+                                onOpenUrl = { url ->
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    RegistrySearchTab.LAW_ENFORCEMENT_AUDIT -> {
+                        item(key = "ucc_le_audit_panel_item") {
+                            LawEnforcementAuditPanel(
+                                onCopyText = { label, text ->
+                                    copyUccText(context, label, text)
+                                    statusBanner = "Copied $label."
+                                },
+                                onOpenUrl = { url ->
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            },
+                                        )
+                                    }
+                                },
+                            )
                         }
                     }
                 }

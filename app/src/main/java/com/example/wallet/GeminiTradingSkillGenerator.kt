@@ -27,7 +27,7 @@ class FirebaseTradingSkillGenerator : TradingSkillGeneratorClient {
 
     companion object {
         private const val TAG = "Gen5CoinbaseSkill"
-        const val MODEL_ID = "gemini-3.8-flash"
+        const val MODEL_ID = "gemini-4-hydrogen"
         private const val TIMEOUT_MS = 60_000L
     }
 

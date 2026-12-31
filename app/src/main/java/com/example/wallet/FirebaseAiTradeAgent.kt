@@ -72,7 +72,7 @@ class FirebaseAiTradeAgentClient(
 
     companion object {
         private const val TAG = "FirebaseAiTradeAgent"
-        const val MODEL_ID = "gemini-3.8-flash"
+        const val MODEL_ID = "gemini-4-hydrogen"
         private const val MAX_TOOL_TURNS = 8
         private const val AGENT_TIMEOUT_MS = 60_000L
     }

@@ -16,6 +16,7 @@ enum class FinOsDomainTab(val title: String) {
     BANK_RAILS("Banking & Rails"),
     AUTHORITY_AUDITION("Authority & Audition"),
     DISCOUNT_INSTRUMENTS("Discount & Notes"),
+    IP_BANKING("IP Banking"),
 }
 
 enum class FinOsRailKind {

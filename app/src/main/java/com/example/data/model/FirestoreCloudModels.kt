@@ -54,7 +54,7 @@ data class TradingSkill(
     val maxSlippageBps: Int = 75,
     val conveyedToPhone: Boolean = false,
     val coinbaseSpotSnapshot: Double = 0.0,
-    val modelId: String = "gemini-3.8-flash",
+    val modelId: String = "gemini-4-hydrogen",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

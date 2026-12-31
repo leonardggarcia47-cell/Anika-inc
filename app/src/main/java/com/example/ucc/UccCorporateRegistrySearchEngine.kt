@@ -15,6 +15,9 @@ enum class RegistrySearchTab(val label: String, val tag: String) {
     VERIFICATION("Compliance Verification", "ucc_tab_verify"),
     DIRECTORY("50-State SOS Directory", "ucc_tab_dir"),
     EXPORT("Certificate & Export", "ucc_tab_export"),
+    DMV_AUDIT("UCC & DMV Audit", "ucc_tab_dmv_audit"),
+    BUSINESS_LICENSING("Biz Licensing", "ucc_tab_biz_lic"),
+    LAW_ENFORCEMENT_AUDIT("Police Audit", "ucc_tab_le_audit"),
 }
 
 enum class RegistrySource(val label: String, val shortLabel: String, val tag: String) {

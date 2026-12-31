@@ -109,8 +109,8 @@ fun AppLauncherHubScreen(
                 ),
                 BuiltInAppItem(
                     id = "ucc_corporate_registry",
-                    title = "UCC & Corporate Search",
-                    subtitle = "State SOS Filings, GLEIF LEI, SEC EDGAR & Article 9 Audits",
+                    title = "UCC, DMV, Licensing & Police Audit",
+                    subtitle = "SOS, UCC-9/VIN, Biz Licensing, Law Enforcement Audit & FOIA",
                     icon = Icons.Filled.Search,
                     route = "ucc_corporate_registry",
                 ),
@@ -144,7 +144,7 @@ fun AppLauncherHubScreen(
                 BuiltInAppItem(
                     id = "anika_fin_os",
                     title = "ANIKA FinOS",
-                    subtitle = "Treasury, Rails, Discount Window, UCC 3/12 & AI Gate",
+                    subtitle = "Treasury, IP Banking, Discount Window, UCC 3/12 & AI Gate",
                     icon = Icons.Filled.AccountBalance,
                     route = "anika_fin_os",
                 ),
@@ -184,7 +184,7 @@ fun AppLauncherHubScreen(
                 BuiltInAppItem(
                     id = "google_bridge",
                     title = "Google, Gemini & Android Hub",
-                    subtitle = "Gemini Studio, MCP/A2A Connections, AppFunctions & Workspace",
+                    subtitle = "gemini-4-hydrogen, Cloud Run Deploy, MCP/A2A & Workspace",
                     icon = Icons.Filled.Hub,
                     route = "google_bridge",
                 ),

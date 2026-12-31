@@ -47,6 +47,7 @@ import com.example.finos.AnikaFinOsUiState
 import com.example.ui.components.AuthorityAndAuditionSection
 import com.example.ui.components.BankingConnectionsToolsSection
 import com.example.ui.components.DiscountWindowAndInstrumentsSection
+import com.example.ui.components.IpBankingSystemSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import java.util.Locale
 
@@ -264,6 +265,17 @@ fun AnikaFinOsScreen(
                 },
             )
             FinOsDomainTab.DISCOUNT_INSTRUMENTS -> DiscountWindowAndInstrumentsSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+            )
+            FinOsDomainTab.IP_BANKING -> IpBankingSystemSection(
                 onCopyText = { label, text ->
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText(label, text))
