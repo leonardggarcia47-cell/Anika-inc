@@ -63,7 +63,7 @@ data class GoogleSponsorshipUiState(
         ),
         GoogleFundingProgram(
             programId = "GFX-04",
-            programName = "Google Ad Grants for Sovereign Tech",
+            programName = "Google Ad Grants for Civic Tech",
             sponsorDivision = "Google Ad Grants",
             maxGrantUsd = 120000.0,
             status = "ELIGIBLE",
@@ -75,7 +75,7 @@ data class GoogleSponsorshipUiState(
         SponsorshipPitchPacket(
             packetId = "PITCH-01",
             targetSponsor = "Google Cloud & Firebase Executive Sponsorship Board",
-            proposedPartnershipTitle = "ANIKA INC x Google Cloud Sovereign Enterprise Partnership",
+            proposedPartnershipTitle = "ANIKA INC x Google Cloud Enterprise Partnership",
             equityOrRevenueShare = "0% Equity / Strategic Compute & Co-Marketing Agreement",
             fundingRequestedUsd = 500000.0,
             status = "READY_FOR_SUBMISSION",

@@ -353,7 +353,7 @@ class NftAgentSuiteRobolectricTest {
             assertTrue(resumeAiStudio.isSuccess)
             val createdDraft = commandCenter.createTypedDraftAsset(
                 collectionId = NftAgentSuiteEngine.DEFAULT_COLLECTION_ID,
-                name = "Sovereign Video Drop",
+                name = "Executive Video Drop",
                 mediaType = "VIDEO_NFT",
                 tokenStandard = "ERC-1155",
                 tokenIdOrSupply = "50",

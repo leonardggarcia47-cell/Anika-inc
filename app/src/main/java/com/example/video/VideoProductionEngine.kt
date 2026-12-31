@@ -60,7 +60,7 @@ enum class VideoGradePreset(
 ) {
     ANIKA_CYBER_DARK("Anika Cyber Obsidian", 0xFF0A0F1E.toInt(), 0xFF132238.toInt(), 0xFF00E5FF.toInt(), "ANIKA STUDIO"),
     NEON_EMERALD("Neon Emerald Base", 0xFF071A17.toInt(), 0xFF0D2E25.toInt(), 0xFF10B981.toInt(), "BASE 8453"),
-    GOLD_LUXURY("Gold Sovereign", 0xFF1A140B.toInt(), 0xFF2B2010.toInt(), 0xFFF59E0B.toInt(), "ANIKA GOLD"),
+    GOLD_LUXURY("Gold Executive", 0xFF1A140B.toInt(), 0xFF2B2010.toInt(), 0xFFF59E0B.toInt(), "ANIKA GOLD"),
     CLEAN_STUDIO("Clean Studio Slate", 0xFF111827.toInt(), 0xFF1F2937.toInt(), 0xFF60A5FA.toInt(), "PRODUCTION"),
 }
 

@@ -227,7 +227,7 @@ class NftCommandCenterService(
                 NftMarketplaceListingEntity(
                     id = "lst-anika-opensea-starter",
                     draftId = NftAgentSuiteEngine.DEFAULT_DRAFT_ID,
-                    assetName = "Anika Sovereign Emblem #001",
+                    assetName = "Anika Official Emblem #001",
                     marketplaceKey = "OPENSEA",
                     tokenStandard = "ERC-721",
                     listPriceEth = "0.05",

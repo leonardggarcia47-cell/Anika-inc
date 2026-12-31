@@ -46,7 +46,12 @@ import androidx.core.net.toUri
 import com.example.finos.AnikaFinOsUiState
 import com.example.ui.components.AuthorityAndAuditionSection
 import com.example.ui.components.BankingConnectionsToolsSection
+import com.example.ui.components.BankNotesAndPayoutSection
 import com.example.ui.components.DiscountWindowAndInstrumentsSection
+import com.example.ui.components.NoteExchangeSection
+import com.example.ui.components.FedReserveAuditSection
+import com.example.ui.components.FedTaxConstitutionalAuditPanel
+import com.example.ui.components.GeminiCapabilitiesUpgradeSection
 import com.example.ui.components.IpBankingSystemSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import java.util.Locale
@@ -284,6 +289,46 @@ fun AnikaFinOsScreen(
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
+                },
+            )
+            FinOsDomainTab.FED_RESERVE_AUDIT -> FedReserveAuditSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+            )
+            FinOsDomainTab.FED_TAX_AUDIT -> FedTaxConstitutionalAuditPanel(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+            )
+            FinOsDomainTab.GEMINI_CAPABILITIES -> GeminiCapabilitiesUpgradeSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.BANK_NOTES_PAYOUT -> BankNotesAndPayoutSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.NOTE_EXCHANGE -> NoteExchangeSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
                 },
             )
         }

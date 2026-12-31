@@ -17,6 +17,11 @@ enum class FinOsDomainTab(val title: String) {
     AUTHORITY_AUDITION("Authority & Audition"),
     DISCOUNT_INSTRUMENTS("Discount & Notes"),
     IP_BANKING("IP Banking"),
+    FED_RESERVE_AUDIT("Fed Audit & Charts"),
+    FED_TAX_AUDIT("Fed Tax & UCC"),
+    GEMINI_CAPABILITIES("Official Gemini Tools"),
+    BANK_NOTES_PAYOUT("Payouts & Notes"),
+    NOTE_EXCHANGE("Note Exchange"),
 }
 
 enum class FinOsRailKind {

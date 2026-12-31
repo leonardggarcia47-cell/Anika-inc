@@ -403,7 +403,7 @@ fun SponsorshipPitchTab(
                 }
                 Button(
                     onClick = {
-                        onGeneratePitch("Google Cloud for Games & Web3", "ANIKA Sovereign Gaming & TCG Co-Publishing", 750000.0)
+                        onGeneratePitch("Google Cloud for Games & Web3", "ANIKA Enterprise Gaming & TCG Co-Publishing", 750000.0)
                     },
                     shape = RoundedCornerShape(8.dp),
                 ) {

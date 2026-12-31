@@ -128,7 +128,7 @@ data class AnikaCommerceUiState(
             hp = 150,
             attackPower = 140,
             defensePower = 130,
-            primaryAbility = "On-Chain Sovereign Execution",
+            primaryAbility = "On-Chain Executive Execution",
             specialPowerDescription = "Deploys immutable Base smart contracts instantly, locking liquidity and bypassing intermediary friction.",
             countersTarget = "Beats IP Liquidator & Collateral Enforcers (+35%)",
             weakAgainst = "Muse AI (AI Orchestrator)",
@@ -188,7 +188,7 @@ data class AnikaCommerceUiState(
     val toyAndGameLines: List<AnikaToyAndGameLine> = listOf(
         AnikaToyAndGameLine(
             lineId = "TOY-01",
-            productName = "Leonard Garcia Sovereign Architect Action Figure (1/6 Scale)",
+            productName = "Leonard Garcia Executive Architect Action Figure (1/6 Scale)",
             category = "ACTION_FIGURE",
             productionGrade = "MOVIE_GRADE_15",
             unitCostUsd = 18.50,
@@ -224,7 +224,7 @@ data class AnikaCommerceUiState(
         ),
         AnikaToyAndGameLine(
             lineId = "TOY-04",
-            productName = "ANIKA Empire: The Sovereign Financial Board & Strategy Game",
+            productName = "ANIKA Empire: The Premier Financial Board & Strategy Game",
             category = "BOARD_GAME",
             productionGrade = "MOVIE_GRADE_15",
             unitCostUsd = 14.00,
@@ -335,7 +335,7 @@ class AnikaCommerceAndTradingCardsEngine {
             hp = hp,
             attackPower = attack,
             defensePower = defense,
-            primaryAbility = "Sovereignty Execution",
+            primaryAbility = "Protocol Execution",
             specialPowerDescription = "Custom minted character card with verified provenance on Base 8453.",
             countersTarget = countersText,
             weakAgainst = weakText,

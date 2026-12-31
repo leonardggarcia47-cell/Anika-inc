@@ -165,7 +165,7 @@ class FirebaseNftStudioAiClient : NftStudioAiClient {
                 ),
                 description = "5-7 OpenSea-compatible ERC-721 trait attributes",
             ),
-            "rarity_tier" to Schema.string(description = "e.g. Genesis Vault, Sovereign 1/1, Collector Edition"),
+            "rarity_tier" to Schema.string(description = "e.g. Genesis Vault, Executive 1/1, Collector Edition"),
         ),
     )
 
@@ -350,7 +350,7 @@ class NftAgentSuiteEngine(
                     id = DEFAULT_COLLECTION_ID,
                     name = "ANIKA Genesis Vault",
                     symbol = "ANIKA",
-                    description = "Sovereign ANIKA INC & Garcia Sounds genesis multimedia collection curated for Base Mainnet (Chain ID 8453). Contract deployment and minting remain unexecuted until explicitly signed in Coinbase Wallet.",
+                    description = "Official ANIKA INC & Garcia Sounds genesis multimedia collection curated for Base Mainnet (Chain ID 8453). Contract deployment and minting remain unexecuted until explicitly signed in Coinbase Wallet.",
                     chainName = "Base",
                     chainId = LeonardGarciaRegistry.BASE_CHAIN_ID,
                     contractAddress = null,
@@ -371,7 +371,7 @@ class NftAgentSuiteEngine(
                 put(JSONObject().put("trait_type", "Target Network").put("value", "Base Mainnet (8453)"))
             }
             val initialMetadata = buildCanonicalMetadataJson(
-                name = "Anika Sovereign Emblem #001",
+                name = "Anika Official Emblem #001",
                 description = "Genesis draft asset inside ANIKA AI NFT Studio. No image rendered or token minted yet.",
                 imageRef = "",
                 attributes = initialAttrs,
@@ -384,7 +384,7 @@ class NftAgentSuiteEngine(
                 NftDraftAssetEntity(
                     id = DEFAULT_DRAFT_ID,
                     collectionId = DEFAULT_COLLECTION_ID,
-                    name = "Anika Sovereign Emblem #001",
+                    name = "Anika Official Emblem #001",
                     description = "Genesis draft asset inside ANIKA AI NFT Studio. No image rendered or token minted yet.",
                     artPrompt = "Obsidian emerald and electric cyan geometric autonomous crest sculpted in dark brushed titanium, 432Hz harmonic wave lines, luxury West Coast architectural lighting, studio key art, 1:1",
                     imageLocalPath = "",

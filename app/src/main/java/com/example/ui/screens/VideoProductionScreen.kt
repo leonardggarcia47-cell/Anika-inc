@@ -99,7 +99,7 @@ data class VideoProductionUiState(
         VideoStoryboardSlide(
             id = "slide-feature-seed",
             displayName = "Feature Scene",
-            titleOverlay = "SOVEREIGN CREATOR SUITE",
+            titleOverlay = "EXECUTIVE CREATOR SUITE",
             subtitleOverlay = "On-Device 432/528 Hz Audio & H.264 Video",
             durationSec = 3,
             transition = VideoTransitionEffect.CROSSFADE,
