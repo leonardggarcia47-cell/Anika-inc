@@ -37,7 +37,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.FinOsDomainTab
 import com.example.data.model.FinOsRailKind
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import com.example.finos.AnikaFinOsUiState
+import com.example.ui.components.AuthorityAndAuditionSection
+import com.example.ui.components.BankingConnectionsToolsSection
+import com.example.ui.components.DiscountWindowAndInstrumentsSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import java.util.Locale
 
@@ -79,6 +88,7 @@ fun AnikaFinOsScreen(
     onPayGarciaRoyalty: (String) -> Unit,
 ) {
     val brand = LocalAnikaBrandColors.current
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -235,6 +245,34 @@ fun AnikaFinOsScreen(
                 onRepayFacility = onRepayCapitalFacility,
                 onCreateGarciaRoyalty = onCreateGarciaRoyalty,
                 onPayGarciaRoyalty = onPayGarciaRoyalty,
+            )
+            FinOsDomainTab.BANK_RAILS -> BankingConnectionsToolsSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+            )
+            FinOsDomainTab.AUTHORITY_AUDITION -> AuthorityAndAuditionSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.DISCOUNT_INSTRUMENTS -> DiscountWindowAndInstrumentsSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
             )
         }
     }

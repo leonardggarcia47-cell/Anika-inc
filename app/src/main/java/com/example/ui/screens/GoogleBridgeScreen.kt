@@ -71,6 +71,10 @@ import com.example.bridge.GoogleTechBuilderUiState
 import com.example.bridge.IntegratedDashboardSection
 import com.example.ui.GoogleSettlementUiState
 import com.example.ui.components.AnikaFrontendBuildCard
+import com.example.ui.components.AndroidBuildDiagnosticsCard
+import com.example.ui.components.AndroidPlatformToolsCard
+import com.example.ui.components.ConnectionsHubCard
+import com.example.ui.components.GeminiCapabilityStudioCard
 import com.example.ui.components.GoogleProductsBackgroundCheckCard
 import com.example.ui.components.GoogleTechBuilderCard
 import com.example.ui.components.GoogleWeeklySettlementCard
@@ -120,6 +124,12 @@ fun GoogleBridgeScreen(
     var selectedSection by remember { mutableStateOf(IntegratedDashboardSection.ALL) }
     val frontendModules = remember { GoogleTechBuilderUiState.defaultFrontendModules() }
 
+    val showGeminiStudio = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.GEMINI_STUDIO
+    val showConnections = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.CONNECTIONS
+    val showAndroidTools = selectedSection == IntegratedDashboardSection.ALL ||
+        selectedSection == IntegratedDashboardSection.ANDROID_TOOLS
     val showTechBuilder = selectedSection == IntegratedDashboardSection.ALL ||
         selectedSection == IntegratedDashboardSection.TECH_BUILDER
     val showProductsCheck = selectedSection == IntegratedDashboardSection.ALL ||
@@ -144,6 +154,37 @@ fun GoogleBridgeScreen(
                 hasActivePlan = techBuilderState.activePlan != null,
                 frontendModuleCount = frontendModules.size,
             )
+        }
+
+        if (showGeminiStudio) {
+            item(key = "gemini_capability_studio") {
+                GeminiCapabilityStudioCard(
+                    onCopyText = onCopyText,
+                )
+            }
+        }
+
+        if (showConnections) {
+            item(key = "connections_hub_card") {
+                ConnectionsHubCard(
+                    onCopyText = onCopyText,
+                    onOpenExternalUrl = onOpenExternalUrl,
+                )
+            }
+        }
+
+        if (showAndroidTools) {
+            item(key = "android_platform_tools_card") {
+                AndroidPlatformToolsCard(
+                    onCopyText = onCopyText,
+                    onRunBackgroundCheck = onRunBackgroundCheck,
+                )
+            }
+            item(key = "android_build_diagnostics_card") {
+                AndroidBuildDiagnosticsCard(
+                    onCopyText = onCopyText,
+                )
+            }
         }
 
         if (showTechBuilder) {

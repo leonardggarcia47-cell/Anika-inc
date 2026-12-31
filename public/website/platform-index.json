@@ -5,6 +5,8 @@
   "disclaimer": "Constitutional authority flows from the consent of the people. This platform equips the public to exercise oversight through live public-data audits, SHA-256 evidence records, Right to Petition filings, FOIA/APA comments, and statutory referrals to oath-bound enforcement offices.",
   "modules": [
     { "id": "constitutional_official_rules", "title": "Constitutional Rules & Editor", "statutes": "U.S. Const. Art. VI; Arts. I–III; Amends. I, IV, V, X, XIV, XXVII; 5 U.S.C. § 3331; 18 U.S.C. §§ 201, 208, 242; 31 U.S.C. § 1341" },
+    { "id": "gov_spend_regulation", "title": "Government Spend Regulation", "statutes": "U.S. Const. Art. I, § 9, cl. 7; 31 U.S.C. §§ 1301, 1341, 1502, 1517; 41 U.S.C. § 3301; 5 U.S.C. § 552" },
+    { "id": "lawyer_tools_connections", "title": "Lawyer Tools & Official Connections", "statutes": "U.S. Const. Art. III; 28 U.S.C. § 1331; FRCP Rules 6, 11, 12, 37, 45; 5 U.S.C. § 552; RCW 42.56" },
     { "id": "constitutional_audit_log", "title": "Constitutional & Fed Audit Log", "statutes": "U.S. Const. Preamble; Art. I, § 8; Art. VI; 12 U.S.C. §§ 225b, 391, 412; 31 U.S.C. § 714" },
     { "id": "bank_compliance_audit", "title": "Bank Audit & Penalty Suite", "statutes": "12 U.S.C. § 1818(i)(2); 12 U.S.C. § 5565(c); 31 U.S.C. § 5321" },
     { "id": "child_protection_compliance", "title": "Child Protection & Federal Awards", "statutes": "FAR 52.222-50/56; 22 U.S.C. § 7104; 29 U.S.C. § 212; 19 U.S.C. § 1307; 18 U.S.C. §§ 1589, 1591, 1595" },

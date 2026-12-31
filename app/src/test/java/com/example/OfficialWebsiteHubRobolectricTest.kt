@@ -93,6 +93,10 @@ class OfficialWebsiteHubRobolectricTest {
                     200,
                     """[{"entityname":"DENVER TEST LLC"}]""",
                 )
+                url.contains("courtlistener.com") -> UccHttpResponse(
+                    200,
+                    """{"count":412,"results":[{"id":"scotus","full_name":"Supreme Court of the United States"}]}""",
+                )
                 else -> UccHttpResponse(404, "Not found")
             }
         }

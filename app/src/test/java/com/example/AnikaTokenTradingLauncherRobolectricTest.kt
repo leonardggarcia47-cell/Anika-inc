@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -121,6 +122,9 @@ class AnikaTokenTradingLauncherRobolectricTest {
             AnikaApp(viewModel = viewModel)
         }
 
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hub_list").performScrollToNode(hasTestTag("hub_quick_apps"))
+        composeRule.onNodeWithTag("hub_quick_apps").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hub_start_token_trading_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()

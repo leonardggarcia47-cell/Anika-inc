@@ -784,7 +784,7 @@ async function main() {
   console.log(`Connected. Loaded ${'$'}{tools.length} Suno MCP tools.`);
 
   const chat = ai.chats.create({
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    model: process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
     config: {
       systemInstruction:
         'You are the Anika Inc (@anikainc / @anikaai) music production assistant. ' +

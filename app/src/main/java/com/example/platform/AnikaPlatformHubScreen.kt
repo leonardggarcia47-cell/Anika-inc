@@ -113,6 +113,7 @@ fun AnikaPlatformHubScreen(
     tokenizationViewModel: TokenizationStudioViewModel,
     casinoViewModel: CasinoViewModel? = null,
     ipLedgerViewModel: AiStudioIpLedgerViewModel? = null,
+    embedded: Boolean = false,
 ) {
     val hubState by hubViewModel.state.collectAsStateWithLifecycle()
     val web3State by web3ViewModel.state.collectAsStateWithLifecycle()
@@ -153,7 +154,7 @@ fun AnikaPlatformHubScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
+                        .let { if (embedded) it else it.statusBarsPadding() }
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -232,12 +233,12 @@ fun AnikaPlatformHubScreen(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            contentWindowInsets = WindowInsets.safeDrawing,
+            contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        windowInsets = WindowInsets.navigationBars,
+                        windowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else WindowInsets.navigationBars,
                     ) {
                         PlatformTab.entries.forEach { tab ->
                             val selected = hubState.activeTab == tab

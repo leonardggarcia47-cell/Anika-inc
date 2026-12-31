@@ -24,10 +24,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Token
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -53,16 +60,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.bridge.AdCampaignBlueprint
-import com.example.bridge.AdCodeTarget
-import com.example.bridge.GrowthResearchBlueprint
-import com.example.bridge.MuseCodeTarget
-import com.example.data.model.AnikaSeedData
 import com.example.data.model.CreatorLink
 import com.example.data.model.CreatorProfile
 import com.example.data.model.LinkCategory
-import com.example.data.model.MusePartnershipPacket
-import com.example.data.model.SocialFollowerDashboardState
+import com.example.ui.AnikaRoutes
 import com.example.ui.AnikaUiState
 import com.example.ui.LinksUiContent
 import com.example.ui.components.AnikaProfileEditorDialog
@@ -70,8 +71,6 @@ import com.example.ui.components.AnikaTopHeader
 import com.example.ui.components.CreatorLinkCard
 import com.example.ui.components.DataRevenueCounterWidget
 import com.example.ui.components.IdentityHeroCard
-import com.example.ui.components.MusePartnershipLanesSection
-import com.example.ui.components.SocialFollowerDashboardSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import com.example.wallet.DataRevenueWalletUiState
 
@@ -102,40 +101,8 @@ fun HubScreen(
     onDeleteLink: (CreatorLink) -> Unit,
     onResetDefaults: () -> Unit,
     onExploreWorlds: () -> Unit,
-    musePackets: List<MusePartnershipPacket> = MusePartnershipPacket.defaultPackets(),
-    socialDashboardState: SocialFollowerDashboardState = SocialFollowerDashboardState(),
+    onOpenRoute: (String) -> Unit = {},
     onUpdateCompanyProfile: (CreatorProfile) -> Unit = {},
-    onToggleMuseChecklistItem: (String, String) -> Unit = { _, _ -> },
-    onUpdateMuseRoyaltySplit: (String, Double) -> Unit = { _, _ -> },
-    onUpdateMuseOutreachDraft: (String, String) -> Unit = { _, _ -> },
-    onSaveFacebookInstagramTotals: (Long, Long) -> Unit = { _, _ -> },
-    onUpdateSocialQueueItemStatus: (String, String) -> Unit = { _, _ -> },
-    onAddSocialQueueItem: (String, String) -> Unit = { _, _ -> },
-    onToggleFacebookChecklistStep: (String) -> Unit = {},
-    onSaveFacebookPagePackage: (String, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
-    onInjectFacebookPackageToHub: () -> Unit = {},
-    onCheckFacebookPageAccess: () -> Unit = {},
-    onOpenExternalUrl: (String) -> Unit = {},
-    onRunHubBuildTool: (String) -> Unit = {},
-    onSaveMetaChannelTotals: ((Long, Long, Long) -> Unit)? = null,
-    onUpdateGrowthObjective: (String) -> Unit = {},
-    onRun2MGrowthResearch: (String) -> Unit = {},
-    onInject2MGrowthPlanToQueue: (GrowthResearchBlueprint) -> Unit = {},
-    onAddFacebookConnectionTarget: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
-    onAdvanceFacebookConnectionStatus: (String) -> Unit = {},
-    onSelectMuseCodeTarget: (MuseCodeTarget) -> Unit = {},
-    onUpdateMusePageIdInput: (String) -> Unit = {},
-    onApproveAllReadyPostsForMuse: () -> Unit = {},
-    onRunMuseBatchPublish: (String, String) -> Unit = { _, _ -> },
-    onUpdateAdTopic: (String) -> Unit = {},
-    onUpdateAdBudget: (Double) -> Unit = {},
-    onUpdateAdAccountId: (String) -> Unit = {},
-    onRunAdCampaign: (String, Double) -> Unit = { _, _ -> },
-    onApproveAdCampaign: () -> Unit = {},
-    onExecuteAdCampaign: (String, String) -> Unit = { _, _ -> },
-    onRecordAdAttribution: (Double, Long, Long, Long, Double) -> Unit = { _, _, _, _, _ -> },
-    onSelectAdCodeTarget: (AdCodeTarget) -> Unit = {},
-    onInjectAdToQueue: (AdCampaignBlueprint) -> Unit = {},
     onCopyText: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
@@ -157,12 +124,73 @@ fun HubScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "header") {
-                AnikaTopHeader(
-                    profile = uiState.profile,
-                    isEditMode = uiState.isEditMode,
-                    onToggleEditMode = onToggleEditMode,
-                    onOpenQrCard = onOpenQrCard,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AnikaTopHeader(
+                        profile = uiState.profile,
+                        isEditMode = uiState.isEditMode,
+                        onToggleEditMode = onToggleEditMode,
+                        onOpenQrCard = onOpenQrCard,
+                    )
+
+                    AnimatedVisibility(visible = uiState.isEditMode) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "Edit Links Mode",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Tap any card to edit details, toggle visibility, reorder, or add custom links.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Button(
+                                        onClick = onAddLink,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("add_link_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.action_add_link))
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = onResetDefaults,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("reset_defaults_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Restore,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.action_reset_defaults))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item(key = "hero") {
@@ -177,64 +205,49 @@ fun HubScreen(
                 )
             }
 
-            item(key = "edit_toolbar") {
-                AnimatedVisibility(visible = uiState.isEditMode) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = "Edit Links Mode",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Tap any card to edit details, toggle visibility, reorder, or add custom links.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Button(
-                                    onClick = onAddLink,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("add_link_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Add,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.action_add_link))
-                                }
-
-                                OutlinedButton(
-                                    onClick = onResetDefaults,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("reset_defaults_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Restore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.action_reset_defaults))
-                                }
-                            }
-                        }
-                    }
+            item(key = "quick_workspaces") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AssistChip(
+                        onClick = { onOpenRoute(AnikaRoutes.ROUTE_APP_LAUNCHER) },
+                        label = { Text("All Apps") },
+                        leadingIcon = { Icon(Icons.Filled.Apps, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("hub_quick_apps"),
+                    )
+                    AssistChip(
+                        onClick = { onOpenRoute(AnikaRoutes.ROUTE_PLATFORM_HUB) },
+                        label = { Text("IP Vault") },
+                        leadingIcon = { Icon(Icons.Filled.Token, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("hub_quick_vault"),
+                    )
+                    AssistChip(
+                        onClick = { onOpenRoute(AnikaRoutes.ROUTE_CIVIC_OVERSIGHT_PLATFORM) },
+                        label = { Text("Oversight") },
+                        leadingIcon = { Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("hub_quick_oversight"),
+                    )
+                    AssistChip(
+                        onClick = { onOpenRoute(AnikaRoutes.ROUTE_LAWYER_TOOLS) },
+                        label = { Text("Lawyer Tools") },
+                        leadingIcon = { Icon(Icons.Filled.Gavel, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("hub_quick_lawyer"),
+                    )
+                    AssistChip(
+                        onClick = { onOpenRoute(AnikaRoutes.ROUTE_GOV_SPEND_REGULATION) },
+                        label = { Text("Gov Spend") },
+                        leadingIcon = { Icon(Icons.Filled.AccountBalance, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("hub_quick_gov_spend"),
+                    )
+                    AssistChip(
+                        onClick = { onOpenRoute(AnikaRoutes.ROUTE_CONTRACT_WRITER_TOOLSUITE) },
+                        label = { Text("Contract Writers") },
+                        leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.minimumInteractiveComponentSize().testTag("hub_quick_writers"),
+                    )
                 }
             }
 
@@ -268,19 +281,6 @@ fun HubScreen(
                         )
                     }
                 }
-            }
-
-            item(key = "data_revenue_counter_widget") {
-                DataRevenueCounterWidget(
-                    state = dataRevenueState,
-                    onRefreshTelemetry = onRefreshDataTelemetry,
-                    onRecordManualDisclosure = onRecordManualDisclosure,
-                    onImportJsonDisclosure = onImportJsonDisclosure,
-                    onSavePartnerFeedUrl = onSavePartnerFeedUrl,
-                    onSyncPartnerFeed = onSyncPartnerFeed,
-                    onDeleteDisclosure = onDeleteDisclosure,
-                    onDismissError = onDismissDataRevenueError,
-                )
             }
 
             when (val content = uiState.linksContent) {
@@ -455,48 +455,16 @@ fun HubScreen(
                 }
             }
 
-            item(key = "muse_partnership_lanes") {
-                MusePartnershipLanesSection(
-                    packets = musePackets,
-                    onToggleChecklistItem = onToggleMuseChecklistItem,
-                    onUpdateRoyaltySplit = onUpdateMuseRoyaltySplit,
-                    onUpdateOutreachDraft = onUpdateMuseOutreachDraft,
-                    onCopyText = onCopyText,
-                )
-            }
-
-            item(key = "social_follower_dashboard") {
-                SocialFollowerDashboardSection(
-                    state = socialDashboardState,
-                    onSaveFacebookInstagramTotals = onSaveFacebookInstagramTotals,
-                    onUpdateQueueItemStatus = onUpdateSocialQueueItemStatus,
-                    onAddQueueItem = onAddSocialQueueItem,
-                    onCopyText = onCopyText,
-                    onToggleFacebookChecklistStep = onToggleFacebookChecklistStep,
-                    onSaveFacebookPagePackage = onSaveFacebookPagePackage,
-                    onInjectFacebookPackageToHub = onInjectFacebookPackageToHub,
-                    onCheckFacebookPageAccess = onCheckFacebookPageAccess,
-                    onOpenExternalUrl = onOpenExternalUrl,
-                    onRunHubBuildTool = onRunHubBuildTool,
-                    onSaveMetaChannelTotals = onSaveMetaChannelTotals,
-                    onUpdateGrowthObjective = onUpdateGrowthObjective,
-                    onRun2MGrowthResearch = onRun2MGrowthResearch,
-                    onInject2MGrowthPlanToQueue = onInject2MGrowthPlanToQueue,
-                    onAddFacebookConnectionTarget = onAddFacebookConnectionTarget,
-                    onAdvanceFacebookConnectionStatus = onAdvanceFacebookConnectionStatus,
-                    onSelectMuseCodeTarget = onSelectMuseCodeTarget,
-                    onUpdateMusePageIdInput = onUpdateMusePageIdInput,
-                    onApproveAllReadyPostsForMuse = onApproveAllReadyPostsForMuse,
-                    onRunMuseBatchPublish = onRunMuseBatchPublish,
-                    onUpdateAdTopic = onUpdateAdTopic,
-                    onUpdateAdBudget = onUpdateAdBudget,
-                    onUpdateAdAccountId = onUpdateAdAccountId,
-                    onRunAdCampaign = onRunAdCampaign,
-                    onApproveAdCampaign = onApproveAdCampaign,
-                    onExecuteAdCampaign = onExecuteAdCampaign,
-                    onRecordAdAttribution = onRecordAdAttribution,
-                    onSelectAdCodeTarget = onSelectAdCodeTarget,
-                    onInjectAdToQueue = onInjectAdToQueue,
+            item(key = "data_revenue_counter_widget") {
+                DataRevenueCounterWidget(
+                    state = dataRevenueState,
+                    onRefreshTelemetry = onRefreshDataTelemetry,
+                    onRecordManualDisclosure = onRecordManualDisclosure,
+                    onImportJsonDisclosure = onImportJsonDisclosure,
+                    onSavePartnerFeedUrl = onSavePartnerFeedUrl,
+                    onSyncPartnerFeed = onSyncPartnerFeed,
+                    onDeleteDisclosure = onDeleteDisclosure,
+                    onDismissError = onDismissDataRevenueError,
                 )
             }
 

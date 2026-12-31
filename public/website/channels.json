@@ -19,6 +19,7 @@
     "https://api.gleif.org/api/v1/lei-records?filter[fulltext]=Apple%20Inc&page[size]=1",
     "https://data.sec.gov/submissions/CIK0000320193.json",
     "https://data.colorado.gov/resource/4ykn-tg5h.json?$limit=1",
-    "https://data.colorado.gov/resource/wffy-3uut.json?$limit=1"
+    "https://data.colorado.gov/resource/wffy-3uut.json?$limit=1",
+    "https://www.courtlistener.com/api/rest/v4/courts/?page_size=2"
   ]
 }

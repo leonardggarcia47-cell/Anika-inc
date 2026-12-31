@@ -89,6 +89,24 @@ object CivicOversightPlatformEngine {
             apiCountLabel = "Local SHA-256 Revision Chain",
         ),
         PlatformModuleDescriptor(
+            id = "mod_gov_spend_regulation",
+            title = "Government Spend Regulation",
+            subtitle = "Live USAspending & Treasury MTS outlays, 12 spend rules + editor, Anti-Deficiency cap calculator, and GAO/IG/FOIA writer.",
+            badge = "SPEND REG",
+            route = "gov_spend_regulation",
+            statutesSummary = "U.S. Const. Art. I, § 9, cl. 7 · 31 U.S.C. §§ 1341, 1502, 1517 · 41 U.S.C. § 3301",
+            apiCountLabel = "USAspending.gov · Treasury MTS · SHA-256 Log",
+        ),
+        PlatformModuleDescriptor(
+            id = "mod_lawyer_tools",
+            title = "Lawyer Tools & Official Connections",
+            subtitle = "Live CourtListener, eCFR & Federal Register search, official court/bar directory, FRCP deadlines, conflicts & legal drafter.",
+            badge = "LAW / COURTS",
+            route = "lawyer_tools_connections",
+            statutesSummary = "U.S. Const. Art. III · 28 U.S.C. § 1331 · FRCP Rules 6, 11, 12, 37, 45 · 5 U.S.C. § 552",
+            apiCountLabel = "CourtListener v4 · eCFR · FedReg",
+        ),
+        PlatformModuleDescriptor(
             id = "mod_constitutional_log",
             title = "Constitutional & Fed Audit Log",
             subtitle = "Real-time SHA-256 hash-chained checks against Art. I, § 8 and the Federal Reserve Act.",
@@ -166,6 +184,8 @@ object CivicOversightPlatformEngine {
         StatutoryCorpusEntry("law_preamble_supremacy", "U.S. Constitution", "Consent of the People, Supreme Law & Oath of Office", "U.S. Const. Preamble · Art. VI, cl. 2–3", "The People / Oath-Bound Officers", "Establishes that constitutional authority derives from \"We the People,\" makes the Constitution the supreme law of the land, and binds all legislative, executive, and judicial officers by oath to support it.", "constitutional_audit_log"),
         StatutoryCorpusEntry("law_1a_9a_10a", "U.S. Constitution", "Right to Petition & Powers Reserved to the People", "U.S. Const. Amends. I, IX & X", "The People / Congress / Courts", "Protects speech, press, peaceful assembly, and petitioning the government for redress of grievances; retains unenumerated rights and reserves non-delegated powers to the States or to the people.", "official_website_hub"),
         StatutoryCorpusEntry("law_art1", "U.S. Constitution", "Borrowing, Coinage & Necessary/Proper Powers", "U.S. Const. Art. I, § 8, cl. 2, 5, 18", "U.S. Congress", "Grants Congress authority over public borrowing, coining money/regulating value, and implementing federal monetary statutes.", "constitutional_audit_log"),
+        StatutoryCorpusEntry("law_appropriations_clause", "Government Spending", "Appropriations Clause & Public Statement of Accounts", "U.S. Const. Art. I, § 9, cl. 7", "Congress / Treasury / GAO / The People", "Prohibits drawing Treasury funds without enacted appropriations by law and mandates regular public statements and accounts of public expenditures.", "gov_spend_regulation"),
+        StatutoryCorpusEntry("law_antideficiency_1341", "Government Spending", "Anti-Deficiency Act & Bona Fide Needs Cap", "31 U.S.C. §§ 1301, 1341, 1502, 1517", "GAO / Agency OIG / Congress", "Prohibits obligating or expending funds exceeding enacted appropriations, diverts against purpose violations, and bars Q4 year-end spending dumps.", "gov_spend_regulation"),
         StatutoryCorpusEntry("law_fra_225b", "Federal Reserve Act", "Congressional Oversight & Semi-Annual Reporting", "12 U.S.C. § 225a & § 225b", "House Financial Services / Senate Banking", "Establishes the dual mandate and semi-annual testimony obligations before Congress.", "constitutional_audit_log"),
         StatutoryCorpusEntry("law_fra_412", "Federal Reserve Act", "Federal Reserve Note Collateral Backing", "12 U.S.C. § 412", "Board of Governors / Public H.4.1", "Requires eligible collateral backing at least 100% of issued Federal Reserve notes.", "constitutional_audit_log"),
         StatutoryCorpusEntry("law_gao_714", "Federal Audit Authority", "GAO Audits of Federal Reserve Operations", "31 U.S.C. § 714", "U.S. Government Accountability Office", "Authorizes audits of Reserve Bank operations and emergency § 13(3) facilities while noting § 714(b) policy exclusions.", "constitutional_audit_log"),
@@ -178,6 +198,7 @@ object CivicOversightPlatformEngine {
         StatutoryCorpusEntry("law_tariff_307", "Imports & Supply Chain", "Forced / Indentured Child Labor Import Ban", "19 U.S.C. § 1307 (Tariff Act § 307)", "U.S. Customs & Border Protection", "Prohibits importing merchandise made with forced or indentured child labor via Withhold Release Orders.", "child_protection_compliance"),
         StatutoryCorpusEntry("law_tvpra_crim", "Criminal & Civil Remedies", "Forced Labor, Minor Trafficking & Financial Benefit", "18 U.S.C. §§ 1589, 1591, 1595", "DOJ / FBI / HSI / Federal Courts", "Criminal penalties for forced labor and minor exploitation plus private civil liability for knowing financial beneficiaries.", "child_protection_compliance"),
         StatutoryCorpusEntry("law_foia_apa", "Transparency & Rulemaking", "FOIA Records & Federal Rulemaking Comment", "5 U.S.C. §§ 552, 553", "Agency FOIA Offices / Federal Register", "20-business-day FOIA clock and mandatory notice-and-comment rulemaking procedures.", "official_website_hub"),
+        StatutoryCorpusEntry("law_judicial_practice", "Judicial & Legal Practice", "Federal Courts, FRCP Deadlines & Bar Connections", "U.S. Const. Art. III · FRCP Rules 6, 11, 12, 45 · RCW 42.56", "Federal Courts / DOJ / WSBA", "Live CourtListener opinions, eCFR regulations, deterministic FRCP/FOIA/WA deadline calculations, and official judicial filing portals.", "lawyer_tools_connections"),
         StatutoryCorpusEntry("law_ucc", "Commercial & Corporate Law", "Uniform Commercial Code & Public Registries", "UCC Arts. 3, 4, 4A, 9 · State SOS", "State Secretaries of State / GLEIF / SEC", "Governs negotiable instruments, payment finality, secured liens, legal entity verification, and corporate filings.", "universal_connect_v5"),
     )
 
@@ -335,6 +356,67 @@ object CivicOversightPlatformEngine {
                     subtitle = "Smart Contract Connected Writer Tool",
                     detail = "Writes persistent records; financial transactions route through Base smart contracts settling to your wallet.",
                     targetRoute = "contract_writer_toolsuite",
+                ),
+            )
+        }
+        GovSpendRegulationEngine.baselineRules.forEach { rule ->
+            add(
+                PlatformSearchHit(
+                    id = "gsr_${rule.id}",
+                    domain = PlatformSearchDomain.CONSTITUTION_FED,
+                    title = "${rule.code} · ${rule.title}",
+                    subtitle = "${rule.citation} · ${rule.category.label}",
+                    detail = "${rule.requirement} Cap: ${rule.thresholdLabel}. Remedy: ${rule.remedy}",
+                    targetRoute = "gov_spend_regulation",
+                ),
+            )
+        }
+        LawyerToolsAndConnectionsEngine.officialConnections.forEach { conn ->
+            add(
+                PlatformSearchHit(
+                    id = "law_conn_${conn.id}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = conn.name,
+                    subtitle = "${conn.authority} · ${conn.authNote}",
+                    detail = conn.scope,
+                    targetRoute = "lawyer_tools_connections",
+                    externalUrl = conn.portalUrl,
+                ),
+            )
+        }
+        LegalRuleDeadlineType.entries.forEach { rule ->
+            add(
+                PlatformSearchHit(
+                    id = "law_dl_${rule.name.lowercase(Locale.US)}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = rule.label,
+                    subtitle = "${rule.citation} · ${rule.countValue} ${if (rule.businessDaysOnly) "business" else "calendar"} days",
+                    detail = "FRCP 6(a) weekend rollover and ${if (rule.supportsFrcp6dMailAdd) "FRCP 6(d) +3 mail days" else "non-mail statutory deadline"} rule.",
+                    targetRoute = "lawyer_tools_connections",
+                ),
+            )
+        }
+        LegalAutomationToolsEngine.playbooks.forEach { pb ->
+            add(
+                PlatformSearchHit(
+                    id = "law_pb_${pb.id}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = "Playbook: ${pb.title}",
+                    subtitle = pb.governingCitation,
+                    detail = pb.subtitle,
+                    targetRoute = "lawyer_tools_connections",
+                ),
+            )
+        }
+        AnikaUniversalSkillsEngine.builtInSkills.forEach { sk ->
+            add(
+                PlatformSearchHit(
+                    id = "skill_${sk.id}",
+                    domain = PlatformSearchDomain.CHANNELS_APIS,
+                    title = "Skill ${sk.code}: ${sk.name}",
+                    subtitle = "${sk.domain.label} · ${sk.citationOrStandard}",
+                    detail = sk.description,
+                    targetRoute = sk.targetRoute,
                 ),
             )
         }

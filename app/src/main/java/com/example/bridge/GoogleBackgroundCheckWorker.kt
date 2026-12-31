@@ -140,7 +140,7 @@ object GoogleBackgroundCheckCoordinator {
             category = "AI & Attestation",
             status = if (fbApps > 0) GoogleProductHealthStatus.CONNECTED else GoogleProductHealthStatus.CONFIGURED,
             latencyMs = null,
-            detail = "Model gemini-3.8-flash • App Check active in MainActivity • zero API key on device",
+            detail = "gemini-4-hydrogen (LOW) → gemini-3.5-flash-lite failover • App Check active • zero API key on device",
         )
 
         // 2. Google Sign-In & Firebase Auth

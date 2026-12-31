@@ -276,7 +276,7 @@ fun GoogleTechBuilderCard(
             }
 
             Text(
-                text = "Uses Firebase AI Logic (gemini-3.8-flash) with App Check attestation to architect backend Cloud Run endpoints, Workspace pipelines, and Jetpack Compose frontend specs.",
+                text = "Uses Firebase AI Logic (gemini-4-hydrogen LOW → gemini-3.5-flash-lite failover) with App Check to architect Cloud Run endpoints, MCP/A2A connectors, Workspace pipelines, and Jetpack Compose specs.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

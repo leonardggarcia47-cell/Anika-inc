@@ -450,6 +450,79 @@ object OfficialSiteAndConnectionHubEngine {
             description = "Official directory pointing to every verified U.S. federal service and agency.",
             portalUrl = "https://www.usa.gov/agency-index",
         ),
+        // 6. Federal & State Courts, Statutes & Practitioner Connections
+        UnifiedConnectionChannel(
+            id = "api_courtlistener_courts",
+            name = "CourtListener / Free Law Project v4 API",
+            category = MasterChannelCategory.FEDERAL_DATA_APIS,
+            authBadge = ChannelAuthBadge.ZERO_KEY_LIVE,
+            authorityOrOwner = "Free Law Project (Federal & State Appellate Opinions)",
+            description = "Public REST v4 endpoint for federal/state judicial opinions, dockets, RECAP filings, and court metadata.",
+            portalUrl = "https://www.courtlistener.com",
+            apiEndpointUrl = LawyerToolsAndConnectionsEngine.COURTLISTENER_COURTS_PROBE_URL,
+            probeSupported = true,
+            inAppRoute = "lawyer_tools_connections",
+        ),
+        UnifiedConnectionChannel(
+            id = "portal_uscourts_finder",
+            name = "U.S. Courts Official Court Locator",
+            category = MasterChannelCategory.CONSTITUTION_FED,
+            authBadge = ChannelAuthBadge.OFFICIAL_PORTAL,
+            authorityOrOwner = "Administrative Office of the U.S. Courts",
+            description = "Official directory for federal district, appellate, and bankruptcy courts plus federal rules (FRCP/FRAP).",
+            portalUrl = "https://www.uscourts.gov/court-locator",
+            inAppRoute = "lawyer_tools_connections",
+        ),
+        UnifiedConnectionChannel(
+            id = "portal_pacer_pcl",
+            name = "PACER Case Locator (Federal Dockets)",
+            category = MasterChannelCategory.CONSTITUTION_FED,
+            authBadge = ChannelAuthBadge.OFFICIAL_PORTAL,
+            authorityOrOwner = "Administrative Office of the U.S. Courts",
+            description = "Official nationwide federal court docket and electronic case filing index.",
+            portalUrl = "https://pcl.uscourts.gov",
+            inAppRoute = "lawyer_tools_connections",
+        ),
+        UnifiedConnectionChannel(
+            id = "portal_scotus",
+            name = "Supreme Court of the United States Docket",
+            category = MasterChannelCategory.CONSTITUTION_FED,
+            authBadge = ChannelAuthBadge.OFFICIAL_PORTAL,
+            authorityOrOwner = "Supreme Court of the United States",
+            description = "Official SCOTUS docket, slip opinions, cert petitions, and oral argument transcripts.",
+            portalUrl = "https://www.supremecourt.gov",
+            inAppRoute = "lawyer_tools_connections",
+        ),
+        UnifiedConnectionChannel(
+            id = "portal_wa_courts",
+            name = "Washington State Courts & WSBA Directory",
+            category = MasterChannelCategory.BUSINESS_UCC,
+            authBadge = ChannelAuthBadge.OFFICIAL_PORTAL,
+            authorityOrOwner = "WA Administrative Office of the Courts / WSBA",
+            description = "Washington state court case search, RCW/WAC statutes, and WSBA licensed attorney verification.",
+            portalUrl = "https://www.courts.wa.gov",
+            inAppRoute = "lawyer_tools_connections",
+        ),
+        UnifiedConnectionChannel(
+            id = "portal_govinfo_gpo",
+            name = "GovInfo U.S. Code, Statutes & Bills",
+            category = MasterChannelCategory.FEDERAL_DATA_APIS,
+            authBadge = ChannelAuthBadge.OFFICIAL_PORTAL,
+            authorityOrOwner = "U.S. Government Publishing Office",
+            description = "Authenticated official repository for the United States Code, Statutes at Large, and congressional bills.",
+            portalUrl = "https://www.govinfo.gov",
+            inAppRoute = "lawyer_tools_connections",
+        ),
+        UnifiedConnectionChannel(
+            id = "portal_foia_gov",
+            name = "FOIA.gov Central Federal Portal",
+            category = MasterChannelCategory.FEDERAL_DATA_APIS,
+            authBadge = ChannelAuthBadge.OFFICIAL_PORTAL,
+            authorityOrOwner = "U.S. Department of Justice (OIP)",
+            description = "Centralized portal for submitting and tracking Freedom of Information Act requests across agencies.",
+            portalUrl = "https://www.foia.gov",
+            inAppRoute = "lawyer_tools_connections",
+        ),
     )
 
     val hostingOptions: List<HostingOptionSpec> = listOf(
@@ -642,6 +715,11 @@ object OfficialSiteAndConnectionHubEngine {
                 "biz_co_sos_entities", "biz_co_sos_ucc" -> {
                     val arr = JSONArray(body)
                     "Colorado SODA live · ${arr.length()} record(s) returned"
+                }
+                "api_courtlistener_courts" -> {
+                    val root = JSONObject(body)
+                    val count = root.optInt("count", root.optJSONArray("results")?.length() ?: 0)
+                    "CourtListener v4 live · $count indexed court(s)"
                 }
                 else -> "Reachable (${body.length} bytes)"
             }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -102,7 +104,7 @@ fun SidebarAiScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Gemini 3.8 Flash • Firebase App Check",
+                                text = "Gemini 4 Hydrogen • App Check + Failover",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -159,7 +161,15 @@ fun SidebarAiScreen(
             }
         }
 
+        val chatListState = rememberLazyListState()
+        LaunchedEffect(aiState.messages.size) {
+            if (aiState.messages.isNotEmpty()) {
+                chatListState.scrollToItem(aiState.messages.lastIndex)
+            }
+        }
+
         LazyColumn(
+            state = chatListState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -205,7 +215,7 @@ fun SidebarAiScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = if (msg.isUser) "LEONARD GARCIA (${meshConfig.nodeId})" else "ANIKA AI (GEMINI 3.8 FLASH)",
+                                text = if (msg.isUser) "LEONARD GARCIA (${meshConfig.nodeId})" else "ANIKA AI (${msg.modelTag.uppercase()})",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (msg.isUser) brand.cyan else brand.emerald,
                                 fontWeight = FontWeight.Bold,

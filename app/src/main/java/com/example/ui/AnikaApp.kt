@@ -113,7 +113,6 @@ import com.example.ui.screens.UniversalAssetCenterScreen
 import com.example.ui.screens.SelfPublisherPortalScreen
 import com.example.ui.screens.SidebarAiScreen
 import com.example.ui.screens.SoundLabScreen
-import com.example.ui.screens.AudioConverterScreen
 import com.example.ui.screens.VideoProductionScreen
 import com.example.ui.screens.BaseIpTokenAnalyticsScreen
 import com.example.ui.screens.LiveMainnetSettlementLogScreen
@@ -130,6 +129,8 @@ import com.example.ui.screens.ChildProtectionComplianceScreen
 import com.example.ui.screens.CivicOversightPlatformScreen
 import com.example.ui.screens.ConstitutionalOfficialRulesScreen
 import com.example.ui.screens.ContractWriterToolsuiteScreen
+import com.example.ui.screens.GovSpendRegulationScreen
+import com.example.ui.screens.LawyerToolsScreen
 import com.example.ui.screens.UccCorporateRegistrySearchScreen
 import com.example.ui.screens.WorldsAndIpScreen
 import com.example.ui.screens.toCloudAuthUserInfo
@@ -197,6 +198,9 @@ object AnikaRoutes {
     const val ROUTE_CONSTITUTIONAL_OFFICIAL_RULES = "constitutional_official_rules"
     const val ROUTE_UCC_CORPORATE_REGISTRY = "ucc_corporate_registry"
     const val ROUTE_CONTRACT_WRITER_TOOLSUITE = "contract_writer_toolsuite"
+    const val ROUTE_GOV_SPEND_REGULATION = "gov_spend_regulation"
+    const val ROUTE_LAWYER_TOOLS = "lawyer_tools_connections"
+    const val ROUTE_PLATFORM_HUB = "platform_hub"
 }
 
 private data class NavDestinationItem(
@@ -252,6 +256,7 @@ fun AnikaApp(
     authUserOverride: CloudAuthUserInfo? = null,
     useAuthOverride: Boolean = false,
     cloudRepositoryFactory: (() -> CloudSyncRepository)? = null,
+    platformHubContent: (@Composable () -> Unit)? = null,
 ) {
     val activeMeshViewModel = meshViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(
         factory = MeshBrowserViewModel.Factory(
@@ -311,8 +316,6 @@ fun AnikaApp(
     val googleSettlementState by viewModel.googleSettlementState.collectAsStateWithLifecycle()
     val googleTechBuilderState by viewModel.googleTechBuilderState.collectAsStateWithLifecycle()
     val visualWorldsState by viewModel.visualWorldsUiState.collectAsStateWithLifecycle()
-    val musePackets by viewModel.musePacketsState.collectAsStateWithLifecycle()
-    val socialDashboardState by viewModel.socialDashboardState.collectAsStateWithLifecycle()
     val toolsInfraState by viewModel.toolsInfraState.collectAsStateWithLifecycle()
     val communityTransparencyState by viewModel.communityTransparencyState.collectAsStateWithLifecycle()
     val museV6State by viewModel.museV6State.collectAsStateWithLifecycle()
@@ -420,7 +423,14 @@ fun AnikaApp(
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets.safeDrawing,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.padding(
+                                bottom = if (currentDestination?.route == AnikaRoutes.ROUTE_SIDEBAR_AI) 96.dp else 0.dp,
+                            ),
+                        )
+                    },
                     bottomBar = {
                         if (!useRail) {
                             NavigationBar(
@@ -575,44 +585,8 @@ fun AnikaApp(
                                 onDeleteLink = viewModel::deleteLink,
                                 onResetDefaults = viewModel::resetToDefaultLinks,
                                 onExploreWorlds = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
-                                musePackets = musePackets,
-                                socialDashboardState = socialDashboardState,
+                                onOpenRoute = navigateToRoute,
                                 onUpdateCompanyProfile = viewModel::updateCompanyProfile,
-                                onToggleMuseChecklistItem = viewModel::toggleMuseChecklistItem,
-                                onUpdateMuseRoyaltySplit = viewModel::updateMuseRoyaltySplit,
-                                onUpdateMuseOutreachDraft = viewModel::updateMuseOutreachDraft,
-                                onSaveFacebookInstagramTotals = viewModel::saveFacebookInstagramTotals,
-                                onUpdateSocialQueueItemStatus = viewModel::updateSocialQueueItemStatus,
-                                onAddSocialQueueItem = viewModel::addSocialQueueItem,
-                                onToggleFacebookChecklistStep = viewModel::toggleFacebookChecklistStep,
-                                onSaveFacebookPagePackage = viewModel::updateFacebookPagePackage,
-                                onInjectFacebookPackageToHub = viewModel::applyFacebookPackageToHubLinks,
-                                onCheckFacebookPageAccess = viewModel::runFacebookPageAccessCheck,
-                                onOpenExternalUrl = { url ->
-                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
-                                },
-                                onRunHubBuildTool = viewModel::runHubBuildTool,
-                                onSaveMetaChannelTotals = { fb, ig, msg ->
-                                    viewModel.saveMetaChannelTotals(fbViews = fb, igViews = ig, messengerViews = msg)
-                                },
-                                onUpdateGrowthObjective = viewModel::updateGrowthObjective,
-                                onRun2MGrowthResearch = viewModel::run2MGrowthResearchWithGemini,
-                                onInject2MGrowthPlanToQueue = viewModel::inject2MGrowthPlanToQueue,
-                                onAddFacebookConnectionTarget = viewModel::addFacebookConnectionTarget,
-                                onAdvanceFacebookConnectionStatus = viewModel::advanceFacebookConnectionStatus,
-                                onSelectMuseCodeTarget = viewModel::selectMuseCodeTarget,
-                                onUpdateMusePageIdInput = viewModel::updateMusePageIdInput,
-                                onApproveAllReadyPostsForMuse = viewModel::approveAllReadyPostsForMuse,
-                                onRunMuseBatchPublish = viewModel::runMuseBatchPublish,
-                                onUpdateAdTopic = viewModel::updateAdTopic,
-                                onUpdateAdBudget = viewModel::updateAdBudget,
-                                onUpdateAdAccountId = viewModel::updateAdAccountId,
-                                onRunAdCampaign = viewModel::runGeminiAdCampaign,
-                                onApproveAdCampaign = viewModel::approveActiveAdCampaign,
-                                onExecuteAdCampaign = viewModel::executeMetaAdCampaign,
-                                onRecordAdAttribution = viewModel::recordAdAttributionEvent,
-                                onSelectAdCodeTarget = viewModel::selectAdCodeTarget,
-                                onInjectAdToQueue = viewModel::injectAdToQueue,
                                 onCopyText = { label, content ->
                                     copyToClipboard(context, label, content)
                                     viewModel.notifyMessage("Copied $label")
@@ -1777,41 +1751,56 @@ fun AnikaApp(
                             )
                         }
                         composable(AnikaRoutes.ROUTE_MP3_TO_WAV) {
-                            AudioConverterScreen(
-                                state = uiState.soundLab.audioConverter,
-                                activeHarmonicStem = uiState.soundLab.lastExportedStem,
-                                onImportSafUris = { uris ->
+                            LaunchedEffect(Unit) {
+                                viewModel.selectSoundLabSection(SoundLabSection.AUDIO_CONVERTER)
+                            }
+                            SoundLabScreen(
+                                soundLab = uiState.soundLab,
+                                onSelectFrequency = viewModel::selectFrequency,
+                                onTogglePulse = viewModel::toggle92BpmPulse,
+                                onTogglePlayback = viewModel::toggleTonePlayback,
+                                onOpenUrl = { url ->
+                                    openExternalUrl(context, url) { err -> viewModel.notifyMessage(err) }
+                                },
+                                onCopySnippet = { label, content ->
+                                    copyToClipboard(context, label, content)
+                                    viewModel.notifyMessage("Copied $label to clipboard")
+                                },
+                                onUpdateSunoInputs = viewModel::updateSunoTrackInputs,
+                                onExportWavStem = { slug ->
+                                    viewModel.exportHarmonicWavStem(context = context, trackSlug = slug)
+                                },
+                                onRunSunoAudit = viewModel::runSunoTrackReleaseAudit,
+                                onSelectSoundSection = viewModel::selectSoundLabSection,
+                                onImportAudioSafUris = { uris ->
                                     viewModel.importAudioSafUris(context = context, uris = uris)
                                 },
-                                onImportHarmonicStem = { artifact ->
+                                onImportHarmonicStemToConverter = { artifact ->
                                     viewModel.importHarmonicStemIntoConverter(context = context, artifact = artifact)
                                 },
-                                onRemoveImportedFile = viewModel::removeImportedAudioFile,
-                                onClearImportedQueue = viewModel::clearImportedAudioQueue,
-                                onSelectOutputFormat = viewModel::updateAudioConverterFormat,
-                                onSelectSampleRate = viewModel::updateAudioConverterSampleRate,
-                                onSelectBitDepth = viewModel::updateAudioConverterBitDepth,
-                                onSelectChannels = viewModel::updateAudioConverterChannels,
-                                onStartConversion = {
+                                onRemoveImportedAudioFile = viewModel::removeImportedAudioFile,
+                                onClearImportedAudioQueue = viewModel::clearImportedAudioQueue,
+                                onSelectAudioOutputFormat = viewModel::updateAudioConverterFormat,
+                                onSelectAudioSampleRate = viewModel::updateAudioConverterSampleRate,
+                                onSelectAudioBitDepth = viewModel::updateAudioConverterBitDepth,
+                                onSelectAudioChannels = viewModel::updateAudioConverterChannels,
+                                onStartAudioConversion = {
                                     viewModel.startBatchAudioConversion(context = context)
                                 },
-                                onCancelConversion = viewModel::cancelAudioConversion,
-                                onPreviewRecord = viewModel::previewConvertedWav,
-                                onStopPreview = viewModel::stopConvertedWavPreview,
-                                onExportWavToUri = { record, destUri ->
+                                onCancelAudioConversion = viewModel::cancelAudioConversion,
+                                onPreviewConvertedWav = viewModel::previewConvertedWav,
+                                onStopWavPreview = viewModel::stopConvertedWavPreview,
+                                onExportConvertedWav = { record, destUri ->
                                     viewModel.exportConvertedWavToSafUri(
                                         context = context,
                                         record = record,
                                         destinationUri = destUri,
                                     )
                                 },
-                                onSendToSunoAudit = { record ->
-                                    viewModel.sendConvertedWavToSunoAudit(record)
-                                    navigateToRoute(AnikaRoutes.ROUTE_SOUND_LAB)
-                                },
-                                onComputeOperatorRoyaltySplit = viewModel::computeConvertedWavRoyaltySplit,
-                                onAnalyzeWav = viewModel::analyzeConvertedWav,
-                                onMasterWavDsp = { record, cfg ->
+                                onSendConvertedWavToSunoAudit = viewModel::sendConvertedWavToSunoAudit,
+                                onComputeConvertedWavRoyaltySplit = viewModel::computeConvertedWavRoyaltySplit,
+                                onAnalyzeConvertedWav = viewModel::analyzeConvertedWav,
+                                onMasterConvertedWavDsp = { record, cfg ->
                                     viewModel.masterConvertedWavDsp(
                                         context = context,
                                         record = record,
@@ -1822,7 +1811,8 @@ fun AnikaApp(
                                     viewModel.attachWavRecordToVideoMaker(record)
                                     navigateToRoute(AnikaRoutes.ROUTE_VIDEO_PRODUCTION)
                                 },
-                                onClearHistory = viewModel::clearAudioConversionHistory,
+                                onClearAudioConversionHistory = viewModel::clearAudioConversionHistory,
+                                onOpenMusicAssetRegistry = { navigateToRoute(AnikaRoutes.ROUTE_MUSIC_ASSET_REGISTRY) },
                             )
                         }
                         composable(AnikaRoutes.ROUTE_VIDEO_PRODUCTION) {
@@ -2009,6 +1999,49 @@ fun AnikaApp(
                                 onNavigateBack = { navController.popBackStack() },
                                 onWriteLedgerEntry = viewModel::recordLedgerAuditEntry,
                             )
+                        }
+                        composable(AnikaRoutes.ROUTE_GOV_SPEND_REGULATION) {
+                            GovSpendRegulationScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_LAWYER_TOOLS) {
+                            LawyerToolsScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                                onOpenRoute = navigateToRoute,
+                            )
+                        }
+                        composable(AnikaRoutes.ROUTE_PLATFORM_HUB) {
+                            if (platformHubContent != null) {
+                                platformHubContent()
+                            } else {
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                                ) {
+                                    androidx.compose.foundation.layout.Column(
+                                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Text(
+                                            text = "IP Collateral & Token Vault",
+                                            style = MaterialTheme.typography.titleLarge,
+                                        )
+                                        Text(
+                                            text = "Inspect tokenized assets, collateral vault records, and IP ledger entries.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        androidx.compose.material3.Button(
+                                            onClick = { navigateToRoute(AnikaRoutes.ROUTE_WORLDS_IP) },
+                                        ) {
+                                            Text("Open Worlds & IP Vault")
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                         }

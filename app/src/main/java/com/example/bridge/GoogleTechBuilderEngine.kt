@@ -3,18 +3,45 @@ package com.example.bridge
 import android.util.Log
 import com.example.wallet.GoogleWeeklySettlementEngine
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import java.util.Locale
 
 private const val TAG = "GoogleTechBuilder"
+private const val TECH_PRIMARY_TIMEOUT_MS = 25_000L
+private const val TECH_FALLBACK_TIMEOUT_MS = 35_000L
+private val TECH_TRANSIENT_HTTP = Regex("\\b(?:429|503|504)\\b")
+private val TECH_NON_TRANSIENT_HTTP = Regex("\\b(?:400|401|403)\\b")
+private val TECH_TRANSIENT_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
 
 enum class IntegratedDashboardSection(val label: String) {
     ALL("All"),
+    GEMINI_STUDIO("Gemini Studio"),
+    CONNECTIONS("Connections"),
+    ANDROID_TOOLS("Android Tools"),
     TECH_BUILDER("Tech Builder"),
     PRODUCTS_CHECK("Products & Check"),
     FRONTEND_BUILD("Frontend Build"),
@@ -125,7 +152,7 @@ data class GoogleTechBuilderUiState(
                 id = "predictive_ai_ui",
                 title = "Gemini Predictive AI",
                 route = "predictive_ai",
-                stackSummary = "Firebase.ai • gemini-3.8-flash",
+                stackSummary = "Firebase.ai • gemini-4-hydrogen (failover: 3.5-flash-lite)",
                 buildStatus = "COMPILED & LINKED",
             ),
             FrontendBuildModuleItem(
@@ -166,14 +193,58 @@ class FirebaseGoogleTechBuilderClient : GoogleTechBuilderClient {
         ),
     )
 
-    private val model by lazy {
+    private fun buildConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = techBuildSchema
+        maxOutputTokens = 4096
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
+    private val primaryModel by lazy {
         Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = techBuildSchema
-            },
+            modelName = "gemini-4-hydrogen",
+            generationConfig = buildConfig(ThinkingLevel.LOW),
         )
+    }
+
+    private val fallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = buildConfig(ThinkingLevel.MINIMAL),
+        )
+    }
+
+    private fun isTransientFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val msg = e.message.orEmpty().lowercase(Locale.US)
+            if ("app check" in msg || TECH_NON_TRANSIENT_HTTP.containsMatchIn(msg)) return false
+            return TECH_TRANSIENT_HTTP.containsMatchIn(msg) || TECH_TRANSIENT_PHRASES.any { it in msg }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(
+        block: suspend (model: GenerativeModel, modelId: String) -> T,
+    ): T {
+        try {
+            return withTimeout(TECH_PRIMARY_TIMEOUT_MS) {
+                block(primaryModel, "gemini-4-hydrogen")
+            }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary gemini-4-hydrogen timed out; falling back to gemini-3.5-flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientFailure(e)) throw e
+            Log.w(TAG, "Primary model hit transient error; falling back", e)
+        }
+        return withTimeout(TECH_FALLBACK_TIMEOUT_MS) {
+            block(fallbackModel, "gemini-3.5-flash-lite")
+        }
     }
 
     override suspend fun buildTechnologyBlueprint(
@@ -189,19 +260,24 @@ class FirebaseGoogleTechBuilderClient : GoogleTechBuilderClient {
 
             Context constraints:
             - GCP / Firebase Project ID: $projectId
-            - Android Package Name: $packageName (Jetpack Compose + Material 3 + WorkManager + OkHttp)
-            - Cloud Run Bridge: FastAPI service with Firebase ID token verification and Secret Manager
-            - Google Products: Firebase AI Logic (gemini-3.8-flash), Firebase Auth, App Check, Cloud Firestore, Drive, Gmail, Sheets, Docs, Calendar, Pub/Sub
+            - Android Package Name: $packageName (Jetpack Compose + Material 3 + WorkManager + OkHttp + AppFunctions)
+            - Cloud Run Bridge: FastAPI service with Firebase ID token verification, MCP/A2A endpoints, and Secret Manager
+            - Google Products: Firebase AI Logic (gemini-4-hydrogen -> gemini-3.5-flash-lite), Firebase Auth, App Check, Cloud Firestore, Drive, Gmail, Sheets, Docs, Calendar, Pub/Sub
             - Wallet Isolation: Base Mainnet (8453) / leonardg.base.eth cryptographic approvals stay strictly isolated from Google OAuth.
             Return structured JSON strictly matching the schema.
         """.trimIndent()
 
         return try {
-            val response = withTimeout(60_000L) {
-                model.generateContent(prompt)
+            val (rawJson, usedModel) = runWithFallback { model, modelId ->
+                val buffer = StringBuilder()
+                model.generateContentStream(prompt).collect { chunk ->
+                    buffer.append(chunk.text.orEmpty())
+                }
+                buffer.toString() to modelId
             }
-            val rawJson = response.text
-                ?: return Result.failure(IllegalStateException("Gemini returned an empty response."))
+            if (rawJson.isBlank()) {
+                return Result.failure(IllegalStateException("Gemini returned an empty response."))
+            }
             val json = JSONObject(rawJson)
             val productsArr = json.optJSONArray("googleProductsStack")
             val gatesArr = json.optJSONArray("backgroundCheckGates")
@@ -217,7 +293,7 @@ class FirebaseGoogleTechBuilderClient : GoogleTechBuilderClient {
             Result.success(
                 GoogleTechBuildPlan(
                     technologyTitle = json.optString("technologyTitle", "Anika × Google Integrated Platform"),
-                    modelUsed = "gemini-3.8-flash",
+                    modelUsed = usedModel,
                     architectureSummary = json.optString("architectureSummary"),
                     googleProductsStack = products,
                     backendCloudRunSpec = json.optString("backendCloudRunSpec"),

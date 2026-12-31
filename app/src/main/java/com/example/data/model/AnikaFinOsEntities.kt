@@ -13,6 +13,9 @@ enum class FinOsDomainTab(val title: String) {
     TOKENIZATION_BASE("Base & \$ANIKA"),
     COLLATERAL_UCC("Collateral & UCC"),
     CAPITAL_IP_MUSE("Capital, IP & Muse"),
+    BANK_RAILS("Banking & Rails"),
+    AUTHORITY_AUDITION("Authority & Audition"),
+    DISCOUNT_INSTRUMENTS("Discount & Notes"),
 }
 
 enum class FinOsRailKind {
