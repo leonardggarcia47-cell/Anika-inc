@@ -22,6 +22,9 @@ enum class FinOsDomainTab(val title: String) {
     GEMINI_CAPABILITIES("Official Gemini Tools"),
     BANK_NOTES_PAYOUT("Payouts & Notes"),
     NOTE_EXCHANGE("Note Exchange"),
+    AI_BANKING_CONNECTIONS("AI Banking & Connections"),
+    FINANCIAL_CHARTER("Institution Charter"),
+    MEDIA_STUDIO_PAYOUTS("Media & Payout Studio"),
 }
 
 enum class FinOsRailKind {

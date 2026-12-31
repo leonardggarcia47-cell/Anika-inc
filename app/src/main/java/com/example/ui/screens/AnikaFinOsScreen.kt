@@ -46,8 +46,11 @@ import androidx.core.net.toUri
 import com.example.finos.AnikaFinOsUiState
 import com.example.ui.components.AuthorityAndAuditionSection
 import com.example.ui.components.BankingConnectionsToolsSection
+import com.example.ui.components.AiBankingConnectionsSection
+import com.example.ui.components.AnikaStudioAndMediaSection
 import com.example.ui.components.BankNotesAndPayoutSection
 import com.example.ui.components.DiscountWindowAndInstrumentsSection
+import com.example.ui.components.FinancialCharterSection
 import com.example.ui.components.NoteExchangeSection
 import com.example.ui.components.FedReserveAuditSection
 import com.example.ui.components.FedTaxConstitutionalAuditPanel
@@ -326,6 +329,24 @@ fun AnikaFinOsScreen(
                 },
             )
             FinOsDomainTab.NOTE_EXCHANGE -> NoteExchangeSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.AI_BANKING_CONNECTIONS -> AiBankingConnectionsSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.FINANCIAL_CHARTER -> FinancialCharterSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.MEDIA_STUDIO_PAYOUTS -> AnikaStudioAndMediaSection(
                 onCopyText = { label, text ->
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText(label, text))
