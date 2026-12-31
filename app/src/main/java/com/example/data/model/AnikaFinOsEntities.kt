@@ -25,6 +25,11 @@ enum class FinOsDomainTab(val title: String) {
     AI_BANKING_CONNECTIONS("AI Banking & Connections"),
     FINANCIAL_CHARTER("Institution Charter"),
     MEDIA_STUDIO_PAYOUTS("Media & Payout Studio"),
+    PUBLIC_IP_EXCHANGE("Public IP & Exchange"),
+    TOKENIZATION_BANKING_BRIDGE("Tokenization & Banking"),
+    PERMISSIONS_OCC_PLAY("Permissions, OCC & Play"),
+    LEGAL_AI_FILING("Legal AI, Filing & Law"),
+    OFFICIAL_ANDROID_TOOLS("Official Android Tools"),
 }
 
 enum class FinOsRailKind {

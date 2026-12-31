@@ -56,6 +56,11 @@ import com.example.ui.components.FedReserveAuditSection
 import com.example.ui.components.FedTaxConstitutionalAuditPanel
 import com.example.ui.components.GeminiCapabilitiesUpgradeSection
 import com.example.ui.components.IpBankingSystemSection
+import com.example.ui.components.AnikaPermissionsOccPlayContractsSection
+import com.example.ui.components.ConstitutionalTokenizationAndBankingSection
+import com.example.ui.components.LawyerFilingAndCaseLawAiSection
+import com.example.ui.components.OfficialAndroidSuiteSection
+import com.example.ui.components.PublicConstitutionalIpExchangeSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import java.util.Locale
 
@@ -351,6 +356,37 @@ fun AnikaFinOsScreen(
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText(label, text))
                 },
+            )
+            FinOsDomainTab.PUBLIC_IP_EXCHANGE -> PublicConstitutionalIpExchangeSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.TOKENIZATION_BANKING_BRIDGE -> ConstitutionalTokenizationAndBankingSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.PERMISSIONS_OCC_PLAY -> AnikaPermissionsOccPlayContractsSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.LEGAL_AI_FILING -> LawyerFilingAndCaseLawAiSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.OFFICIAL_ANDROID_TOOLS -> OfficialAndroidSuiteSection(
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onSelectDomainTab = onSelectTab,
             )
         }
     }

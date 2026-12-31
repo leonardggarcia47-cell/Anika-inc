@@ -114,7 +114,7 @@ object AnikaStudioAndMediaPipelineEngine {
         )
         val p3 = MediaProductionProject(
             projectId = "PROJ-MOVIE-003",
-            title = "ANIKA Empire: The Sovereign Protocol (Feature Movie)",
+            title = "ANIKA Empire: The Official Protocol (Feature Movie)",
             category = MediaProductionCategory.FEATURE_MOVIE_PRODUCTION,
             durationMinutes = 118,
             productionGrade = "CINEMA_MASTER_15 / WIDEVINE_DRM",

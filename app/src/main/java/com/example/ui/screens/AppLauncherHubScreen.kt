@@ -144,7 +144,7 @@ fun AppLauncherHubScreen(
                 BuiltInAppItem(
                     id = "anika_fin_os",
                     title = "ANIKA FinOS",
-                    subtitle = "Note Exchange, Payouts & Bank Notes, Official Tools & IP Banking",
+                    subtitle = "Android Suite, Legal AI & Permissions, OCC & Tokenization",
                     icon = Icons.Filled.AccountBalance,
                     route = "anika_fin_os",
                 ),
