@@ -52,8 +52,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.bridge.ConnectionHttpTransport
 import com.example.bridge.OkHttpConnectionTransport
+import com.example.data.model.FinOsRailKind
+import com.example.finos.AnikaFinOsUiState
 import com.example.finos.BankApiProbeResult
+import com.example.finos.BankMoneySkill
+import com.example.finos.BankSkillsAndWritePermissionsEngine
+import com.example.finos.BankWriteScope
 import com.example.finos.BankingConnectionsAndRailsEngine
+import com.example.finos.GuardedMoneyMoveResult
 import com.example.finos.Iso20022MessageType
 import com.example.finos.NachaSecCode
 import com.example.finos.PaymentPacketOutput
@@ -67,6 +73,8 @@ private enum class BankToolsSubTab(val label: String, val tag: String) {
     NACHA("NACHA ACH", "bank_sub_nacha"),
     RAILS("Rails", "bank_sub_rails"),
     OPEN_BANKING("Open Banking", "bank_sub_fdx"),
+    SKILLS_MOVE("Bank Skills & Move", "bank_sub_skills"),
+    WRITE_PERMS("Write Permissions", "bank_sub_write_perms"),
 }
 
 @Composable
@@ -74,6 +82,10 @@ fun BankingConnectionsToolsSection(
     onCopyText: (String, String) -> Unit,
     onOpenUrl: (String) -> Unit,
     transport: ConnectionHttpTransport = remember { OkHttpConnectionTransport() },
+    finOsState: AnikaFinOsUiState = AnikaFinOsUiState(),
+    onExecuteTreasuryTransfer: ((String, String, Double, String) -> Unit)? = null,
+    onExecutePayment: ((String, String, String, Double, FinOsRailKind, String, String) -> Unit)? = null,
+    onPayGarciaRoyalty: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -111,61 +123,156 @@ fun BankingConnectionsToolsSection(
 
     val connectors = remember { BankingConnectionsAndRailsEngine.financialConnectorMatrix() }
 
-    LazyColumn(
+    // Bank Skills & Write Permissions state
+    var skillBanner by remember { mutableStateOf<String?>(null) }
+    var writeGrants by remember { mutableStateOf(BankSkillsAndWritePermissionsEngine.loadWritePermissions(context)) }
+    var bwpGrantor by remember { mutableStateOf("Leonard Garcia (CEO / CFO)") }
+    var bwpOperator by remember { mutableStateOf("ANIKA Banking & Treasury Agent") }
+    var bwpSingleCap by remember { mutableStateOf("25000.00") }
+    var bwpDailyCap by remember { mutableStateOf("100000.00") }
+    var bwpMemo by remember { mutableStateOf("Authorized corporate banking & disbursement write access") }
+    var bwpScopes by remember { mutableStateOf(BankWriteScope.entries.toSet()) }
+    var bwpEsign by remember { mutableStateOf(true) }
+
+    var selectedSkill by remember { mutableStateOf(BankMoneySkill.FEDNOW_INSTANT_PACS008) }
+    var selectedGrantId by remember(writeGrants) { mutableStateOf(writeGrants.firstOrNull { it.status == "ACTIVE" }?.grantId) }
+    var moveSourceAcct by remember(finOsState.treasuryAccounts) {
+        mutableStateOf(finOsState.treasuryAccounts.firstOrNull()?.accountId ?: "ACCT-ANIKA-OP-INT")
+    }
+    var lastMoveResult by remember { mutableStateOf<GuardedMoneyMoveResult?>(null) }
+    var moneyMoves by remember { mutableStateOf(BankSkillsAndWritePermissionsEngine.loadMoneyMoves(context)) }
+
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .testTag("banking_connections_section"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .testTag("banking_connections_section_root"),
     ) {
-        item(key = "bank_header") {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.AccountBalance, contentDescription = "Banking Connections", tint = brand.emerald)
-                        Column {
-                            Text(
-                                text = "BANKING CONNECTIONS & PAYMENT RAILS SUITE",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = brand.emerald,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = "ABA/IBAN/BIC • ISO 20022 • NACHA • FDIC • FDX",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, brand.emerald.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.AccountBalance, contentDescription = "Banking Connections", tint = brand.emerald)
+                    Column {
+                        Text(
+                            text = "BANKING CONNECTIONS & PAYMENT RAILS SUITE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = brand.emerald,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "ABA/IBAN/BIC • ISO 20022 • NACHA • FDIC • FDX",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                    Text(
-                        text = "All generated payment packets are stamped HOLD_FOR_HUMAN_APPROVAL with SHA-256 hashes. Zero banking credentials stored in app.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BankToolsSubTab.entries.forEach { tab ->
-                            FilterChip(
-                                selected = subTab == tab,
-                                onClick = { subTab = tab },
-                                label = { Text(tab.label) },
-                                modifier = Modifier.minimumInteractiveComponentSize().testTag(tab.tag),
-                            )
-                        }
+                }
+                Text(
+                    text = "All generated payment packets are stamped HOLD_FOR_HUMAN_APPROVAL with SHA-256 hashes. Zero banking credentials stored in app.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    BankToolsSubTab.entries.forEach { tab ->
+                        FilterChip(
+                            selected = subTab == tab,
+                            onClick = { subTab = tab },
+                            label = { Text(tab.label) },
+                            modifier = Modifier.minimumInteractiveComponentSize().testTag(tab.tag),
+                        )
                     }
                 }
             }
         }
 
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("banking_connections_section"),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+
+        skillBanner?.let { msg ->
+            item(key = "bank_skill_banner") {
+                Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Text(msg, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        if (subTab == BankToolsSubTab.SKILLS_MOVE) {
+            bankSkillsAndMoneyMovementItems(
+                context = context,
+                selectedSkill = selectedSkill,
+                onSelectSkill = { selectedSkill = it },
+                grants = writeGrants,
+                selectedGrantId = selectedGrantId,
+                onSelectGrantId = { selectedGrantId = it },
+                treasuryAccounts = finOsState.treasuryAccounts,
+                royaltyStatements = finOsState.royaltyStatements,
+                sourceAccountId = moveSourceAcct,
+                onSelectSourceAccount = { moveSourceAcct = it },
+                destAccountOrLabel = creditorAcct,
+                onDestAccountChange = { creditorAcct = it },
+                destRoutingAba = creditorRouting,
+                onDestRoutingChange = { creditorRouting = it },
+                counterpartyName = creditorName,
+                onCounterpartyChange = { creditorName = it },
+                amountInput = amountInput,
+                onAmountChange = { amountInput = it },
+                memoInput = memoInput,
+                onMemoChange = { memoInput = it },
+                lastMoveResult = lastMoveResult,
+                moneyMoves = moneyMoves,
+                onMoveResult = { res ->
+                    lastMoveResult = res
+                    writeGrants = res.updatedGrants
+                    moneyMoves = res.updatedMoves
+                    res.stagedPacket?.let { activePacket = it }
+                },
+                onExecuteTreasuryTransfer = onExecuteTreasuryTransfer,
+                onExecutePayment = onExecutePayment,
+                onPayGarciaRoyalty = onPayGarciaRoyalty,
+                onCopyText = onCopyText,
+                onBannerMessage = { skillBanner = it },
+            )
+        } else if (subTab == BankToolsSubTab.WRITE_PERMS) {
+            bankWritePermissionItems(
+                context = context,
+                grantorInput = bwpGrantor,
+                onGrantorChange = { bwpGrantor = it },
+                operatorInput = bwpOperator,
+                onOperatorChange = { bwpOperator = it },
+                maxSingleInput = bwpSingleCap,
+                onMaxSingleChange = { bwpSingleCap = it },
+                dailyLimitInput = bwpDailyCap,
+                onDailyLimitChange = { bwpDailyCap = it },
+                memoInput = bwpMemo,
+                onMemoChange = { bwpMemo = it },
+                selectedScopes = bwpScopes,
+                onToggleScope = { sc -> bwpScopes = if (sc in bwpScopes) bwpScopes - sc else bwpScopes + sc },
+                esignConfirmed = bwpEsign,
+                onEsignChange = { bwpEsign = it },
+                grants = writeGrants,
+                onGrantsUpdated = { updated ->
+                    writeGrants = updated
+                    if (selectedGrantId == null || updated.none { it.grantId == selectedGrantId && it.status == "ACTIVE" }) {
+                        selectedGrantId = updated.firstOrNull { it.status == "ACTIVE" }?.grantId
+                    }
+                },
+                onBannerMessage = { skillBanner = it },
+            )
+        } else {
         item(key = "bank_body") {
             when (subTab) {
+                BankToolsSubTab.SKILLS_MOVE, BankToolsSubTab.WRITE_PERMS -> Unit
                 BankToolsSubTab.VALIDATORS -> {
                     val abaRes = remember(abaInput) { BankingConnectionsAndRailsEngine.validateAbaRouting(abaInput) }
                     val ibanRes = remember(ibanInput) { BankingConnectionsAndRailsEngine.validateIban(ibanInput) }
@@ -335,6 +442,36 @@ fun BankingConnectionsToolsSection(
                                 Text("Treasury MTS")
                             }
                         }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (probing) return@Button
+                                    probing = true
+                                    scope.launch {
+                                        probeResult = BankingConnectionsAndRailsEngine.probeNyFedReferenceRates(transport)
+                                        probing = false
+                                    }
+                                },
+                                enabled = !probing,
+                                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("bank_probe_nyfed_btn"),
+                            ) {
+                                Text("NY Fed SOFR/EFFR")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    if (probing) return@OutlinedButton
+                                    probing = true
+                                    scope.launch {
+                                        probeResult = BankingConnectionsAndRailsEngine.probeTreasuryAvgInterestRates(transport)
+                                        probing = false
+                                    }
+                                },
+                                enabled = !probing,
+                                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("bank_probe_yields_btn"),
+                            ) {
+                                Text("Treasury Yields")
+                            }
+                        }
                         OutlinedTextField(fdxHost, { fdxHost = it }, label = { Text("Open Banking / FDX Host URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedButton(
                             onClick = {
@@ -349,6 +486,24 @@ fun BankingConnectionsToolsSection(
                             modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("bank_probe_fdx_btn"),
                         ) {
                             Text("Probe FDX Configuration")
+                        }
+                        val ofacCheck = remember(creditorName) {
+                            BankingConnectionsAndRailsEngine.screenOfacCounterparty(creditorName)
+                        }
+                        val camtCheck = remember(amountInput) {
+                            val amt = amountInput.toDoubleOrNull() ?: 12500.0
+                            BankingConnectionsAndRailsEngine.reconcileCamt053Lines("$amt", amt)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, if (ofacCheck.clear) brand.emerald.copy(alpha = 0.4f) else brand.amber),
+                            modifier = Modifier.fillMaxWidth().testTag("bank_ofac_camt_card"),
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("OFAC SDN Pre-Check • ${ofacCheck.riskLabel}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (ofacCheck.clear) brand.emerald else brand.amber)
+                                Text("CAMT.053 Statement Reconcile • ${camtCheck.summary}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                         probeResult?.let { res ->
                             Surface(
@@ -383,6 +538,7 @@ fun BankingConnectionsToolsSection(
                     }
                 }
             }
+        }
         }
 
         activePacket?.let { pkt ->
@@ -438,6 +594,7 @@ fun BankingConnectionsToolsSection(
                 }
             }
         }
+    }
     }
 }
 

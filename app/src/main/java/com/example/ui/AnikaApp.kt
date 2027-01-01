@@ -1897,6 +1897,7 @@ fun AnikaApp(
                                 onRepayCapitalFacility = viewModel::repayFinOsCapitalFacility,
                                 onCreateGarciaRoyalty = viewModel::createAndPayGarciaRoyalty,
                                 onPayGarciaRoyalty = viewModel::payGarciaSoundsRoyaltyStatement,
+                                onOpenVideoProductionMaker = { navigateToRoute(AnikaRoutes.ROUTE_VIDEO_PRODUCTION) },
                             )
                         }
                         composable(AnikaRoutes.ROUTE_BASE_TOKENIZATION_CONTRACTS) {

@@ -94,7 +94,7 @@ class AnikaGoogleBridgeTest(unittest.TestCase):
         module_ids = {m["module_id"] for m in reg["modules"]}
         self.assertEqual(
             module_ids,
-            {"google_identity", "drive", "gmail", "sheets", "docs", "calendar", "gemini", "firebase", "events"},
+            {"google_identity", "drive", "gmail", "sheets", "docs", "calendar", "gcs", "gemini", "firebase", "events"},
         )
 
     def test_unauthenticated_and_expired_tokens_are_rejected_and_audited(self) -> None:
@@ -353,7 +353,7 @@ class AnikaGoogleBridgeTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(matrix["overall_ready"])
         self.assertEqual(matrix["principal_role"], "treasury_admin")
-        self.assertEqual(len(matrix["checks"]), 5)
+        self.assertEqual(len(matrix["checks"]), 8)
 
     def test_gcp_firestore_and_oauth_adapters_with_fake_clients(self) -> None:
         from app.connectors.gcp_adapters import FirestorePersistenceAdapter, GoogleWorkspaceOAuthManager
@@ -413,6 +413,124 @@ class AnikaGoogleBridgeTest(unittest.TestCase):
         self.assertEqual(oauth_mgr.get_access_token(), "ya29.refreshed")
         self.assertEqual(oauth_mgr.get_access_token(), "ya29.refreshed")
         self.assertEqual(exchange_calls, 1)
+
+    def test_backend_tools_catalog_banking_build_and_dynamic_tool_generation(self) -> None:
+        reader_tok = self._token(role="reader")
+        operator_tok = self._token(role="operator")
+        admin_tok = self._token(uid="uid-leonard", role="treasury_admin")
+
+        # 1. Catalog exposes built-in banking, build, and intelligent tools
+        code, cat = self.service.handle_request(
+            "GET",
+            "/api/v1/backend-tools/catalog",
+            headers={"Authorization": f"Bearer {reader_tok}"},
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(cat["total_count"], 7)
+
+        # 2. Reader can run READ banking & build tools
+        code, tres = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {reader_tok}"},
+            body={
+                "tool_id": "inspect_bank_treasury_positions",
+                "params": {"operating_cash_usd": 300000.0, "reserve_cash_usd": 50000.0},
+            },
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(tres["permission_tier"], "READ")
+        self.assertGreater(tres["result"]["recommended_sweep_usd"], 0.0)
+
+        code, build_res = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {reader_tok}"},
+            body={
+                "tool_id": "analyze_android_build_manifest",
+                "params": {"compile_sdk": 36, "target_sdk": 36, "is_minify_enabled": False},
+            },
+        )
+        self.assertEqual(code, 200)
+        self.assertLess(build_res["result"]["readiness_score"], 100)
+
+        # 3. Reader is DENIED from WRITE dynamic tool generation (403)
+        code, denied_gen = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {reader_tok}"},
+            body={"tool_id": "generate_backend_tool_blueprint", "params": {"tool_id": "sofr_rate_watcher"}},
+        )
+        self.assertEqual(code, 403)
+        self.assertIn("backend_tools:write", denied_gen["error"])
+
+        # 4. Operator CAN generate & register a brand-new backend tool, then immediately invoke it
+        code, gen_ok = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {operator_tok}"},
+            body={
+                "tool_id": "generate_backend_tool_blueprint",
+                "params": {
+                    "tool_id": "sofr_rate_watcher",
+                    "title": "NY Fed SOFR Curve Watcher",
+                    "domain": "BANKING",
+                    "permission_tier": "READ",
+                    "description": "Monitors NY Fed SOFR spread deltas.",
+                },
+            },
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(gen_ok["result"]["total_catalog_tools"], 8)
+        self.assertIn("sofr_rate_watcher", gen_ok["result"]["kotlin_bridge_stub"].lower())
+
+        code, exec_dyn = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {reader_tok}"},
+            body={"tool_id": "sofr_rate_watcher", "params": {"sofr_bps": 435}},
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(exec_dyn["result"]["origin"], "DYNAMIC_GENERATED")
+
+        # 5. Critical banking wire clearing requires treasury_admin + explicit authorization + OFAC clear
+        code, denied_wire = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {operator_tok}"},
+            body={
+                "tool_id": "stage_bank_iso20022_clearing",
+                "params": {"creditor_name": "Garcia Sounds", "routing_aba": "021000021", "amount_usd": 1500.0},
+            },
+        )
+        self.assertEqual(code, 403)
+
+        reason = "Approved vendor settlement batch on FedNow"
+        explicit_tok = compute_explicit_auth_digest(
+            uid="uid-leonard",
+            action="backend_tool.stage_bank_iso20022_clearing",
+            resource_id="stage_bank_iso20022_clearing",
+            reason=reason,
+            secret=self.EXPLICIT_SECRET,
+        )
+        code, ok_wire = self.service.handle_request(
+            "POST",
+            "/api/v1/backend-tools/execute",
+            headers={"Authorization": f"Bearer {admin_tok}", "X-Anika-Explicit-Auth": explicit_tok},
+            body={
+                "tool_id": "stage_bank_iso20022_clearing",
+                "authorization_reason": reason,
+                "params": {"creditor_name": "Garcia Sounds LLC", "routing_aba": "021000021", "amount_usd": 4500.0},
+            },
+        )
+        self.assertEqual(code, 200)
+        self.assertTrue(ok_wire["result"]["clearing_id"].startswith("CLR-"))
+
+        # Audit chain stays valid across all backend tool calls & denials
+        _, verify = self.service.handle_request(
+            "GET", "/api/v1/bridge/audit/verify", headers={"Authorization": f"Bearer {admin_tok}"}
+        )
+        self.assertTrue(verify["valid"])
 
 
 if __name__ == "__main__":

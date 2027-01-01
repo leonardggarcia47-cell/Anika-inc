@@ -30,6 +30,12 @@ enum class FinOsDomainTab(val title: String) {
     PERMISSIONS_OCC_PLAY("Permissions, OCC & Play"),
     LEGAL_AI_FILING("Legal AI, Filing & Law"),
     OFFICIAL_ANDROID_TOOLS("Official Android Tools"),
+    ROYALTY_PROFIT_EXPORT("Royalty & Profit Export"),
+    INTELLIGENT_BUILD_TOOLS("AI Build & Tool Engine"),
+    BASE_DEPLOY_AND_AUTO_BANK("Base Deploy & Auto Bank"),
+    STAKING_TOKENIZATION_FED("IP Staking, SO & Fed"),
+    SUNO_ROYALTY_SPLITS("Suno @anikainc Splits"),
+    CARTOON_MOVIE_STUDIO("Cartoons & Movie Studio"),
 }
 
 enum class FinOsRailKind {

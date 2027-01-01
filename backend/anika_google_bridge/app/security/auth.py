@@ -54,6 +54,7 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
             "events:read",
             "ip_liquidator:read",
             "garcia_sounds:read",
+            "backend_tools:read",
         }
     ),
     "operator": frozenset(
@@ -83,6 +84,8 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
             "ip_liquidator:sync_metadata",
             "garcia_sounds:read",
             "garcia_sounds:sync_metadata",
+            "backend_tools:read",
+            "backend_tools:write",
         }
     ),
     "treasury_admin": frozenset(
@@ -114,6 +117,9 @@ ROLE_DEFAULT_SCOPES: dict[str, frozenset[str]] = {
             "garcia_sounds:read",
             "garcia_sounds:sync_metadata",
             "garcia_sounds:ownership_transfer",
+            "backend_tools:read",
+            "backend_tools:write",
+            "backend_tools:critical_write",
         }
     ),
 }

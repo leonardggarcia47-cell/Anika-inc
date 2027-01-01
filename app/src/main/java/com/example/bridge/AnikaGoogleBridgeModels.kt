@@ -61,6 +61,29 @@ enum class ExplicitAuthOperation {
     GARCIA_SOUNDS_LICENSE_GRANT,
 }
 
+data class BackendToolSpec(
+    val toolId: String,
+    val title: String,
+    val domain: String,
+    val permissionTier: String,
+    val requiredScope: String,
+    val description: String,
+    val origin: String = "BUILT_IN",
+    val artifactHash: String = "",
+)
+
+data class BackendToolExecutionResponse(
+    val toolId: String,
+    val domain: String,
+    val permissionTier: String,
+    val scopeEnforced: String,
+    val executionChannel: String, // LIVE_CLOUD_BRIDGE vs LOCAL_SANDBOX_MIRROR
+    val resultJson: String,
+    val summary: String,
+    val eventId: String? = null,
+    val executedAtUtc: String,
+)
+
 data class CloudAssetResourceSpec(
     val id: String,
     val projectId: String,

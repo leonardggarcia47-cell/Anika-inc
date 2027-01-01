@@ -87,6 +87,22 @@ interface AnikaGoogleBridgeClient {
             checks = emptyList(),
         ),
     )
+
+    suspend fun fetchBackendToolsCatalog(
+        baseUrl: String,
+        firebaseIdToken: String,
+    ): Result<List<BackendToolSpec>> = Result.success(emptyList())
+
+    suspend fun executeBackendTool(
+        baseUrl: String,
+        firebaseIdToken: String,
+        toolId: String,
+        params: Map<String, Any> = emptyMap(),
+        authorizationReason: String = "",
+        explicitAuthToken: String = "",
+    ): Result<BackendToolExecutionResponse> = Result.failure(
+        UnsupportedOperationException("Backend tool execution not implemented on this bridge client."),
+    )
 }
 
 object BridgePrefsStore {
@@ -333,6 +349,76 @@ class HttpAnikaGoogleBridgeClient(
                 overallReady = resp.optBoolean("overall_ready", false),
                 principalRole = resp.optString("principal_role", "reader"),
                 checks = parsed,
+            )
+        }
+    }
+
+    override suspend fun fetchBackendToolsCatalog(
+        baseUrl: String,
+        firebaseIdToken: String,
+    ): Result<List<BackendToolSpec>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanBase = validateBridgeUrl(baseUrl)
+            val token = requireBearerToken(firebaseIdToken)
+            val resp = getJson("$cleanBase/api/v1/backend-tools/catalog", token = token)
+            val arr = resp.optJSONArray("tools") ?: return@runCatching emptyList()
+            List(arr.length()) { i ->
+                val obj = arr.getJSONObject(i)
+                BackendToolSpec(
+                    toolId = obj.optString("tool_id"),
+                    title = obj.optString("title"),
+                    domain = obj.optString("domain"),
+                    permissionTier = obj.optString("permission_tier", "READ"),
+                    requiredScope = obj.optString("required_scope", "backend_tools:read"),
+                    description = obj.optString("description"),
+                    origin = obj.optString("origin", "BUILT_IN"),
+                    artifactHash = obj.optString("artifact_hash", ""),
+                )
+            }
+        }
+    }
+
+    override suspend fun executeBackendTool(
+        baseUrl: String,
+        firebaseIdToken: String,
+        toolId: String,
+        params: Map<String, Any>,
+        authorizationReason: String,
+        explicitAuthToken: String,
+    ): Result<BackendToolExecutionResponse> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanBase = validateBridgeUrl(baseUrl)
+            val token = requireBearerToken(firebaseIdToken)
+            val body = JSONObject().apply {
+                put("tool_id", toolId.trim())
+                put("params", JSONObject(params))
+                if (authorizationReason.isNotBlank()) put("authorization_reason", authorizationReason)
+            }
+            val headers = if (explicitAuthToken.isNotBlank()) {
+                mapOf("X-Anika-Explicit-Auth" to explicitAuthToken)
+            } else {
+                emptyMap()
+            }
+            val resp = postJson(
+                url = "$cleanBase/api/v1/backend-tools/execute",
+                token = token,
+                payload = body,
+                extraHeaders = headers,
+            )
+            val resObj = resp.optJSONObject("result") ?: JSONObject()
+            val evtObj = resp.optJSONObject("event")
+            BackendToolExecutionResponse(
+                toolId = resp.optString("tool_id", toolId),
+                domain = resp.optString("domain", "BACKEND"),
+                permissionTier = resp.optString("permission_tier", "READ"),
+                scopeEnforced = resp.optString("scope_enforced", "backend_tools:read"),
+                executionChannel = "LIVE_CLOUD_BRIDGE",
+                resultJson = resObj.toString(2),
+                summary = resObj.optString("recommendation")
+                    .ifBlank { resObj.optString("status") }
+                    .ifBlank { resObj.toString().take(180) },
+                eventId = evtObj?.optString("event_id"),
+                executedAtUtc = com.example.wallet.GoogleWeeklySettlementEngine.currentUtcTimestampIso(),
             )
         }
     }

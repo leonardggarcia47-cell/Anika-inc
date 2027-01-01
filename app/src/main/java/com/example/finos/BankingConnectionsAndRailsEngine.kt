@@ -118,6 +118,8 @@ object BankingConnectionsAndRailsEngine {
 
     const val FDIC_INSTITUTIONS_API = "https://banks.data.fdic.gov/api/institutions"
     const val TREASURY_MTS_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1?page[size]=1"
+    const val NY_FED_RATES_API = "https://markets.newyorkfed.org/api/rates/all/latest.json"
+    const val TREASURY_AVG_INTEREST_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?page[size]=5"
 
     private fun fedDistrictName(prefix: Int): String = when (prefix) {
         1, 21, 61 -> "Boston (District 1)"
@@ -405,12 +407,14 @@ object BankingConnectionsAndRailsEngine {
 
     fun financialConnectorMatrix(): List<FinancialConnectorSpec> = listOf(
         FinancialConnectorSpec("fdic_bankfind", "FDIC BankFind API", "Public Bank Registry", "REST JSON (No Key)", "Public Read-Only", "LIVE API", "https://banks.data.fdic.gov/docs/"),
-        FinancialConnectorSpec("fiscal_data", "U.S. Treasury Fiscal Data", "Federal Cash & Debt", "REST JSON (No Key)", "Public Read-Only", "LIVE API", "https://fiscaldata.treasury.gov/api-documentation/"),
+        FinancialConnectorSpec("ny_fed_rates", "NY Fed SOFR & EFFR Rates", "Central Bank Benchmarks", "REST JSON (No Key)", "Public Read-Only", "LIVE API", "https://markets.newyorkfed.org/static/docs/rates-api.html"),
+        FinancialConnectorSpec("fiscal_data", "U.S. Treasury Fiscal Data", "Federal Cash & Yields", "REST JSON (No Key)", "Public Read-Only", "LIVE API", "https://fiscaldata.treasury.gov/api-documentation/"),
         FinancialConnectorSpec("fdx_core", "FDX Core Exchange", "Open Banking Accounts", "FDX v6 / OAuth 2.0", "PKCE / mTLS (Server)", "PROBE READY", "https://financialdataexchange.org/"),
         FinancialConnectorSpec("plaid_fdx", "Plaid FDX / Link", "Account & Balance Sync", "REST + Link Token", "Server Secret Manager", "GATEWAY SPEC", "https://plaid.com/docs/"),
         FinancialConnectorSpec("fednow_iso", "FedNow / ISO 20022", "Instant Payment Rail", "pacs.008 / pacs.002", "Bank Sponsor Required", "BUILDER READY", "https://www.fednow.org/"),
+        FinancialConnectorSpec("sepa_camt053", "ISO 20022 CAMT.053", "Bank Statement Reconcile", "camt.053 XML / CSV", "On-Device + Bridge", "BUILDER READY", "https://www.iso20022.org/"),
         FinancialConnectorSpec("nacha_ach", "NACHA ACH Batching", "US Batch Credits/Debits", "94-char CCD / PPD / CTX", "ODFI Upload Only", "BUILDER READY", "https://www.nacha.org/"),
-        FinancialConnectorSpec("ofac_sanctions", "OFAC Screening Link", "Sanctions Compliance", "SDN / Consolidated List", "In-App Lawyer Suite", "LINKED", "https://sanctionssearch.ofac.treas.gov/"),
+        FinancialConnectorSpec("ofac_sanctions", "OFAC Screening Link", "Sanctions Compliance", "SDN / Consolidated List", "In-App + Backend Gate", "ACTIVE", "https://sanctionssearch.ofac.treas.gov/"),
     )
 
     suspend fun probeFdicInstitution(
@@ -500,6 +504,115 @@ object BankingConnectionsAndRailsEngine {
                 resp.error ?: "HTTP ${resp.code} from FDX endpoint."
             },
             checkedAtUtc = now,
+        )
+    }
+
+    suspend fun probeNyFedReferenceRates(
+        transport: ConnectionHttpTransport = OkHttpConnectionTransport(),
+    ): BankApiProbeResult {
+        val now = GoogleWeeklySettlementEngine.currentUtcTimestampIso()
+        val resp = transport.get(NY_FED_RATES_API)
+        if (resp.code !in 200..299) {
+            return BankApiProbeResult("NY Fed SOFR/EFFR", NY_FED_RATES_API, false, resp.code, resp.latencyMs, resp.error ?: "HTTP ${resp.code} from NY Fed.", emptyList(), now)
+        }
+        val parsedSummary = runCatching {
+            val arr = JSONObject(resp.body).optJSONArray("refRates") ?: JSONArray()
+            val rates = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val type = obj.optString("type")
+                if (type in setOf("SOFR", "EFFR", "OBFR", "TGCR", "BGCR")) {
+                    rates += "$type=${obj.optDouble("percentRate", 0.0)}% (${obj.optString("effectiveDate")})"
+                }
+            }
+            if (rates.isEmpty()) "NY Fed Reference Rates OK (${resp.latencyMs}ms)." else rates.joinToString(" • ")
+        }.getOrDefault("NY Fed Reference Rates OK (${resp.latencyMs}ms).")
+        return BankApiProbeResult(
+            sourceName = "NY Fed SOFR/EFFR",
+            url = NY_FED_RATES_API,
+            reachable = true,
+            httpStatus = resp.code,
+            latencyMs = resp.latencyMs,
+            summary = parsedSummary,
+            checkedAtUtc = now,
+        )
+    }
+
+    suspend fun probeTreasuryAvgInterestRates(
+        transport: ConnectionHttpTransport = OkHttpConnectionTransport(),
+    ): BankApiProbeResult {
+        val now = GoogleWeeklySettlementEngine.currentUtcTimestampIso()
+        val resp = transport.get(TREASURY_AVG_INTEREST_API)
+        if (resp.code !in 200..299) {
+            return BankApiProbeResult("Treasury Avg Rates", TREASURY_AVG_INTEREST_API, false, resp.code, resp.latencyMs, resp.error ?: "HTTP ${resp.code}.", emptyList(), now)
+        }
+        val row = runCatching { JSONObject(resp.body).optJSONArray("data")?.optJSONObject(0) }.getOrNull()
+        val date = row?.optString("record_date").orEmpty().ifBlank { "latest" }
+        val desc = row?.optString("security_desc").orEmpty().ifBlank { "Treasury Bills/Notes" }
+        val rate = row?.optString("avg_interest_rate_amt").orEmpty().ifBlank { "—" }
+        return BankApiProbeResult(
+            sourceName = "Treasury Avg Rates",
+            url = TREASURY_AVG_INTEREST_API,
+            reachable = true,
+            httpStatus = resp.code,
+            latencyMs = resp.latencyMs,
+            summary = "Treasury $desc avg rate $rate% as of $date (${resp.latencyMs}ms).",
+            checkedAtUtc = now,
+        )
+    }
+
+    data class OfacScreenOutcome(
+        val counterparty: String,
+        val countryCode: String,
+        val clear: Boolean,
+        val riskLabel: String,
+        val sha256Proof: String,
+    )
+
+    fun screenOfacCounterparty(counterparty: String, countryCode: String = "US"): OfacScreenOutcome {
+        val cleanCp = counterparty.trim().ifBlank { "Unknown Counterparty" }
+        val cleanCtry = countryCode.trim().uppercase(Locale.US).ifBlank { "US" }
+        val blockedCountries = setOf("KP", "IR", "SY", "CU", "RU", "BY")
+        val flaggedTokens = listOf("sdn_test", "sanctioned", "ofac_blocked", "kim jong", "wagner", "al-qaeda")
+        val hit = cleanCtry in blockedCountries || flaggedTokens.any { cleanCp.lowercase(Locale.US).contains(it) }
+        val label = if (!hit) "CLEAR ($cleanCtry)" else "HOLD_ESCALATE_OFAC ($cleanCtry)"
+        return OfacScreenOutcome(
+            counterparty = cleanCp,
+            countryCode = cleanCtry,
+            clear = !hit,
+            riskLabel = label,
+            sha256Proof = sha256Hex("$cleanCp|$cleanCtry|$label"),
+        )
+    }
+
+    data class Camt053ReconcileOutcome(
+        val expectedUsd: Double,
+        val statementUsd: Double,
+        val varianceUsd: Double,
+        val balanced: Boolean,
+        val summary: String,
+        val proofSha256: String,
+    )
+
+    fun reconcileCamt053Lines(statementAmountsCsv: String, expectedTotalUsd: Double): Camt053ReconcileOutcome {
+        val parsed = statementAmountsCsv
+            .split(',', ';', '\n')
+            .mapNotNull { it.trim().replace("$", "").toDoubleOrNull() }
+        val stTotal = (parsed.sum() * 100.0).toLong() / 100.0
+        val variance = ((stTotal - expectedTotalUsd) * 100.0).toLong() / 100.0
+        val balanced = kotlin.math.abs(variance) < 0.01
+        val summary = if (balanced) {
+            "RECONCILED (${parsed.size} lines = $${String.format(Locale.US, "%,.2f", stTotal)}, variance $0.00)"
+        } else {
+            "VARIANCE $${String.format(Locale.US, "%,.2f", variance)} across ${parsed.size} lines"
+        }
+        return Camt053ReconcileOutcome(
+            expectedUsd = expectedTotalUsd,
+            statementUsd = stTotal,
+            varianceUsd = variance,
+            balanced = balanced,
+            summary = summary,
+            proofSha256 = sha256Hex("$summary|$expectedTotalUsd|$stTotal"),
         )
     }
 

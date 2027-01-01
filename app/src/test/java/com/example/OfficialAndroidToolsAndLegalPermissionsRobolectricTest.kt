@@ -148,7 +148,7 @@ class OfficialAndroidToolsAndLegalPermissionsRobolectricTest {
         val report = OfficialAndroidSuiteEngine.runFullSuiteAudit(context)
         assertEquals(BuildConfig.APPLICATION_ID, report.diagnostics.applicationId)
         assertEquals(BuildConfig.VERSION_NAME, report.diagnostics.versionName)
-        assertEquals(8, report.ledgers.size)
+        assertEquals(23, report.ledgers.size)
         assertTrue(report.allChainsIntact)
         assertEquals(3, report.totalAuditedRecords)
         assertEquals(28, report.legalDictionaryCount)
@@ -158,7 +158,7 @@ class OfficialAndroidToolsAndLegalPermissionsRobolectricTest {
 
         val json = JSONObject(report.exportJson)
         assertTrue(json.getBoolean("allChainsIntact"))
-        assertEquals(8, json.getJSONArray("ledgers").length())
+        assertEquals(23, json.getJSONArray("ledgers").length())
         assertEquals(report.reportSha256, json.getString("auditSha256"))
         assertFalse(report.exportJson.contains("sovereign", ignoreCase = true))
         assertTrue(OfficialAndroidSuiteEngine.officialAndroidDocs.all { it.url.startsWith("https://") })

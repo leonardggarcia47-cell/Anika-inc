@@ -126,6 +126,48 @@ enum class PermissionGrantType(
         isLegalCapability = true,
         requiresConfidentialityReview = true,
     ),
+    WEB_PUBLISHING_DOMAIN_AUTH(
+        label = "Website & Domain Publishing Auth",
+        primaryCitation = "17 U.S.C. § 204(a) · ESIGN 15 U.S.C. § 7001",
+        requiresSignedWriting = true,
+        requiresGoodwill = false,
+        isLegalCapability = false,
+    ),
+    SMART_CONTRACT_IP_MINT_AUTH(
+        label = "Base 8453 Smart Contract IP Mint Auth",
+        primaryCitation = "17 U.S.C. § 204(a) · ERC-721 / ERC-2981",
+        requiresSignedWriting = true,
+        requiresGoodwill = false,
+        isLegalCapability = false,
+    ),
+    ONCHAIN_ROYALTY_SPLIT_AUTH(
+        label = "On-Chain Royalty Split Mandate",
+        primaryCitation = "UCC § 9-406 · ERC-2981 · 15 U.S.C. § 7001",
+        requiresSignedWriting = true,
+        requiresGoodwill = false,
+        isLegalCapability = false,
+    ),
+    OPEN_LICENSE_CREATIVE_COMMONS(
+        label = "Open / Creative Commons Web License",
+        primaryCitation = "CC BY 4.0 · Contract Law · 17 U.S.C. § 106",
+        requiresSignedWriting = false,
+        requiresGoodwill = false,
+        isLegalCapability = false,
+    ),
+    BANK_TREASURY_WRITE_MANDATE(
+        label = "Bank & Treasury Write-Permission Mandate",
+        primaryCitation = "UCC Article 4A · ESIGN 15 U.S.C. § 7001",
+        requiresSignedWriting = true,
+        requiresGoodwill = false,
+        isLegalCapability = false,
+    ),
+    FEDNOW_NACHA_SIGNING_AUTH(
+        label = "FedNow ISO 20022 & NACHA ACH Execution Auth",
+        primaryCitation = "NACHA Rules · ISO 20022 pacs.008 · 15 U.S.C. § 7001",
+        requiresSignedWriting = true,
+        requiresGoodwill = false,
+        isLegalCapability = false,
+    ),
 }
 
 data class WritingPermissionInput(
@@ -141,6 +183,8 @@ data class WritingPermissionInput(
     val isRetrievableByParties: Boolean,
     val includesGoodwill: Boolean,
     val hasConfidentialityReview: Boolean = true,
+    val linkedBaseContract: String = "",
+    val linkedWebsiteDomain: String = "",
 )
 
 data class WritingPermissionRecord(
@@ -159,6 +203,8 @@ data class WritingPermissionRecord(
     val issuedAtUtc: String,
     val prevHash: String,
     val recordSha256: String,
+    val linkedBaseContract: String = "",
+    val linkedWebsiteDomain: String = "",
 )
 
 data class OccPublicEndpoint(
@@ -401,6 +447,14 @@ object AnikaPermissionsOccPlayContractsEngine {
             appendLine("Grantee (Authorized Party / Counsel): $grantee")
             appendLine("Jurisdiction / Territory: $territory | Term: $term year(s)")
             appendLine("Consideration / Terms: $compensation")
+            val linkedContract = input.linkedBaseContract.trim()
+            val linkedDomain = input.linkedWebsiteDomain.trim()
+            if (linkedContract.isNotBlank()) {
+                appendLine("Linked Base Mainnet (8453) Contract: $linkedContract")
+            }
+            if (linkedDomain.isNotBlank()) {
+                appendLine("Linked Authorized Website / Domain: $linkedDomain")
+            }
             if (input.grantType.requiresGoodwill) {
                 appendLine("Goodwill Clause (15 U.S.C. § 1060): ${if (input.includesGoodwill) "INCLUDED with associated business goodwill." else "MISSING — REQUIRED BEFORE EXECUTION."}")
             }
@@ -437,10 +491,55 @@ object AnikaPermissionsOccPlayContractsEngine {
             issuedAtUtc = ts,
             prevHash = prevHash,
             recordSha256 = sha,
+            linkedBaseContract = input.linkedBaseContract.trim(),
+            linkedWebsiteDomain = input.linkedWebsiteDomain.trim(),
         )
         val updated = existing + record
         savePermissions(context, updated)
         return record to updated
+    }
+
+    /** Formats a saved writing permission record as Markdown with YAML frontmatter for .md workflows. */
+    fun formatPermissionMarkdown(record: WritingPermissionRecord): String = buildString {
+        appendLine("---")
+        appendLine("permission_id: \"${record.permissionId}\"")
+        appendLine("grant_type: \"${record.grantType.name}\"")
+        appendLine("citation: \"${record.grantType.primaryCitation}\"")
+        appendLine("statutory_compliant: ${record.statutoryCompliant}")
+        appendLine("esign_compliant: ${record.esignCompliant}")
+        appendLine("issued_at_utc: \"${record.issuedAtUtc}\"")
+        if (record.linkedBaseContract.isNotBlank()) {
+            appendLine("base_mainnet_contract: \"${record.linkedBaseContract}\"")
+            appendLine("chain_id: 8453")
+        }
+        if (record.linkedWebsiteDomain.isNotBlank()) {
+            appendLine("authorized_website_domain: \"${record.linkedWebsiteDomain}\"")
+        }
+        appendLine("sha256: \"${record.recordSha256}\"")
+        appendLine("---")
+        appendLine()
+        appendLine("# ${record.grantType.label}")
+        appendLine()
+        appendLine("**Permission ID:** `${record.permissionId}`  ")
+        appendLine("**Work / Asset:** ${record.workTitle}  ")
+        appendLine("**Grantor:** ${record.grantorName}  ")
+        appendLine("**Grantee:** ${record.granteeName}  ")
+        appendLine("**Territory / Term:** ${record.territory} · ${record.termYears} year(s)  ")
+        appendLine("**Consideration:** ${record.feeOrRoyaltySummary}")
+        if (record.linkedBaseContract.isNotBlank()) {
+            appendLine("**Base 8453 Contract:** `${record.linkedBaseContract}`")
+        }
+        if (record.linkedWebsiteDomain.isNotBlank()) {
+            appendLine("**Website Domain:** `${record.linkedWebsiteDomain}`")
+        }
+        appendLine()
+        appendLine("## Compliance Status")
+        appendLine(record.complianceNotes)
+        appendLine()
+        appendLine("## Full Instrument Text")
+        appendLine("```text")
+        appendLine(record.documentText)
+        appendLine("```")
     }
 
     fun loadWritingPermissions(context: Context): List<WritingPermissionRecord> {
@@ -468,6 +567,8 @@ object AnikaPermissionsOccPlayContractsEngine {
                     issuedAtUtc = o.optString("issuedAtUtc", ""),
                     prevHash = o.optString("prevHash", BRIDGE_GENESIS_HASH),
                     recordSha256 = o.optString("recordSha256", ""),
+                    linkedBaseContract = o.optString("linkedBaseContract", ""),
+                    linkedWebsiteDomain = o.optString("linkedWebsiteDomain", ""),
                 )
             }
         }.getOrDefault(emptyList())
@@ -493,6 +594,8 @@ object AnikaPermissionsOccPlayContractsEngine {
                     put("issuedAtUtc", r.issuedAtUtc)
                     put("prevHash", r.prevHash)
                     put("recordSha256", r.recordSha256)
+                    put("linkedBaseContract", r.linkedBaseContract)
+                    put("linkedWebsiteDomain", r.linkedWebsiteDomain)
                 },
             )
         }

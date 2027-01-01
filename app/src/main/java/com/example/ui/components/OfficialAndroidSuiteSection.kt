@@ -151,7 +151,7 @@ fun OfficialAndroidSuiteSection(
 
         item(key = "oas_metrics") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SuiteMetricTile("Ledgers", if (auditReport.allChainsIntact) "8/8 OK" else "CHECK", Modifier.weight(1f))
+                SuiteMetricTile("Ledgers", if (auditReport.allChainsIntact) "9/9 OK" else "CHECK", Modifier.weight(1f))
                 SuiteMetricTile("Play Apps", auditReport.playBridgeAppsCount.toString(), Modifier.weight(1f))
                 SuiteMetricTile("Cases", auditReport.landmarkCasesCount.toString(), Modifier.weight(1f))
                 SuiteMetricTile("Dict Terms", auditReport.legalDictionaryCount.toString(), Modifier.weight(1f))
@@ -202,7 +202,7 @@ fun OfficialAndroidSuiteSection(
                     onClick = {
                         auditReport = OfficialAndroidSuiteEngine.runFullSuiteAudit(context)
                         bannerText = if (auditReport.allChainsIntact) {
-                            "All 8 cryptographic ledgers verified intact (${auditReport.totalAuditedRecords} total records)."
+                            "All 12 cryptographic ledgers verified intact (${auditReport.totalAuditedRecords} total records)."
                         } else {
                             "Audit completed — one or more ledgers reported an integrity alert."
                         }
@@ -210,7 +210,7 @@ fun OfficialAndroidSuiteSection(
                     modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_oas_run_audit"),
                 ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Run Full 8-Ledger Integrity Audit", modifier = Modifier.padding(start = 6.dp))
+                    Text("Run Full 12-Ledger Integrity Audit", modifier = Modifier.padding(start = 6.dp))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -292,11 +292,14 @@ fun OfficialAndroidSuiteSection(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Jump to Upgraded ANIKA Tool Suites", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                     listOf(
+                        FinOsDomainTab.ROYALTY_PROFIT_EXPORT to "Royalty & Profit Export, Financial Tools & Bank Write Perms",
                         FinOsDomainTab.LEGAL_AI_FILING to "Legal AI, Case Law, Dictionary & Filing",
                         FinOsDomainTab.PERMISSIONS_OCC_PLAY to "Writing & Legal Permissions, OCC & Play Bridge",
                         FinOsDomainTab.TOKENIZATION_BANKING_BRIDGE to "Tokenization, ISO 20022 DvP & Base RPC",
                         FinOsDomainTab.PUBLIC_IP_EXCHANGE to "Public IP Clearance, Exchange & Website",
                         FinOsDomainTab.MEDIA_STUDIO_PAYOUTS to "Media Studio & Multi-Party Payout Pipeline",
+                        FinOsDomainTab.SUNO_ROYALTY_SPLITS to "Suno @anikainc Splits & Auto Song-to-IP",
+                        FinOsDomainTab.CARTOON_MOVIE_STUDIO to "Cartoons & Movie Video Factory, Build Connections & Write Perms",
                     ).forEach { (tab, subtitle) ->
                         OutlinedButton(
                             onClick = { onSelectDomainTab(tab) },

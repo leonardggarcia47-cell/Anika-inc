@@ -24,6 +24,7 @@ from .connectors.google_services import (
     GoogleHttpTransport,
     SheetsBridge,
 )
+from .domains.backend_tools import BackendToolsOrchestrator
 from .domains.garcia_sounds import GarciaSoundsAdapter, OwnershipProvenanceViolationError
 from .domains.ip_liquidator import ImmutableRecordOverwriteError, IpLiquidatorAdapter
 from .security.audit import ImmutableAuditLog
@@ -91,6 +92,7 @@ class AnikaGoogleBridgeService:
         # Domain Adapters
         self.ip_liquidator = IpLiquidatorAdapter()
         self.garcia_sounds = GarciaSoundsAdapter()
+        self.backend_tools = BackendToolsOrchestrator()
 
     def handle_request(
         self,
@@ -170,6 +172,12 @@ class AnikaGoogleBridgeService:
 
             if m == "POST" and clean_path == "/api/v1/events/recover":
                 return self._recover_events(principal)
+
+            if m == "GET" and clean_path == "/api/v1/backend-tools/catalog":
+                return self._list_backend_tools(principal)
+
+            if m == "POST" and clean_path == "/api/v1/backend-tools/execute":
+                return self._execute_backend_tool(principal, norm_headers, payload)
 
             if m == "POST" and clean_path.startswith("/api/v1/connectors/") and clean_path.endswith("/execute"):
                 parts = clean_path.strip("/").split("/")
@@ -507,3 +515,56 @@ class AnikaGoogleBridgeService:
             "scope_enforced": scope,
             "result": output,
         }
+
+    def _list_backend_tools(self, principal: BridgePrincipal) -> tuple[int, dict[str, Any]]:
+        self.rbac.require_permission(principal, "backend_tools:read", PermissionTier.READ, "list_backend_tools")
+        tools = self.backend_tools.list_catalog()
+        self.audit.record(
+            principal.uid, principal.email, principal.role, "backend_tools", "catalog",
+            PermissionTier.READ.value, "catalog", "ALLOWED", f"Listed {len(tools)} backend tools"
+        )
+        return 200, {"tools": tools, "total_count": len(tools)}
+
+    def _execute_backend_tool(
+        self, principal: BridgePrincipal, headers: dict[str, str], payload: dict[str, Any]
+    ) -> tuple[int, dict[str, Any]]:
+        tool_id = str(payload.get("tool_id") or "")
+        params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
+        tool_def = self.backend_tools.resolve_tool(tool_id)
+        tier = PermissionTier(tool_def.permission_tier)
+        self.rbac.require_permission(
+            principal=principal,
+            required_scope=tool_def.required_scope,
+            tier=tier,
+            action=f"backend_tool.{tool_def.tool_id}",
+            resource_id=tool_def.tool_id,
+            explicit_auth_header=headers.get("x-anika-explicit-auth"),
+            explicit_reason=str(payload.get("authorization_reason", "")),
+            wallet_signature_hex=payload.get("wallet_signature_hex"),
+        )
+        result = self.backend_tools.execute_tool(tool_def.tool_id, params, actor_uid=principal.uid)
+        evt = None
+        if tier in (PermissionTier.WRITE, PermissionTier.CRITICAL_FINANCIAL_OWNERSHIP):
+            evt = self.events.publish_event("BACKEND_TOOLS", f"TOOL_{tool_def.tool_id.upper()}", result).to_dict()
+        self.audit.record(
+            principal.uid,
+            principal.email,
+            principal.role,
+            "backend_tools",
+            tool_def.tool_id,
+            tier.value,
+            tool_def.tool_id,
+            "ALLOWED",
+            f"Executed backend tool {tool_def.tool_id} ({tool_def.domain})",
+            result,
+        )
+        response_payload: dict[str, Any] = {
+            "tool_id": tool_def.tool_id,
+            "domain": tool_def.domain,
+            "permission_tier": tier.value,
+            "scope_enforced": tool_def.required_scope,
+            "result": result,
+        }
+        if evt is not None:
+            response_payload["event"] = evt
+        return 200, response_payload

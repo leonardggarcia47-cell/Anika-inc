@@ -61,6 +61,12 @@ import com.example.ui.components.ConstitutionalTokenizationAndBankingSection
 import com.example.ui.components.LawyerFilingAndCaseLawAiSection
 import com.example.ui.components.OfficialAndroidSuiteSection
 import com.example.ui.components.PublicConstitutionalIpExchangeSection
+import com.example.ui.components.BaseDeployAndAutoBankSection
+import com.example.ui.components.BaseStakingTokenizationFedSection
+import com.example.ui.components.CartoonMovieStudioSection
+import com.example.ui.components.RoyaltyProfitExportSection
+import com.example.ui.components.SunoRoyaltySplitBuildSection
+import com.example.ui.components.SuperIntelligentEngineSection
 import com.example.ui.theme.LocalAnikaBrandColors
 import java.util.Locale
 
@@ -100,6 +106,7 @@ fun AnikaFinOsScreen(
     onRepayCapitalFacility: (String, Double) -> Unit,
     onCreateGarciaRoyalty: (String, String, Long, Double, Double) -> Unit,
     onPayGarciaRoyalty: (String) -> Unit,
+    onOpenVideoProductionMaker: () -> Unit = {},
 ) {
     val brand = LocalAnikaBrandColors.current
     val context = LocalContext.current
@@ -270,6 +277,10 @@ fun AnikaFinOsScreen(
                         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 },
+                finOsState = state,
+                onExecuteTreasuryTransfer = onExecuteTreasuryTransfer,
+                onExecutePayment = onExecutePayment,
+                onPayGarciaRoyalty = onPayGarciaRoyalty,
             )
             FinOsDomainTab.AUTHORITY_AUDITION -> AuthorityAndAuditionSection(
                 onCopyText = { label, text ->
@@ -387,6 +398,72 @@ fun AnikaFinOsScreen(
                     cm?.setPrimaryClip(ClipData.newPlainText(label, text))
                 },
                 onSelectDomainTab = onSelectTab,
+            )
+            FinOsDomainTab.ROYALTY_PROFIT_EXPORT -> RoyaltyProfitExportSection(
+                finOsState = state,
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onExecuteTreasuryTransfer = onExecuteTreasuryTransfer,
+                onExecutePayment = onExecutePayment,
+                onPayGarciaRoyalty = onPayGarciaRoyalty,
+            )
+            FinOsDomainTab.INTELLIGENT_BUILD_TOOLS -> SuperIntelligentEngineSection(
+                finOsState = state,
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+            )
+            FinOsDomainTab.BASE_DEPLOY_AND_AUTO_BANK -> BaseDeployAndAutoBankSection(
+                finOsState = state,
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+                onExecuteTreasuryTransfer = onExecuteTreasuryTransfer,
+                onExecutePayment = onExecutePayment,
+                onPayGarciaRoyalty = onPayGarciaRoyalty,
+            )
+            FinOsDomainTab.STAKING_TOKENIZATION_FED -> BaseStakingTokenizationFedSection(
+                finOsState = state,
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+            )
+            FinOsDomainTab.SUNO_ROYALTY_SPLITS -> SunoRoyaltySplitBuildSection(
+                finOsState = state,
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenUrl = { url ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                },
+                onOpenExportCenter = { onSelectTab(FinOsDomainTab.ROYALTY_PROFIT_EXPORT) },
+            )
+            FinOsDomainTab.CARTOON_MOVIE_STUDIO -> CartoonMovieStudioSection(
+                finOsState = state,
+                onCopyText = { label, text ->
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+                },
+                onOpenVideoProductionMaker = onOpenVideoProductionMaker,
+                onOpenExportCenter = { onSelectTab(FinOsDomainTab.ROYALTY_PROFIT_EXPORT) },
             )
         }
     }

@@ -78,6 +78,8 @@ import java.util.Locale
 
 private enum class PopBridgeTab(val label: String, val tag: String) {
     PERMISSIONS("Writing Permissions", "tab_pop_permissions"),
+    BASE_IP_CONTRACTS("Base IP & Royalties", "tab_pop_base_ip"),
+    WEBSITE_BUILDER("Website Builder", "tab_pop_web_builder"),
     AI_WRITE_PERMS("AI Write Perms", "tab_pop_ai_write"),
     OCC("OCC Connections", "tab_pop_occ"),
     PLAY_BRIDGE("Google Play Bridge", "tab_pop_play"),
@@ -109,9 +111,15 @@ fun AnikaPermissionsOccPlayContractsSection(
     var permRetrievable by remember { mutableStateOf(true) }
     var permGoodwill by remember { mutableStateOf(true) }
     var permConfidentiality by remember { mutableStateOf(true) }
+    var permBaseContract by remember { mutableStateOf("") }
+    var permWebsiteDomain by remember { mutableStateOf("") }
     var permFilterMode by remember { mutableStateOf("ALL") } // ALL, IP_PLAY, LEGAL
     var permissions by remember { mutableStateOf(AnikaPermissionsOccPlayContractsEngine.loadWritingPermissions(context)) }
     var permChain by remember { mutableStateOf(AnikaPermissionsOccPlayContractsEngine.verifyPermissionsChain(context)) }
+
+    // 1a. Base Mainnet (8453) IP & Royalty Contracts + Website Builder State
+    var baseIpState by remember { mutableStateOf(createInitialBaseIpRoyaltyState(context)) }
+    var websiteState by remember { mutableStateOf(createInitialWebsiteBuilderState(context)) }
 
     // 1b. AI Write Permissions State
     var aiWriteState by remember {
@@ -330,6 +338,22 @@ fun AnikaPermissionsOccPlayContractsSection(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = permBaseContract,
+                                    onValueChange = { permBaseContract = it },
+                                    label = { Text("Base 8453 Contract (opt.)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f).testTag("input_pop_perm_base_contract"),
+                                )
+                                OutlinedTextField(
+                                    value = permWebsiteDomain,
+                                    onValueChange = { permWebsiteDomain = it },
+                                    label = { Text("Website Domain (opt.)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f).testTag("input_pop_perm_web_domain"),
+                                )
+                            }
                             BridgeCheckboxRow("ESIGN Intent to Sign confirmed (15 U.S.C. § 7001)", permIntent) { permIntent = it }
                             BridgeCheckboxRow("Logical association to electronic record confirmed", permAssoc) { permAssoc = it }
                             BridgeCheckboxRow("Retrievable & reproducible by all parties", permRetrievable) { permRetrievable = it }
@@ -356,6 +380,8 @@ fun AnikaPermissionsOccPlayContractsSection(
                                             isRetrievableByParties = permRetrievable,
                                             includesGoodwill = permGoodwill,
                                             hasConfidentialityReview = permConfidentiality,
+                                            linkedBaseContract = permBaseContract,
+                                            linkedWebsiteDomain = permWebsiteDomain,
                                         ),
                                     )
                                     permissions = updated
@@ -394,6 +420,11 @@ fun AnikaPermissionsOccPlayContractsSection(
                             onCopyText(rec.permissionId, rec.documentText)
                             bannerText = "Copied written permission ${rec.permissionId}."
                         },
+                        onCopyMarkdown = {
+                            val md = AnikaPermissionsOccPlayContractsEngine.formatPermissionMarkdown(rec)
+                            onCopyText("${rec.permissionId}.md", md)
+                            bannerText = "Copied Markdown (.md) instrument for ${rec.permissionId}."
+                        },
                         onShare = {
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -404,6 +435,34 @@ fun AnikaPermissionsOccPlayContractsSection(
                         },
                     )
                 }
+            }
+
+            PopBridgeTab.BASE_IP_CONTRACTS -> {
+                baseIpRoyaltyItems(
+                    state = baseIpState,
+                    onStateChange = { baseIpState = it },
+                    scope = scope,
+                    onCopyText = onCopyText,
+                    onBanner = { msg -> bannerText = msg },
+                    onSendToWebsiteBuilder = { contractAddr, royaltySummary, permId ->
+                        websiteState = websiteState.copy(
+                            linkedBaseContract = contractAddr,
+                            royaltySummary = royaltySummary,
+                            linkedPermissionId = permId.ifBlank { selectedPermId },
+                        )
+                        selectedTab = PopBridgeTab.WEBSITE_BUILDER
+                        bannerText = "Loaded Base 8453 contract into Website Builder."
+                    },
+                )
+            }
+
+            PopBridgeTab.WEBSITE_BUILDER -> {
+                websiteBuilderItems(
+                    state = websiteState,
+                    onStateChange = { websiteState = it },
+                    onCopyText = onCopyText,
+                    onBanner = { msg -> bannerText = msg },
+                )
             }
 
             PopBridgeTab.AI_WRITE_PERMS -> {
@@ -958,6 +1017,7 @@ private fun BridgeChainCard(
 private fun PermissionRecordCard(
     record: WritingPermissionRecord,
     onCopy: () -> Unit,
+    onCopyMarkdown: () -> Unit,
     onShare: () -> Unit,
 ) {
     val brand = LocalAnikaBrandColors.current
@@ -973,10 +1033,18 @@ private fun PermissionRecordCard(
                 Text("${record.permissionId} · ${record.grantType.label}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = accent, modifier = Modifier.weight(1f))
                 Row {
                     IconButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copy ${record.permissionId}", modifier = Modifier.size(18.dp)) }
+                    IconButton(onClick = onCopyMarkdown) { Icon(Icons.Filled.Description, contentDescription = "Copy ${record.permissionId} as Markdown", modifier = Modifier.size(18.dp)) }
                     IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = "Share ${record.permissionId}", modifier = Modifier.size(18.dp)) }
                 }
             }
             Text("${record.workTitle} (${record.grantorName} → ${record.granteeName})", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+            if (record.linkedBaseContract.isNotBlank() || record.linkedWebsiteDomain.isNotBlank()) {
+                val links = listOfNotNull(
+                    record.linkedBaseContract.takeIf { it.isNotBlank() }?.let { "Base: ${it.take(12)}…" },
+                    record.linkedWebsiteDomain.takeIf { it.isNotBlank() }?.let { "Web: $it" },
+                ).joinToString(" · ")
+                Text(links, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = brand.cyan)
+            }
             Text(record.complianceNotes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("SHA-256: ${record.recordSha256}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -7,13 +7,24 @@ import android.os.StatFs
 import androidx.core.app.NotificationManagerCompat
 import com.example.BuildConfig
 import com.example.bridge.sha256Hex
+import com.example.finos.AutomatedBankingReadWriteEngine
+import com.example.finos.BankSkillsAndWritePermissionsEngine
+import com.example.finos.RoyaltyAndProfitExportEngine
+import com.example.finos.SuperIntelligentBuildToolEngine
+import com.example.finos.TokenizationSoAndFedReserveEngine
 import com.example.ipexchange.PublicConstitutionalIpExchangeEngine
 import com.example.legalai.LawyerFilingAndCaseLawAiEngine
+import com.example.media.AnikaCartoonMovieStudioPipelineEngine
+import com.example.media.SunoAutoIpConverterEngine
+import com.example.media.SunoProfileAndRoyaltySplitEngine
 import com.example.legalai.LegalPracticeToolsEngine
 import com.example.legalai.SheriffOversightAndMdConnectionEngine
 import com.example.permissionsbridge.AiWritePermissionsEngine
 import com.example.permissionsbridge.AnikaPermissionsOccPlayContractsEngine
 import com.example.tokenization.ConstitutionalTokenizationAndBankingEngine
+import com.example.wallet.BaseIpRoyaltyContractEngine
+import com.example.wallet.BaseIpStakingAndRewardsEngine
+import com.example.wallet.BaseWalletConnectionUtilities
 import com.example.wallet.GoogleWeeklySettlementEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -84,7 +95,7 @@ object OfficialAndroidSuiteEngine {
 
     const val NOTICE =
         "Official Android Suite Command Center: real device & Google capability diagnostics (zero extra permissions), " +
-            "native PDF/Print & SAF export, unified SHA-256 verification across all 8 ANIKA ledgers, and official Android/Google developer references."
+            "native PDF/Print & SAF export, unified SHA-256 verification across all 23 ANIKA ledgers, and official Android/Google developer references."
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -203,6 +214,21 @@ object OfficialAndroidSuiteEngine {
         val aiPermChain = AiWritePermissionsEngine.verifyAiPermissionsChain(context)
         val evidenceChain = LegalPracticeToolsEngine.verifyEvidenceChain(context)
         val sheriffMdChain = SheriffOversightAndMdConnectionEngine.verifyMdChain(context)
+        val baseIpChain = BaseIpRoyaltyContractEngine.verifyDeployChain(context)
+        val bankPermChain = BankSkillsAndWritePermissionsEngine.verifyWritePermissionChain(context)
+        val bankMoveChain = BankSkillsAndWritePermissionsEngine.verifyMoneyMoveChain(context)
+        val exportAuditChain = RoyaltyAndProfitExportEngine.verifyExportAuditChain(context)
+        val intelPermsChain = SuperIntelligentBuildToolEngine.verifyEnginePermissionChain(context)
+        val intelBuildChain = SuperIntelligentBuildToolEngine.verifyBuildUpdateChain(context)
+        val intelToolsChain = SuperIntelligentBuildToolEngine.verifyGeneratedToolChain(context)
+        val walletConnChain = BaseWalletConnectionUtilities.verifyWalletConnectionChain(context)
+        val autoBankChain = AutomatedBankingReadWriteEngine.verifyAutomatedBankingChain(context)
+        val stakingChain = BaseIpStakingAndRewardsEngine.verifyStakingAndRewardsChain(context)
+        val tokSoFedChain = TokenizationSoAndFedReserveEngine.verifyTokenizationSoAndFedChain(context)
+        val sunoSplitChain = SunoProfileAndRoyaltySplitEngine.verifySunoSplitBuildChain(context)
+        val sunoAutoIpChain = SunoAutoIpConverterEngine.verifySunoAutoIpChain(context)
+        val studioPermsChain = AnikaCartoonMovieStudioPipelineEngine.verifyStudioWritePermissionsChain(context)
+        val studioMoviesChain = AnikaCartoonMovieStudioPipelineEngine.verifyMovieProductionLedgerChain(context)
 
         val ledgers = listOf(
             SuiteLedgerAuditItem("ip_settlements", "Public IP Exchange Settlements", ipChain.totalRecords, ipChain.isIntact, ipChain.headHash, ipChain.message),
@@ -213,6 +239,21 @@ object OfficialAndroidSuiteEngine {
             SuiteLedgerAuditItem("court_filings", "Court & Agency Filing Drafts", filingChain.totalRecords, filingChain.isIntact, filingChain.headHash, filingChain.message),
             SuiteLedgerAuditItem("evidence_custody", "Evidence Chain of Custody (FRE 902)", evidenceChain.totalRecords, evidenceChain.isIntact, evidenceChain.headHash, evidenceChain.message),
             SuiteLedgerAuditItem("sheriff_oversight_md", "Sheriff Oversight & QI (.md Graph)", sheriffMdChain.totalRecords, sheriffMdChain.isIntact, sheriffMdChain.headHash, sheriffMdChain.message),
+            SuiteLedgerAuditItem("base_ip_contracts", "Base 8453 IP & Royalty Contracts", baseIpChain.totalRecords, baseIpChain.isIntact, baseIpChain.headHash, baseIpChain.message),
+            SuiteLedgerAuditItem("bank_write_permissions", "Bank Money-Move Write Permissions", bankPermChain.totalRecords, bankPermChain.isIntact, bankPermChain.headHash, bankPermChain.message),
+            SuiteLedgerAuditItem("bank_money_moves", "Guarded Bank Money Movements", bankMoveChain.totalRecords, bankMoveChain.isIntact, bankMoveChain.headHash, bankMoveChain.message),
+            SuiteLedgerAuditItem("royalty_profit_exports", "Royalty & Profit Export Audits", exportAuditChain.totalRecords, exportAuditChain.isIntact, exportAuditChain.headHash, exportAuditChain.message),
+            SuiteLedgerAuditItem("intelligent_engine_perms", "AI Build/Tool Engine Read/Write Perms", intelPermsChain.totalRecords, intelPermsChain.isIntact, intelPermsChain.headHash, intelPermsChain.message),
+            SuiteLedgerAuditItem("intelligent_build_updates", "Autonomous Build Update Ledger", intelBuildChain.totalRecords, intelBuildChain.isIntact, intelBuildChain.headHash, intelBuildChain.message),
+            SuiteLedgerAuditItem("generated_tools_registry", "Generated & Wired Tool Registry", intelToolsChain.totalRecords, intelToolsChain.isIntact, intelToolsChain.headHash, intelToolsChain.message),
+            SuiteLedgerAuditItem("base_wallet_sessions", "Base 8453 Wallet Connection Audit", walletConnChain.totalRecords, walletConnChain.isIntact, walletConnChain.headHash, walletConnChain.message),
+            SuiteLedgerAuditItem("automated_banking_tools", "Automated Banking Read/Write Runs", autoBankChain.totalRecords, autoBankChain.isIntact, autoBankChain.headHash, autoBankChain.message),
+            SuiteLedgerAuditItem("base_ip_staking_rewards", "Base 8453 IP Token Staking & Creator Rewards", stakingChain.totalRecords, stakingChain.isIntact, stakingChain.headHash, stakingChain.message),
+            SuiteLedgerAuditItem("tokenization_so_fed_ops", "Tokenization, SO & Fed Reserve Operations", tokSoFedChain.totalRecords, tokSoFedChain.isIntact, tokSoFedChain.headHash, tokSoFedChain.message),
+            SuiteLedgerAuditItem("suno_royalty_split_builds", "Suno @anikainc Royalty Split Builds", sunoSplitChain.totalRecords, sunoSplitChain.isIntact, sunoSplitChain.headHash, sunoSplitChain.message),
+            SuiteLedgerAuditItem("suno_auto_ip_assets", "Suno Auto-Converted Creator IP Assets", sunoAutoIpChain.totalRecords, sunoAutoIpChain.isIntact, sunoAutoIpChain.headHash, sunoAutoIpChain.message),
+            SuiteLedgerAuditItem("studio_write_permissions", "Cartoon & Movie Studio Write Permissions", studioPermsChain.totalRecords, studioPermsChain.isIntact, studioPermsChain.headHash, studioPermsChain.message),
+            SuiteLedgerAuditItem("cartoon_movie_productions", "Anika Cartoons & Movie Production Videos", studioMoviesChain.totalRecords, studioMoviesChain.isIntact, studioMoviesChain.headHash, studioMoviesChain.message),
         )
 
         val allIntact = ledgers.all { it.isIntact }
